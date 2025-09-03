@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: climate-beat
+  namespace: climate-model
+  labels:
+    app: climate-beat
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: climate-beat
+  template:
+    metadata:
+      labels:
+        app: climate-beat
+    spec:
+      containers:
+      - name: beat
+        image: california-climate-model:latest
+        command: ["./entrypoint.sh", "beat"]
+        env:
+        - name: REDIS_URL
+          valueFrom:
+            configMapKeyRef:
+              name: climate-model-config
+              key: REDIS_URL
+        - name: DATABASE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: climate-model-config
+              key: DATABASE_URL
+        - name: CELERY_BROKER_URL
+          valueFrom:
+            configMapKeyRef:
+              name: climate-model-config
+              key: CELERY_BROKER_URL
+        - name: CELERY_RESULT_BACKEND
+          valueFrom:
+            configMapKeyRef:
+              name: climate-model-config
+              key: CELERY_RESULT_BACKEND
+        - name: LOG_LEVEL
+          valueFrom:
+            configMapKeyRef:
+              name: climate-model-config
+              key: LOG_LEVEL
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          exec:
+            command:
+            - celery
+            - -A
+            - src.workers.celery_app
+            - inspect
+            - ping
+          initialDelaySeconds: 30
+          periodSeconds: 30

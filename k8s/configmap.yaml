@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: climate-model-config
+  namespace: climate-model
+data:
+  # API Configuration
+  API_HOST: "0.0.0.0"
+  API_PORT: "8000"
+  API_WORKERS: "4"
+  
+  # Database Configuration
+  DATABASE_URL: "postgresql://climate:climate_password@postgres-service:5432/climate_model"
+  
+  # Redis Configuration
+  REDIS_URL: "redis://redis-service:6379/0"
+  CELERY_BROKER_URL: "redis://redis-service:6379/0"
+  CELERY_RESULT_BACKEND: "redis://redis-service:6379/0"
+  
+  # Climate Model Configuration
+  MODEL_RESOLUTION: "0.1"
+  SIMULATION_TIMESTEP: "3600"
+  MAX_SIMULATION_DAYS: "30"
+  
+  # Logging Configuration
+  LOG_LEVEL: "INFO"
+  LOG_FORMAT: "json"
+  
+  # Monitoring
+  ENABLE_METRICS: "true"
+  METRICS_PORT: "9090"
+  
+  # California Geographic Bounds
+  CALIFORNIA_NORTH: "42.0"
+  CALIFORNIA_SOUTH: "32.5"
+  CALIFORNIA_EAST: "-114.0"
+  CALIFORNIA_WEST: "-124.5"

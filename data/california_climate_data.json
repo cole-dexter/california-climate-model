@@ -1,0 +1,225 @@
+{
+  "climate_zones": {
+    "coastal": {
+      "description": "Mediterranean climate with mild, wet winters and warm, dry summers",
+      "temperature_range": {
+        "winter_min": 8,
+        "winter_max": 18,
+        "summer_min": 15,
+        "summer_max": 25
+      },
+      "precipitation": {
+        "annual_average": 500,
+        "winter_percentage": 80,
+        "summer_percentage": 5
+      },
+      "humidity": {
+        "annual_average": 70,
+        "seasonal_variation": 20
+      },
+      "wind_patterns": {
+        "prevailing": "onshore",
+        "seasonal": "santa_ana_winds_fall"
+      },
+      "fire_risk": {
+        "annual": "moderate",
+        "peak_season": "fall",
+        "primary_factors": ["santa_ana_winds", "low_humidity"]
+      }
+    },
+    "central_valley": {
+      "description": "Hot, dry summers and cool, wet winters with significant temperature variation",
+      "temperature_range": {
+        "winter_min": 3,
+        "winter_max": 15,
+        "summer_min": 18,
+        "summer_max": 35
+      },
+      "precipitation": {
+        "annual_average": 300,
+        "winter_percentage": 85,
+        "summer_percentage": 2
+      },
+      "humidity": {
+        "annual_average": 60,
+        "seasonal_variation": 30
+      },
+      "wind_patterns": {
+        "prevailing": "variable",
+        "seasonal": "delta_breeze_summer"
+      },
+      "fire_risk": {
+        "annual": "moderate",
+        "peak_season": "summer",
+        "primary_factors": ["high_temperatures", "agricultural_activity"]
+      }
+    },
+    "sierra_nevada": {
+      "description": "Mountain climate with cold winters, warm summers, and significant elevation effects",
+      "temperature_range": {
+        "winter_min": -10,
+        "winter_max": 5,
+        "summer_min": 10,
+        "summer_max": 25
+      },
+      "precipitation": {
+        "annual_average": 1000,
+        "winter_percentage": 70,
+        "summer_percentage": 10
+      },
+      "humidity": {
+        "annual_average": 65,
+        "seasonal_variation": 25
+      },
+      "wind_patterns": {
+        "prevailing": "mountain",
+        "seasonal": "upslope_summer"
+      },
+      "fire_risk": {
+        "annual": "high",
+        "peak_season": "summer",
+        "primary_factors": ["lightning", "drought", "elevation"]
+      }
+    },
+    "desert": {
+      "description": "Hot, arid climate with extreme temperature variations and minimal precipitation",
+      "temperature_range": {
+        "winter_min": 5,
+        "winter_max": 20,
+        "summer_min": 25,
+        "summer_max": 45
+      },
+      "precipitation": {
+        "annual_average": 100,
+        "winter_percentage": 60,
+        "summer_percentage": 20
+      },
+      "humidity": {
+        "annual_average": 30,
+        "seasonal_variation": 40
+      },
+      "wind_patterns": {
+        "prevailing": "variable",
+        "seasonal": "monsoon_summer"
+      },
+      "fire_risk": {
+        "annual": "low",
+        "peak_season": "summer",
+        "primary_factors": ["lightning", "sparse_vegetation"]
+      }
+    }
+  },
+  "seasonal_patterns": {
+    "winter": {
+      "months": [12, 1, 2],
+      "characteristics": {
+        "temperature": "cool",
+        "precipitation": "high",
+        "humidity": "high",
+        "wind": "moderate",
+        "fire_risk": "low"
+      },
+      "weather_events": ["rain", "fog", "coastal_storms"]
+    },
+    "spring": {
+      "months": [3, 4, 5],
+      "characteristics": {
+        "temperature": "mild",
+        "precipitation": "moderate",
+        "humidity": "moderate",
+        "wind": "variable",
+        "fire_risk": "moderate"
+      },
+      "weather_events": ["wildflowers", "prescribed_burns", "variable_weather"]
+    },
+    "summer": {
+      "months": [6, 7, 8],
+      "characteristics": {
+        "temperature": "hot",
+        "precipitation": "low",
+        "humidity": "low",
+        "wind": "variable",
+        "fire_risk": "high"
+      },
+      "weather_events": ["heat_waves", "lightning", "drought"]
+    },
+    "fall": {
+      "months": [9, 10, 11],
+      "characteristics": {
+        "temperature": "warm",
+        "precipitation": "low",
+        "humidity": "low",
+        "wind": "strong",
+        "fire_risk": "very_high"
+      },
+      "weather_events": ["santa_ana_winds", "fire_season", "dry_conditions"]
+    }
+  },
+  "extreme_weather_events": {
+    "santa_ana_winds": {
+      "description": "Hot, dry winds from the northeast that increase fire risk",
+      "frequency": "fall_winter",
+      "duration": "1-3_days",
+      "wind_speeds": "20-60_mph",
+      "humidity_impact": "drops_to_10-20_percent",
+      "fire_risk_impact": "extreme"
+    },
+    "heat_waves": {
+      "description": "Extended periods of high temperatures",
+      "frequency": "summer",
+      "duration": "3-10_days",
+      "temperature_range": "35-45_celsius",
+      "humidity_impact": "low",
+      "fire_risk_impact": "high"
+    },
+    "drought": {
+      "description": "Extended periods of below-normal precipitation",
+      "frequency": "variable",
+      "duration": "months_to_years",
+      "precipitation_reduction": "50-80_percent",
+      "humidity_impact": "low",
+      "fire_risk_impact": "very_high"
+    },
+    "lightning_storms": {
+      "description": "Dry thunderstorms with minimal precipitation",
+      "frequency": "summer",
+      "duration": "hours",
+      "lightning_strikes": "hundreds_per_storm",
+      "precipitation": "minimal",
+      "fire_risk_impact": "extreme"
+    }
+  },
+  "climate_trends": {
+    "temperature": {
+      "trend": "increasing",
+      "rate": "0.3_celsius_per_decade",
+      "projected_2100": "+2-4_celsius",
+      "impact": "longer_fire_seasons"
+    },
+    "precipitation": {
+      "trend": "decreasing",
+      "rate": "5_percent_per_decade",
+      "projected_2100": "-20_percent",
+      "impact": "increased_drought_frequency"
+    },
+    "fire_season": {
+      "trend": "lengthening",
+      "current_duration": "6_months",
+      "projected_2100": "8_months",
+      "impact": "more_fire_events"
+    },
+    "extreme_events": {
+      "trend": "increasing",
+      "frequency_increase": "2x_by_2050",
+      "intensity_increase": "20_percent",
+      "impact": "higher_fire_risk"
+    }
+  },
+  "metadata": {
+    "source": "NOAA, USGS, CAL FIRE",
+    "last_updated": "2024-01-01",
+    "data_period": "1980-2023",
+    "projections": "CMIP6_models",
+    "coverage": "California statewide climate analysis"
+  }
+}

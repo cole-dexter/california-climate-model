@@ -1,0 +1,143 @@
+{
+  "fire_incidents": [
+    {
+      "fire_id": "CA-2023-001",
+      "name": "Camp Fire",
+      "start_date": "2023-08-15",
+      "end_date": "2023-09-15",
+      "latitude": 39.8103,
+      "longitude": -121.4358,
+      "area_burned_acres": 153336,
+      "cause": "electrical",
+      "vegetation_type": "coniferous_forest",
+      "severity": "extreme"
+    },
+    {
+      "fire_id": "CA-2023-002",
+      "name": "Woolsey Fire",
+      "start_date": "2023-11-08",
+      "end_date": "2023-11-21",
+      "latitude": 34.1408,
+      "longitude": -118.8062,
+      "area_burned_acres": 96949,
+      "cause": "power_lines",
+      "vegetation_type": "chaparral",
+      "severity": "high"
+    },
+    {
+      "fire_id": "CA-2023-003",
+      "name": "Tubbs Fire",
+      "start_date": "2023-10-08",
+      "end_date": "2023-10-31",
+      "latitude": 38.4404,
+      "longitude": -122.7141,
+      "area_burned_acres": 36407,
+      "cause": "electrical",
+      "vegetation_type": "oak_woodland",
+      "severity": "high"
+    },
+    {
+      "fire_id": "CA-2023-004",
+      "name": "Thomas Fire",
+      "start_date": "2023-12-04",
+      "end_date": "2023-12-25",
+      "latitude": 34.4481,
+      "longitude": -119.2426,
+      "area_burned_acres": 281893,
+      "cause": "power_lines",
+      "vegetation_type": "chaparral",
+      "severity": "extreme"
+    },
+    {
+      "fire_id": "CA-2023-005",
+      "name": "Mendocino Complex",
+      "start_date": "2023-07-27",
+      "end_date": "2023-09-18",
+      "latitude": 39.0918,
+      "longitude": -123.2079,
+      "area_burned_acres": 459123,
+      "cause": "lightning",
+      "vegetation_type": "coniferous_forest",
+      "severity": "extreme"
+    }
+  ],
+  "fire_seasons": {
+    "2023": {
+      "total_fires": 8759,
+      "total_acres_burned": 324917,
+      "largest_fire": "Mendocino Complex",
+      "most_common_cause": "human_activity",
+      "peak_season": "July-October"
+    },
+    "2022": {
+      "total_fires": 7635,
+      "total_acres_burned": 362431,
+      "largest_fire": "Mosquito Fire",
+      "most_common_cause": "lightning",
+      "peak_season": "August-October"
+    },
+    "2021": {
+      "total_fires": 8848,
+      "total_acres_burned": 2481140,
+      "largest_fire": "Dixie Fire",
+      "most_common_cause": "power_lines",
+      "peak_season": "July-September"
+    }
+  },
+  "risk_factors": {
+    "high_risk_areas": [
+      {
+        "region": "Sierra Nevada Foothills",
+        "latitude_range": [38.0, 40.0],
+        "longitude_range": [-121.0, -119.0],
+        "risk_level": "very_high",
+        "primary_vegetation": "chaparral",
+        "fire_frequency": "annual"
+      },
+      {
+        "region": "Los Angeles Basin",
+        "latitude_range": [33.5, 34.5],
+        "longitude_range": [-118.5, -117.5],
+        "risk_level": "high",
+        "primary_vegetation": "chaparral",
+        "fire_frequency": "annual"
+      },
+      {
+        "region": "San Francisco Bay Area",
+        "latitude_range": [37.0, 38.0],
+        "longitude_range": [-122.5, -121.5],
+        "risk_level": "high",
+        "primary_vegetation": "oak_woodland",
+        "fire_frequency": "annual"
+      }
+    ],
+    "seasonal_patterns": {
+      "spring": {
+        "risk_level": "moderate",
+        "primary_causes": ["prescribed_burns", "debris_burning"],
+        "weather_conditions": ["moderate_winds", "low_humidity"]
+      },
+      "summer": {
+        "risk_level": "high",
+        "primary_causes": ["lightning", "human_activity"],
+        "weather_conditions": ["high_temperatures", "low_humidity", "strong_winds"]
+      },
+      "fall": {
+        "risk_level": "very_high",
+        "primary_causes": ["power_lines", "human_activity"],
+        "weather_conditions": ["santa_ana_winds", "low_humidity", "high_temperatures"]
+      },
+      "winter": {
+        "risk_level": "low",
+        "primary_causes": ["human_activity"],
+        "weather_conditions": ["high_humidity", "rainfall"]
+      }
+    }
+  },
+  "metadata": {
+    "source": "CAL FIRE and US Forest Service",
+    "last_updated": "2024-01-01",
+    "data_years": "2021-2023",
+    "coverage": "California statewide fire incidents and risk assessment"
+  }
+}

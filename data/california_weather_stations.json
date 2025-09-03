@@ -1,0 +1,100 @@
+{
+  "weather_stations": [
+    {
+      "station_id": "LAX",
+      "name": "Los Angeles International Airport",
+      "latitude": 33.9425,
+      "longitude": -118.4081,
+      "elevation": 38.1,
+      "climate_zone": "coastal",
+      "description": "Primary weather station for Los Angeles area"
+    },
+    {
+      "station_id": "SFO",
+      "name": "San Francisco International Airport",
+      "latitude": 37.6213,
+      "longitude": -122.3790,
+      "elevation": 4.0,
+      "climate_zone": "coastal",
+      "description": "Primary weather station for San Francisco Bay Area"
+    },
+    {
+      "station_id": "SAC",
+      "name": "Sacramento Executive Airport",
+      "latitude": 38.5125,
+      "longitude": -121.4935,
+      "elevation": 4.6,
+      "climate_zone": "central_valley",
+      "description": "Primary weather station for Sacramento area"
+    },
+    {
+      "station_id": "FAT",
+      "name": "Fresno Yosemite International Airport",
+      "latitude": 36.7761,
+      "longitude": -119.7181,
+      "elevation": 100.6,
+      "climate_zone": "central_valley",
+      "description": "Primary weather station for Central Valley"
+    },
+    {
+      "station_id": "RNO",
+      "name": "Reno-Tahoe International Airport",
+      "latitude": 39.4991,
+      "longitude": -119.7681,
+      "elevation": 1344.2,
+      "climate_zone": "sierra_nevada",
+      "description": "Weather station for Sierra Nevada region"
+    },
+    {
+      "station_id": "LAS",
+      "name": "McCarran International Airport",
+      "latitude": 36.0840,
+      "longitude": -115.1537,
+      "elevation": 665.2,
+      "climate_zone": "desert",
+      "description": "Weather station for desert region (Nevada border)"
+    },
+    {
+      "station_id": "SAN",
+      "name": "San Diego International Airport",
+      "latitude": 32.7338,
+      "longitude": -117.1933,
+      "elevation": 4.9,
+      "climate_zone": "coastal",
+      "description": "Primary weather station for San Diego area"
+    },
+    {
+      "station_id": "OAK",
+      "name": "Oakland International Airport",
+      "latitude": 37.7213,
+      "longitude": -122.2208,
+      "elevation": 2.7,
+      "climate_zone": "coastal",
+      "description": "Weather station for Oakland area"
+    },
+    {
+      "station_id": "BUR",
+      "name": "Bob Hope Airport",
+      "latitude": 34.2006,
+      "longitude": -118.3587,
+      "elevation": 236.2,
+      "climate_zone": "coastal",
+      "description": "Weather station for Burbank area"
+    },
+    {
+      "station_id": "ONT",
+      "name": "Ontario International Airport",
+      "latitude": 34.0560,
+      "longitude": -117.6012,
+      "elevation": 288.0,
+      "climate_zone": "central_valley",
+      "description": "Weather station for Inland Empire"
+    }
+  ],
+  "metadata": {
+    "source": "NOAA Weather Stations",
+    "last_updated": "2024-01-01",
+    "total_stations": 10,
+    "coverage": "Major California metropolitan areas and climate zones"
+  }
+}

@@ -1,0 +1,188 @@
+# Longhorn distributed storage for Proxmox k3s
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: longhorn-system
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: longhorn-service-account
+  namespace: longhorn-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: longhorn-role
+rules:
+- apiGroups: ["*"]
+  resources: ["*"]
+  verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: longhorn-bind
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: longhorn-role
+subjects:
+- kind: ServiceAccount
+  name: longhorn-service-account
+  namespace: longhorn-system
+---
+# Longhorn Manager
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: longhorn-manager
+  namespace: longhorn-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: longhorn-manager
+  template:
+    metadata:
+      labels:
+        app: longhorn-manager
+    spec:
+      serviceAccountName: longhorn-service-account
+      containers:
+      - name: longhorn-manager
+        image: longhornio/longhorn-manager:v1.5.3
+        env:
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        ports:
+        - containerPort: 9500
+        volumeMounts:
+        - name: dev
+          mountPath: /host/dev
+        - name: proc
+          mountPath: /host/proc
+        - name: var-run
+          mountPath: /host/var/run
+        - name: lib-modules
+          mountPath: /host/lib/modules
+        - name: usr-src
+          mountPath: /host/usr/src
+        - name: etc-longhorn
+          mountPath: /etc/longhorn/
+      volumes:
+      - name: dev
+        hostPath:
+          path: /dev
+      - name: proc
+        hostPath:
+          path: /proc
+      - name: var-run
+        hostPath:
+          path: /var/run
+      - name: lib-modules
+        hostPath:
+          path: /lib/modules
+      - name: usr-src
+        hostPath:
+          path: /usr/src
+      - name: etc-longhorn
+        emptyDir: {}
+      tolerations:
+      - operator: Exists
+---
+# Longhorn UI Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: longhorn-frontend
+  namespace: longhorn-system
+spec:
+  selector:
+    app: longhorn-manager
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8000
+  type: ClusterIP
+---
+# Longhorn Engine Image
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: longhorn-engine-image
+  namespace: longhorn-system
+spec:
+  selector:
+    matchLabels:
+      app: longhorn-engine-image
+  template:
+    metadata:
+      labels:
+        app: longhorn-engine-image
+    spec:
+      serviceAccountName: longhorn-service-account
+      containers:
+      - name: longhorn-engine-image
+        image: longhornio/longhorn-engine:v1.5.3
+        command:
+        - longhorn-manager
+        - -d
+        - engine-image
+        - --engine-image
+        - longhornio/longhorn-engine:v1.5.3
+        env:
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        volumeMounts:
+        - name: dev
+          mountPath: /host/dev
+        - name: proc
+          mountPath: /host/proc
+        - name: var-run
+          mountPath: /host/var/run
+        - name: lib-modules
+          mountPath: /host/lib/modules
+        - name: usr-src
+          mountPath: /host/usr/src
+        - name: etc-longhorn
+          mountPath: /etc/longhorn/
+      volumes:
+      - name: dev
+        hostPath:
+          path: /dev
+      - name: proc
+        hostPath:
+          path: /proc
+      - name: var-run
+        hostPath:
+          path: /var/run
+      - name: lib-modules
+        hostPath:
+          path: /lib/modules
+      - name: usr-src
+        hostPath:
+          path: /usr/src
+      - name: etc-longhorn
+        emptyDir: {}
+      tolerations:
+      - operator: Exists
+---
+# Storage Class
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: "2"
+  staleReplicaTimeout: "30"
+  fromBackup: ""
+  fsType: "ext4"
