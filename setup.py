@@ -16,7 +16,7 @@ with open("requirements.txt", "r", encoding="utf-8") as fh:
 
 setup(
     name="california-climate-model",
-    version="2.0.0",
+    version="2.1.0",
     author="Cole Dexter",
     description=(
         "Physics-based California climate simulation, atmospheric diagnostics, "

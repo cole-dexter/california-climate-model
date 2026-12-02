@@ -461,5 +461,120 @@ async def get_model_info() -> Dict[str, Any]:
             "Hot-Dry-Windy Index (HDW)",
             "NWS Red Flag Warning Criteria",
             "Rothermel (1972) Surface Fire Spread & Byram Fireline Intensity",
+            "2D Terrain-Aware Cellular Rothermel Spread & Monte Carlo Burn Probability",
         ],
     }
+
+
+class GridFireSpreadRequest(BaseModel):
+    """Request model for 2D terrain-aware cellular Rothermel fire spread."""
+
+    ignition_latitude: float = Field(..., ge=-90, le=90)
+    ignition_longitude: float = Field(..., ge=-180, le=180)
+    temperature: float = Field(default=32.0)
+    humidity: float = Field(default=14.0, ge=1, le=100)
+    wind_speed: float = Field(default=12.0, ge=0)
+    wind_direction: float = Field(default=45.0, ge=0, le=360)
+    precipitation: float = Field(default=0.0, ge=0)
+    time_hours: float = Field(default=4.0, ge=0.5, le=48.0)
+    cell_size_m: float = Field(default=250.0, ge=50.0, le=1000.0)
+    grid_radius_cells: int = Field(default=20, ge=8, le=40)
+    fuel_moisture_pct: float = Field(default=5.5, ge=2.0, le=30.0)
+    wind_schedule: Optional[List[Dict[str, float]]] = Field(default=None)
+
+
+class MonteCarloFireRequest(BaseModel):
+    """Request model for Monte Carlo ensemble wildfire burn probability."""
+
+    ignition_latitude: float = Field(..., ge=-90, le=90)
+    ignition_longitude: float = Field(..., ge=-180, le=180)
+    temperature: float = Field(default=33.0)
+    humidity: float = Field(default=12.0, ge=1, le=100)
+    wind_speed: float = Field(default=14.0, ge=0)
+    wind_direction: float = Field(default=45.0, ge=0, le=360)
+    time_hours: float = Field(default=4.0, ge=0.5, le=24.0)
+    n_members: int = Field(default=20, ge=5, le=100)
+    cell_size_m: float = Field(default=300.0, ge=100.0, le=1000.0)
+    grid_radius_cells: int = Field(default=15, ge=8, le=30)
+
+
+@router.post("/spread-2d")
+async def predict_2d_terrain_fire_spread(request: GridFireSpreadRequest) -> Dict[str, Any]:
+    """
+    Run a 2D terrain-aware Rothermel wildfire propagation simulation using
+    minimum-arrival-time Dijkstra marching over the California DEM with optional
+    hourly shifting wind vectors.
+    """
+    from ...fire_risk.grid_spread import simulate_2d_terrain_fire_spread
+
+    pt = GeographicPoint(request.ignition_latitude, request.ignition_longitude)
+    cond = AtmosphericConditions(
+        temperature=request.temperature,
+        humidity=request.humidity,
+        pressure=1013.25,
+        wind_speed=request.wind_speed,
+        wind_direction=request.wind_direction,
+        precipitation=request.precipitation,
+        cloud_cover=10.0,
+        visibility=18.0,
+        uv_index=7.0,
+    )
+    return simulate_2d_terrain_fire_spread(
+        ignition_point=pt,
+        conditions=cond,
+        time_hours=request.time_hours,
+        cell_size_m=request.cell_size_m,
+        grid_radius_cells=request.grid_radius_cells,
+        fuel_moisture_pct=request.fuel_moisture_pct,
+        wind_schedule=request.wind_schedule,
+    )
+
+
+@router.post("/monte-carlo")
+async def run_monte_carlo_ensemble(request: MonteCarloFireRequest) -> Dict[str, Any]:
+    """
+    Run an N-member Monte Carlo ensemble wildfire simulation perturbing wind,
+    temperature, humidity, and fuel moisture to generate 10%/50%/90% burn
+    probability contours and GeoJSON overlays.
+    """
+    from ...fire_risk.grid_spread import run_monte_carlo_fire_ensemble
+
+    pt = GeographicPoint(request.ignition_latitude, request.ignition_longitude)
+    cond = AtmosphericConditions(
+        temperature=request.temperature,
+        humidity=request.humidity,
+        pressure=1013.25,
+        wind_speed=request.wind_speed,
+        wind_direction=request.wind_direction,
+        precipitation=0.0,
+        cloud_cover=10.0,
+        visibility=18.0,
+        uv_index=7.0,
+    )
+    return run_monte_carlo_fire_ensemble(
+        ignition_point=pt,
+        base_conditions=cond,
+        time_hours=request.time_hours,
+        n_members=request.n_members,
+        cell_size_m=request.cell_size_m,
+        grid_radius_cells=request.grid_radius_cells,
+    )
+
+
+@router.get("/fwi-history/{station_id}")
+async def get_fwi_history_endpoint(
+    station_id: str = Path(..., description="NOAA station ID (e.g. KLAX, KSFO, KTRK)"),
+    limit: int = Query(default=30, ge=1, le=365),
+) -> Dict[str, Any]:
+    """Get persisted day-over-day stateful Canadian FWI history for a station."""
+    from ...db.database import init_db, get_session, get_station_fwi_history
+
+    init_db()
+    with get_session() as session:
+        history = get_station_fwi_history(session, station_id.upper(), limit=limit)
+    return {
+        "station_id": station_id.upper(),
+        "records": len(history),
+        "history": history,
+    }
+

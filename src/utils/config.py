@@ -3,7 +3,7 @@ Configuration management for the California Climate Model.
 """
 
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -24,15 +24,11 @@ class ClimateModelConfig(BaseSettings):
     api_workers: int = Field(default=4)
     cors_origins: List[str] = Field(default_factory=lambda: ["*"])
 
-    # Database Configuration
-    database_url: str = Field(
-        default="postgresql://climate:climate@localhost:5432/climate_model"
-    )
+    # Database Configuration (supports PostgreSQL in Docker/k8s or SQLite locally)
+    database_url: str = Field(default="sqlite:///./california_climate.db")
 
-    # Redis Configuration
+    # Redis & Celery Configuration
     redis_url: str = Field(default="redis://localhost:6379/0")
-
-    # Celery Configuration
     celery_broker_url: str = Field(default="redis://localhost:6379/0")
     celery_result_backend: str = Field(default="redis://localhost:6379/0")
 
@@ -51,18 +47,26 @@ class ClimateModelConfig(BaseSettings):
         }
     )
 
-    # Data Sources & Directory
+    # Data Sources & Live Feeds (zero-key public U.S. government APIs)
     data_dir: Path = Field(
         default_factory=lambda: Path(__file__).resolve().parents[2] / "data"
     )
     weather_data_source: str = Field(default="noaa")
     elevation_data_source: str = Field(default="usgs")
+    live_data_timeout_seconds: float = Field(default=8.0)
+    nws_user_agent: str = Field(
+        default="(california-climate-model, https://github.com/cole-dexter/california-climate-model)"
+    )
 
-    # Logging Configuration
+    # Homelab Alerting Webhooks (all optional, free self-hosted or community services)
+    alert_webhook_url: Optional[str] = Field(default=None)
+    ntfy_url: Optional[str] = Field(default=None)
+    discord_webhook_url: Optional[str] = Field(default=None)
+    alert_min_risk_level: str = Field(default="very_high")
+
+    # Logging & Monitoring
     log_level: str = Field(default="INFO")
     log_format: str = Field(default="json")
-
-    # Monitoring
     enable_metrics: bool = Field(default=True)
     metrics_port: int = Field(default=9090)
 

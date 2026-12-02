@@ -310,3 +310,66 @@ async def get_grid_info(
         "masked_to_california": True,
         "estimated_memory_mb": round(len(grid.points) * 0.08, 2),
     }
+
+
+@router.get("/replays")
+async def get_historical_replays() -> Dict[str, Any]:
+    """List documented historical California extreme weather & wildfire event replays."""
+    from ...climate.replays import list_historical_replays
+
+    replays = list_historical_replays()
+    return {"total_replays": len(replays), "replays": replays}
+
+
+@router.get("/replays/{event_id}")
+async def run_historical_replay_endpoint(
+    event_id: str = Path(..., description="Historical event ID (e.g. camp_fire_2018, woolsey_fire_2018)"),
+) -> Dict[str, Any]:
+    """Replay a documented California extreme weather/fire event hour-by-hour."""
+    from ...climate.replays import run_historical_replay
+
+    try:
+        return run_historical_replay(event_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+class TiledSimulationRequest(BaseModel):
+    """Request model for parallel Celery chord tiled statewide simulation."""
+
+    simulation_id: str = Field(..., description="Unique simulation identifier")
+    start_time: str = Field(..., description="ISO 8601 timestamp")
+    resolution: float = Field(default=0.2, ge=0.05, le=1.0)
+    scenario: str = Field(default="baseline")
+    tile_rows: int = Field(default=4, ge=1, le=8)
+    tile_cols: int = Field(default=4, ge=1, le=8)
+
+
+@router.post("/simulate-tiled")
+async def simulate_tiled_endpoint(request: TiledSimulationRequest) -> Dict[str, Any]:
+    """
+    Fan out a statewide California simulation across multiple Celery worker nodes
+    in parallel using a Celery chord (ideal for multi-node Proxmox/k3s homelabs).
+    """
+    from ...workers.climate_worker import dispatch_tiled_simulation_chord
+
+    try:
+        async_res = dispatch_tiled_simulation_chord(
+            simulation_id=request.simulation_id,
+            start_time=request.start_time,
+            resolution=request.resolution,
+            scenario=request.scenario,
+            tile_rows=request.tile_rows,
+            tile_cols=request.tile_cols,
+        )
+        return {
+            "task_id": async_res.id,
+            "simulation_id": request.simulation_id,
+            "tiles": request.tile_rows * request.tile_cols,
+            "scenario": request.scenario,
+            "status": "dispatched",
+        }
+    except Exception as exc:
+        logger.log_error(exc, {"request": request.model_dump()})
+        raise HTTPException(status_code=500, detail=f"Failed to dispatch tiled simulation: {exc}")
+

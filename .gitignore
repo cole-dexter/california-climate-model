@@ -47,7 +47,9 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# Logs & Celery
+# Logs, Celery & local SQLite databases
 *.log
+*.db
+*.sqlite3
 celerybeat-schedule*
 celerybeat.pid

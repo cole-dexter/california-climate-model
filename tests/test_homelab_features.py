@@ -1,0 +1,171 @@
+"""
+Tests for homelab observatory features:
+- Stateful day-over-day Canadian FWI persistence (SQLAlchemy)
+- 2D terrain-aware cellular Rothermel fire spread & Monte Carlo burn probability
+- Historical California extreme event replays
+- Distributed Celery tile partitioning & merge
+- Homelab webhook alerting & live-feed endpoints (offline-safe)
+"""
+
+from datetime import date
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import sessionmaker
+
+from src.api.main import app
+from src.climate.models import AtmosphericConditions, GeographicPoint
+from src.climate.replays import list_historical_replays, run_historical_replay
+from src.db.database import (
+    _build_engine,
+    init_db,
+    get_session,
+    save_station_observation,
+    update_daily_fwi_state,
+    get_station_fwi_history,
+)
+from src.fire_risk.grid_spread import (
+    simulate_2d_terrain_fire_spread,
+    run_monte_carlo_fire_ensemble,
+)
+from src.utils.alerts import should_trigger_alert
+from src.workers.climate_worker import split_california_into_tiles, simulate_tile
+
+client = TestClient(app)
+
+
+def test_stateful_daily_fwi_accumulation(tmp_path):
+    """Verify DMC and DC accumulate across consecutive dry days and drop after heavy rain."""
+    db_file = tmp_path / "test_fwi.db"
+    test_engine = _build_engine(f"sqlite:///{db_file}")
+    init_db(test_engine)
+    TestSession = sessionmaker(bind=test_engine, autoflush=False, autocommit=False, expire_on_commit=False)
+
+    hot_dry = AtmosphericConditions(
+        temperature=34.0, humidity=15.0, pressure=1012.0,
+        wind_speed=10.0, wind_direction=45.0, precipitation=0.0,
+        cloud_cover=5.0, visibility=20.0, uv_index=8.0,
+    )
+    heavy_rain = AtmosphericConditions(
+        temperature=11.0, humidity=95.0, pressure=1000.0,
+        wind_speed=6.0, wind_direction=210.0, precipitation=2.0,
+        cloud_cover=100.0, visibility=4.0, uv_index=1.0,
+    )
+
+    with get_session(TestSession) as s:
+        save_station_observation(s, "KLAX", 33.94, -118.41, 38.0, hot_dry)
+        d1 = update_daily_fwi_state(s, "KLAX", hot_dry, obs_date=date(2025, 9, 1), rain_24h_mm=0.0)
+        d2 = update_daily_fwi_state(s, "KLAX", hot_dry, obs_date=date(2025, 9, 2), rain_24h_mm=0.0)
+        d3 = update_daily_fwi_state(s, "KLAX", heavy_rain, obs_date=date(2025, 9, 3), rain_24h_mm=45.0)
+        assert d2.dmc > d1.dmc
+        assert d2.dc > d1.dc
+        assert d3.ffmc < d2.ffmc
+        assert d3.dmc < d2.dmc
+
+    with get_session(TestSession) as s:
+        hist = get_station_fwi_history(s, "KLAX", limit=10)
+        assert len(hist) == 3
+        assert hist[0]["date"] == "2025-09-01"
+        assert hist[2]["date"] == "2025-09-03"
+
+
+def test_2d_terrain_fire_spread_and_wind_shift():
+    malibu = GeographicPoint(34.1408, -118.8062)
+    cond = AtmosphericConditions(
+        temperature=33.0, humidity=12.0, pressure=1013.0,
+        wind_speed=14.0, wind_direction=45.0, precipitation=0.0,
+        cloud_cover=5.0, visibility=20.0, uv_index=7.0,
+    )
+    res = simulate_2d_terrain_fire_spread(
+        ignition_point=malibu,
+        conditions=cond,
+        time_hours=3.0,
+        cell_size_m=250.0,
+        grid_radius_cells=14,
+        fuel_moisture_pct=5.0,
+        wind_schedule=[
+            {"hour": 0, "wind_speed": 14.0, "wind_direction": 45.0},
+            {"hour": 2, "wind_speed": 10.0, "wind_direction": 270.0},
+        ],
+    )
+    assert res["burned_cells"] > 10
+    assert res["burned_area_acres"] > 50.0
+    assert res["perimeter_geojson"]["geometry"]["type"] == "Polygon"
+
+
+def test_monte_carlo_fire_ensemble():
+    pt = GeographicPoint(34.1408, -118.8062)
+    cond = AtmosphericConditions(
+        temperature=32.0, humidity=14.0, pressure=1013.0,
+        wind_speed=12.0, wind_direction=45.0, precipitation=0.0,
+        cloud_cover=10.0, visibility=20.0, uv_index=7.0,
+    )
+    mc = run_monte_carlo_fire_ensemble(
+        ignition_point=pt,
+        base_conditions=cond,
+        time_hours=2.0,
+        n_members=8,
+        cell_size_m=300.0,
+        grid_radius_cells=10,
+    )
+    stats = mc["burned_area_acres_stats"]
+    assert stats["p10"] <= stats["p50_median"] <= stats["p90"]
+    assert set(mc["probability_contours_geojson"].keys()) == {"p10_outer", "p50_median", "p90_core"}
+
+
+def test_historical_event_replays():
+    replays = list_historical_replays()
+    assert len(replays) >= 4
+
+    camp = run_historical_replay("camp_fire_2018")
+    assert camp["model_summary"]["red_flag_hours"] >= 6
+    assert camp["model_summary"]["peak_fwi"] > 40.0
+
+    ar = run_historical_replay("atmospheric_river_2023")
+    assert ar["model_summary"]["red_flag_hours"] == 0
+    assert ar["model_summary"]["peak_fwi"] < 10.0
+
+
+def test_distributed_tile_partition_and_simulation():
+    tiles = split_california_into_tiles(rows=2, cols=2)
+    assert len(tiles) == 4
+    # Run one tile synchronously via .run()
+    res = simulate_tile.run(tiles[0], "2025-10-15T15:00:00", resolution=0.5, scenario="santa_ana")
+    assert res["tile_id"] == 0
+    assert "points" in res
+
+
+def test_alert_threshold_logic():
+    assert should_trigger_alert("extreme", False) is True
+    assert should_trigger_alert("very_high", False) is True
+    assert should_trigger_alert("low", True) is True
+    assert should_trigger_alert("low", False) is False
+
+
+def test_new_homelab_api_endpoints():
+    # Historical replays
+    assert client.get("/api/v1/climate/replays").status_code == 200
+    r_camp = client.get("/api/v1/climate/replays/camp_fire_2018")
+    assert r_camp.status_code == 200
+    assert r_camp.json()["model_summary"]["red_flag_hours"] >= 6
+
+    # 2D terrain spread & Monte Carlo
+    r_2d = client.post(
+        "/api/v1/fire-risk/spread-2d",
+        json={"ignition_latitude": 34.14, "ignition_longitude": -118.80, "time_hours": 2.0, "grid_radius_cells": 10},
+    )
+    assert r_2d.status_code == 200
+    assert r_2d.json()["burned_cells"] > 5
+
+    r_mc = client.post(
+        "/api/v1/fire-risk/monte-carlo",
+        json={
+            "ignition_latitude": 34.14, "ignition_longitude": -118.80,
+            "time_hours": 2.0, "n_members": 6, "grid_radius_cells": 9,
+        },
+    )
+    assert r_mc.status_code == 200
+    assert "p50_median" in r_mc.json()["burned_area_acres_stats"]
+
+    # FWI history & Alert test/history endpoints
+    assert client.get("/api/v1/fire-risk/fwi-history/KLAX").status_code == 200
+    assert client.post("/api/v1/live/alerts/test", json={"severity": "high"}).status_code == 200
+    assert client.get("/api/v1/live/alerts/history").status_code == 200

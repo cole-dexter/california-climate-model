@@ -13,7 +13,8 @@ from fastapi.responses import HTMLResponse
 
 from ..utils.config import config
 from ..utils.logging import configure_logging, ClimateModelLogger
-from .routes import climate, fire_risk, health, metrics, tasks
+from ..db.database import init_db
+from .routes import climate, fire_risk, health, live, metrics, tasks
 from .middleware import LoggingMiddleware, MetricsMiddleware
 
 
@@ -21,8 +22,9 @@ from .middleware import LoggingMiddleware, MetricsMiddleware
 async def lifespan(app: FastAPI):
     """Application lifespan events."""
     configure_logging()
+    init_db()
     logger = ClimateModelLogger("api")
-    logger.logger.info("Starting California Climate Model API", version="2.0.0")
+    logger.logger.info("Starting California Climate Model API", version="2.1.0")
     yield
     logger.logger.info("Shutting down California Climate Model API")
 
@@ -30,11 +32,11 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="California Climate Model API",
     description=(
-        "Physics-based California climate simulation, atmospheric diagnostics, "
-        "Canadian FWI / Fosberg wildfire risk assessment, and Rothermel elliptical "
-        "fire spread modeling system."
+        "Homelab-ready, physics-based California climate observatory, live NOAA/NIFC/USGS "
+        "data ingestion, Canadian FWI wildfire risk engine, and 2D Rothermel + Monte Carlo "
+        "fire spread modeling platform."
     ),
-    version="2.0.0",
+    version="2.1.0",
     lifespan=lifespan,
 )
 
@@ -53,6 +55,7 @@ app.include_router(health.router, prefix="/health", tags=["health"])
 app.include_router(metrics.router, prefix="/metrics", tags=["metrics"])
 app.include_router(climate.router, prefix="/api/v1/climate", tags=["climate"])
 app.include_router(fire_risk.router, prefix="/api/v1/fire-risk", tags=["fire-risk"])
+app.include_router(live.router, prefix="/api/v1/live", tags=["live-feeds"])
 app.include_router(tasks.router, prefix="/api/v1/tasks", tags=["tasks"])
 
 
@@ -61,14 +64,15 @@ async def root() -> Dict[str, Any]:
     """Root endpoint with API directory."""
     return {
         "name": "California Climate Model API",
-        "version": "2.0.0",
-        "description": "Physics-based California climate modeling and wildfire behavior API",
+        "version": "2.1.0",
+        "description": "Homelab California climate observatory, live feeds & wildfire behavior API",
         "endpoints": {
             "dashboard": "/dashboard",
             "health": "/health",
             "metrics": "/metrics",
             "climate": "/api/v1/climate",
             "fire_risk": "/api/v1/fire-risk",
+            "live": "/api/v1/live",
             "tasks": "/api/v1/tasks",
             "docs": "/docs",
             "redoc": "/redoc",

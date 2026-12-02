@@ -20,10 +20,14 @@ A physics-based California climate simulation, atmospheric diagnostics, wildfire
 - **Rothermel (1972) Surface Fire Spread & Anderson (1983) Elliptical Growth**: Scott & Burgan (2005) fuel models (`SH7`, `GR2`, `TU1`, `TU5`, `SH1`, `GR1`), head/flank/backing spread rates, **Byram's Fireline Intensity** ($I_B$, kW/m), **Flame Length** ($L_f$, m), NWCG suppression difficulty classification, and **GeoJSON elliptical perimeter** output.
 - **Physics-Informed ML Ensemble**: Blended `RandomForestRegressor` + `GradientBoostingRegressor` trained on physical FWI/FFWI/Rothermel fire-weather regimes ($R^2 > 0.95$ on held-out validation).
 
-### Platform, Explorer & Distributed Architecture
-- **Interactive Web Dashboard**: Built-in California Climate & Wildfire Explorer served directly at `/dashboard`.
-- **RESTful API & CLI**: FastAPI with OpenAPI docs (`/docs`), Prometheus metrics (`/metrics`), structured JSON logging, and a standalone CLI (`california-climate`) that runs without external services.
-- **Distributed Workers & Cloud-Native Deployment**: Celery + Redis workers (`climate`, `fire_risk`, `data`), Docker Compose with Prometheus & Grafana, standard Kubernetes manifests (`k8s/`), and Proxmox k3s automation (`proxmox/`).
+### Homelab Observatory & Distributed Computing
+- **Live Zero-Key Government Data Feeds**: Real-time ingestion from **NOAA/NWS (`api.weather.gov`)** METAR observations & active California alerts (Red Flag Warnings, Heat Advisories), **NIFC WFIGS** active California wildfires, and **USGS 3DEP** elevation queries — with automatic offline fallback.
+- **Stateful Time-Series Persistence**: SQLAlchemy 2.0 ORM supporting **PostgreSQL** (Docker/k8s/Proxmox) with automatic **SQLite** fallback locally, tracking cumulative day-over-day Canadian FWI codes (`FFMC`, `DMC`, `DC`) across an entire fire season.
+- **2D Terrain-Aware Fire Spread & Monte Carlo Ensembles**: Dijkstra minimum-arrival-time cellular Rothermel spread over California DEM terrain (with hourly shifting wind schedules) and N-member **Monte Carlo burn-probability contours** (10%, 50%, 90% GeoJSON envelopes).
+- **Historical California Event Replays**: Hour-by-hour replay benchmarks for the **2018 Camp Fire**, **2018 Woolsey Fire**, **2020 August Complex**, and **Jan 2023 Atmospheric River**.
+- **Parallel Celery Chord Tile Fan-Out**: Partitions California into spatial tiles and fans them out across multi-node Proxmox/k3s Celery workers in parallel (`POST /api/v1/climate/simulate-tiled`).
+- **Interactive Leaflet Dashboard & Pre-Built Grafana**: Zoomable California map at `/dashboard` with clickable stations, GeoJSON fire perimeters, live NWS/NIFC overlays, plus auto-provisioned Grafana dashboards (`docker/grafana/dashboards/california_climate.json`).
+- **Homelab Alerting & Multi-Arch GHCR Images**: Free webhook notifications via **ntfy**, **Discord**, or **Home Assistant**, and automated `linux/amd64` + `linux/arm64` Docker image publishing to `ghcr.io/cole-dexter/california-climate-model`.
 
 ---
 
@@ -39,13 +43,13 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Start the API and interactive explorer:
+Start the API and interactive Leaflet explorer:
 ```bash
 uvicorn src.api.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 Open in your browser:
-- **Interactive Dashboard**: `http://localhost:8000/dashboard`
+- **Interactive Leaflet Map Dashboard**: `http://localhost:8000/dashboard`
 - **OpenAPI Swagger Docs**: `http://localhost:8000/docs`
 - **Prometheus Metrics**: `http://localhost:8000/metrics/`
 
@@ -64,18 +68,24 @@ python -m src.cli fire-risk --lat 34.1408 --lon -118.8062 --scenario santa_ana -
 python -m src.cli spread --lat 39.8103 --lon -121.4358 --scenario diablo_wind --hours 6
 ```
 
-### 3. Full Distributed Stack with Docker Compose
+### 3. Full Homelab Stack with Docker Compose
 
 ```bash
 cp env.example .env
+# Optional: set NTFY_URL, DISCORD_WEBHOOK_URL, or ALERT_WEBHOOK_URL in .env
 docker compose up -d --build
 ```
 
 Services started:
-- **API & Dashboard**: `http://localhost:8000`
-- **Flower (Celery monitor)**: `http://localhost:5555`
+- **API & Leaflet Dashboard**: `http://localhost:8000/dashboard`
+- **Flower (Celery cluster monitor)**: `http://localhost:5555`
 - **Prometheus**: `http://localhost:9090`
-- **Grafana**: `http://localhost:3000`
+- **Grafana (pre-provisioned dashboard)**: `http://localhost:3000`
+
+Pre-built multi-arch (`amd64` + `arm64`) container images are published automatically via GitHub Actions to:
+```bash
+docker pull ghcr.io/cole-dexter/california-climate-model:latest
+```
 
 ### 4. Kubernetes & Proxmox k3s Deployment
 
@@ -86,28 +96,41 @@ Services started:
 
 ## API Reference
 
-### Climate & Atmospheric Physics (`/api/v1/climate`)
+### Live Government Feeds & Homelab Alerting (`/api/v1/live`)
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/live/observations` | Live NOAA/NWS METAR observations for California stations (`?persist=true` updates DB & daily FWI) |
+| `GET` | `/api/v1/live/alerts` | Live NWS active California alerts (Red Flag Warnings, Heat Advisories, Wind/Flood) |
+| `GET` | `/api/v1/live/wildfires` | Live active California wildfires from NIFC WFIGS |
+| `GET` | `/api/v1/live/elevation/{lat}/{lon}` | Live USGS 3DEP terrain elevation (with analytical DEM fallback) |
+| `POST` | `/api/v1/live/alerts/test` | Send a test notification to configured ntfy / Discord / Home Assistant webhooks |
+| `GET` | `/api/v1/live/alerts/history` | Retrieve persisted homelab alert audit log |
+
+### Climate, Replays & Distributed Tiling (`/api/v1/climate`)
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/climate/current/{lat}/{lon}` | Full atmospheric physics diagnostics (VPD, wet-bulb, $\theta$, $\theta_e$, LCL, solar GHI, FAO-56 $ET_0$, heat flux, stability, DEM slope/aspect) |
 | `GET` | `/api/v1/climate/forecast/{lat}/{lon}` | Temporally coherent hourly forecast (`?hours=24&scenario=santa_ana`) |
+| `GET` | `/api/v1/climate/replays` | List historical California extreme event replay benchmarks |
+| `GET` | `/api/v1/climate/replays/{event_id}` | Replay `camp_fire_2018`, `woolsey_fire_2018`, `august_complex_2020`, or `atmospheric_river_2023` |
 | `GET` | `/api/v1/climate/climate-zones` | All 8 NOAA-calibrated California climate zones |
 | `GET` | `/api/v1/climate/stations` | 14 California NOAA stations with 1991–2020 climate normals |
 | `GET` | `/api/v1/climate/scenarios` | Supported synoptic events & CMIP6 projection scenarios |
 | `GET` | `/api/v1/climate/statewide-snapshot` | California-masked gridded surface weather snapshot |
-| `POST` | `/api/v1/climate/simulate-climate` | Queue distributed statewide simulation (Celery) |
+| `POST` | `/api/v1/climate/simulate-tiled` | Parallel Celery chord tile fan-out across multi-node homelab workers |
 
-### Wildfire Risk & Fire Behavior (`/api/v1/fire-risk`)
+### Wildfire Risk, 2D Spread & Monte Carlo (`/api/v1/fire-risk`)
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/fire-risk/fwi/{lat}/{lon}` | Scenario-aware Canadian FWI, Fosberg FFWI, HDW, Red Flag Warning & ML ensemble risk |
+| `GET` | `/api/v1/fire-risk/fwi-history/{station_id}` | Persisted day-over-day stateful Canadian FWI history from PostgreSQL/SQLite |
 | `GET` | `/api/v1/fire-risk/quick-assessment/{lat}/{lon}` | Immediate wildfire risk assessment for custom weather parameters |
 | `POST` | `/api/v1/fire-risk/spread-immediate` | Immediate Rothermel (1972) elliptical spread, Byram intensity, flame length & GeoJSON perimeter |
+| `POST` | `/api/v1/fire-risk/spread-2d` | 2D terrain-aware cellular Rothermel spread with hourly shifting wind schedules & GeoJSON |
+| `POST` | `/api/v1/fire-risk/monte-carlo` | N-member Monte Carlo ensemble burn-probability contours (10%, 50%, 90% GeoJSON) |
 | `GET` | `/api/v1/fire-risk/vegetation-types` | California vegetation & Scott & Burgan (2005) fuel models |
 | `GET` | `/api/v1/fire-risk/history` | Historical CAL FIRE wildfire incidents & annual statistics (2017–2024) |
 | `GET` | `/api/v1/fire-risk/model-info` | ML ensemble validation metrics ($R^2$, RMSE) & feature list |
-| `POST` | `/api/v1/fire-risk/assess` | Queue async fire risk assessment (Celery) |
-| `POST` | `/api/v1/fire-risk/generate-map` | Queue async gridded fire risk map (Celery) |
 
 ### Example Requests
 

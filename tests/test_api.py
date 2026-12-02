@@ -12,7 +12,7 @@ client = TestClient(app)
 def test_root_and_status_and_dashboard():
     r = client.get("/")
     assert r.status_code == 200
-    assert r.json()["version"] == "2.0.0"
+    assert r.json()["version"] == "2.1.0"
 
     r_status = client.get("/api/v1/status")
     assert r_status.status_code == 200

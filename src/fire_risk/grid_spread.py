@@ -1,0 +1,367 @@
+"""
+2D terrain-aware cellular Rothermel fire spread simulator and Monte Carlo
+ensemble burn-probability engine.
+
+Uses Dijkstra / Fast-Marching minimum-arrival-time propagation across a 2D
+grid where every cell computes its own California DEM elevation, slope, aspect,
+vegetation/fuel model, and directional Rothermel (1972) spread rate under
+optionally time-varying hourly wind vectors.
+"""
+
+import heapq
+import math
+from typing import Dict, Any, List, Optional, Tuple
+import numpy as np
+
+from ..climate.models import GeographicPoint, AtmosphericConditions
+from ..climate.geography import CaliforniaGeography
+from .fire_indices import calculate_rothermel_spread, ROTHERMEL_FUEL_MODELS
+
+
+# 8-connected neighbor offsets: (drow, dcol, distance_multiplier, bearing_deg)
+# row increases southward (north->south), col increases eastward (west->east)
+_NEIGHBORS: List[Tuple[int, int, float, float]] = [
+    (-1, 0, 1.0, 0.0),            # N
+    (-1, 1, math.sqrt(2), 45.0),  # NE
+    (0, 1, 1.0, 90.0),            # E
+    (1, 1, math.sqrt(2), 135.0),  # SE
+    (1, 0, 1.0, 180.0),           # S
+    (1, -1, math.sqrt(2), 225.0), # SW
+    (0, -1, 1.0, 270.0),          # W
+    (-1, -1, math.sqrt(2), 315.0),# NW
+]
+
+
+def simulate_2d_terrain_fire_spread(
+    ignition_point: GeographicPoint,
+    conditions: AtmosphericConditions,
+    time_hours: float = 6.0,
+    cell_size_m: float = 250.0,
+    grid_radius_cells: int = 24,
+    fuel_moisture_pct: float = 6.0,
+    wind_schedule: Optional[List[Dict[str, float]]] = None,
+) -> Dict[str, Any]:
+    """
+    Run a 2D terrain-aware Rothermel wildfire propagation simulation using
+    minimum-arrival-time Dijkstra marching on a (2R+1) x (2R+1) grid.
+
+    Every grid cell evaluates:
+    - Local California DEM elevation & vegetation/fuel model
+    - Directional slope between neighbor cells (uphill acceleration, downhill slowing)
+    - Directional wind alignment (head, flank, and backing spread via elliptical polar rate)
+    - Optional hourly shifting wind_schedule: [{"hour": 0, "wind_speed": 14, "wind_direction": 45}, ...]
+    """
+    n = 2 * grid_radius_cells + 1
+    center = grid_radius_cells
+
+    meters_per_deg_lat = 111320.0
+    meters_per_deg_lon = 111320.0 * max(math.cos(math.radians(ignition_point.latitude)), 0.1)
+
+    # Precompute cell elevations, vegetation, and base Rothermel parameters
+    elev_grid = np.zeros((n, n), dtype=np.float64)
+    veg_grid: List[List[str]] = [[""] * n for _ in range(n)]
+    lat_grid = np.zeros((n, n), dtype=np.float64)
+    lon_grid = np.zeros((n, n), dtype=np.float64)
+
+    for r in range(n):
+        lat = ignition_point.latitude + (center - r) * (cell_size_m / meters_per_deg_lat)
+        for c in range(n):
+            lon = ignition_point.longitude + (c - center) * (cell_size_m / meters_per_deg_lon)
+            lat_grid[r, c] = lat
+            lon_grid[r, c] = lon
+            elev = CaliforniaGeography.estimate_elevation(lat, lon)
+            elev_grid[r, c] = elev
+            veg_grid[r][c] = CaliforniaGeography.determine_vegetation_type(
+                GeographicPoint(lat, lon, elev)
+            )
+
+    # Cache head spread rate & L/B ratio per (vegetation_type, hour_bucket)
+    rate_cache: Dict[Tuple[str, int], Tuple[float, float, float, float, float]] = {}
+
+    def get_wind_at_hour(hr_idx: int) -> Tuple[float, float]:
+        if not wind_schedule:
+            return conditions.wind_speed, conditions.wind_direction
+        chosen = wind_schedule[0]
+        for entry in wind_schedule:
+            if entry.get("hour", 0) <= hr_idx:
+                chosen = entry
+        return float(chosen.get("wind_speed", conditions.wind_speed)), float(
+            chosen.get("wind_direction", conditions.wind_direction)
+        )
+
+    def get_cell_spread_params(veg: str, hr_idx: int) -> Tuple[float, float, float, float, float]:
+        key = (veg, hr_idx)
+        if key not in rate_cache:
+            ws, wd = get_wind_at_hour(hr_idx)
+            c_hr = AtmosphericConditions(
+                temperature=conditions.temperature,
+                humidity=conditions.humidity,
+                pressure=conditions.pressure,
+                wind_speed=ws,
+                wind_direction=wd,
+                precipitation=conditions.precipitation,
+                cloud_cover=conditions.cloud_cover,
+                visibility=conditions.visibility,
+                uv_index=conditions.uv_index,
+            )
+            res = calculate_rothermel_spread(
+                ignition_point,
+                c_hr,
+                veg if veg in ROTHERMEL_FUEL_MODELS else "chaparral",
+                fuel_moisture_pct=fuel_moisture_pct,
+                slope_deg=0.0,
+                time_hours=1.0,
+            )
+            rate_cache[key] = (
+                res["spread_rate_ms"],
+                res["length_to_breadth_ratio"],
+                res["spread_bearing_deg"],
+                res["byram_intensity_kw_m"],
+                res["flame_length_m"],
+            )
+        return rate_cache[key]
+
+    # Dijkstra minimum arrival time (seconds)
+    max_time_s = time_hours * 3600.0
+    arrival = np.full((n, n), math.inf, dtype=np.float64)
+    arrival[center, center] = 0.0
+    pq: List[Tuple[float, int, int]] = [(0.0, center, center)]
+
+    max_intensity_kw_m = 0.0
+    max_flame_m = 0.0
+
+    while pq:
+        t_curr, r, c = heapq.heappop(pq)
+        if t_curr > arrival[r, c] or t_curr >= max_time_s:
+            continue
+
+        hr_idx = int(t_curr // 3600.0)
+        veg = veg_grid[r][c]
+        r_head, lb, heading_deg, intensity, flame = get_cell_spread_params(veg, hr_idx)
+        max_intensity_kw_m = max(max_intensity_kw_m, intensity)
+        max_flame_m = max(max_flame_m, flame)
+        if r_head <= 1e-5:
+            continue
+
+        ecc = math.sqrt(max(0.0, 1.0 - 1.0 / (lb ** 2)))
+        z_curr = elev_grid[r, c]
+
+        for dr, dc, dist_mult, bearing in _NEIGHBORS:
+            nr, nc = r + dr, c + dc
+            if not (0 <= nr < n and 0 <= nc < n):
+                continue
+
+            dist_m = cell_size_m * dist_mult
+            # Directional elliptical wind spread rate (polar equation of ellipse)
+            theta_diff = math.radians(bearing - heading_deg)
+            dir_factor = (1.0 - ecc) / max(1.0 - ecc * math.cos(theta_diff), 0.12)
+            r_dir = r_head * dir_factor
+
+            # Local directional terrain slope effect (uphill accelerates, downhill slows)
+            dz = elev_grid[nr, nc] - z_curr
+            slope_tan = dz / dist_m
+            if slope_tan > 0:
+                # Rothermel-style quadratic upslope boost capped at 2.8x
+                slope_mult = min(2.8, 1.0 + 4.5 * (slope_tan ** 1.6))
+            else:
+                slope_mult = max(0.55, 1.0 + 1.2 * slope_tan)
+
+            eff_rate = max(0.01, r_dir * slope_mult)
+            t_next = t_curr + dist_m / eff_rate
+
+            if t_next < arrival[nr, nc] and t_next <= max_time_s:
+                arrival[nr, nc] = t_next
+                heapq.heappush(pq, (t_next, nr, nc))
+
+    burned_mask = np.isfinite(arrival) & (arrival <= max_time_s)
+    burned_cells = int(np.sum(burned_mask))
+    burned_area_m2 = burned_cells * (cell_size_m ** 2)
+    burned_area_acres = burned_area_m2 / 4046.8564
+
+    # Build convex/radial perimeter GeoJSON from burned cell coordinates
+    perimeter_geojson = _burned_mask_to_geojson(
+        burned_mask, lat_grid, lon_grid, ignition_point, time_hours
+    )
+
+    # Arrival-time summary buckets (hours)
+    burned_coords_sample = []
+    rs, cs = np.where(burned_mask)
+    step = max(1, len(rs) // 120)
+    for r, c in zip(rs[::step], cs[::step]):
+        burned_coords_sample.append({
+            "lat": round(float(lat_grid[r, c]), 5),
+            "lon": round(float(lon_grid[r, c]), 5),
+            "arrival_hours": round(float(arrival[r, c] / 3600.0), 2),
+            "elevation_m": round(float(elev_grid[r, c]), 1),
+            "vegetation": veg_grid[r][c],
+        })
+
+    return {
+        "model": "2d_terrain_rothermel_dijkstra",
+        "ignition_point": {
+            "latitude": ignition_point.latitude,
+            "longitude": ignition_point.longitude,
+            "elevation_m": round(float(elev_grid[center, center]), 1),
+        },
+        "time_hours": time_hours,
+        "cell_size_m": cell_size_m,
+        "grid_dimension": n,
+        "burned_cells": burned_cells,
+        "burned_area_m2": round(burned_area_m2, 1),
+        "burned_area_acres": round(burned_area_acres, 2),
+        "max_byram_intensity_kw_m": round(max_intensity_kw_m, 1),
+        "max_flame_length_m": round(max_flame_m, 2),
+        "perimeter_geojson": perimeter_geojson,
+        "arrival_sample": burned_coords_sample,
+    }
+
+
+def run_monte_carlo_fire_ensemble(
+    ignition_point: GeographicPoint,
+    base_conditions: AtmosphericConditions,
+    time_hours: float = 6.0,
+    n_members: int = 25,
+    cell_size_m: float = 300.0,
+    grid_radius_cells: int = 18,
+    seed: int = 42,
+) -> Dict[str, Any]:
+    """
+    Run an N-member Monte Carlo wildfire ensemble by perturbing wind speed,
+    wind direction, temperature, humidity, and fuel moisture across members,
+    producing 10%, 50%, and 90% burn-probability area envelopes and GeoJSON.
+    """
+    rng = np.random.default_rng(seed)
+    n = 2 * grid_radius_cells + 1
+    burn_counts = np.zeros((n, n), dtype=np.int32)
+    member_acres: List[float] = []
+
+    meters_per_deg_lat = 111320.0
+    meters_per_deg_lon = 111320.0 * max(math.cos(math.radians(ignition_point.latitude)), 0.1)
+    lat_grid = np.zeros((n, n), dtype=np.float64)
+    lon_grid = np.zeros((n, n), dtype=np.float64)
+    for r in range(n):
+        lat = ignition_point.latitude + (grid_radius_cells - r) * (cell_size_m / meters_per_deg_lat)
+        for c in range(n):
+            lon = ignition_point.longitude + (c - grid_radius_cells) * (cell_size_m / meters_per_deg_lon)
+            lat_grid[r, c] = lat
+            lon_grid[r, c] = lon
+
+    for _ in range(n_members):
+        ws = max(0.5, base_conditions.wind_speed * float(rng.normal(1.0, 0.22)))
+        wd = (base_conditions.wind_direction + float(rng.normal(0.0, 22.0))) % 360.0
+        temp = base_conditions.temperature + float(rng.normal(0.0, 2.0))
+        rh = max(4.0, min(95.0, base_conditions.humidity + float(rng.normal(0.0, 5.0))))
+        fm = max(2.5, min(22.0, 4.0 + 0.15 * rh + float(rng.normal(0.0, 1.2))))
+
+        pert_cond = AtmosphericConditions(
+            temperature=temp,
+            humidity=rh,
+            pressure=base_conditions.pressure,
+            wind_speed=ws,
+            wind_direction=wd,
+            precipitation=base_conditions.precipitation,
+            cloud_cover=base_conditions.cloud_cover,
+            visibility=base_conditions.visibility,
+            uv_index=base_conditions.uv_index,
+        )
+
+        # Lightweight single-member 2D run reusing internal grid
+        res = simulate_2d_terrain_fire_spread(
+            ignition_point=ignition_point,
+            conditions=pert_cond,
+            time_hours=time_hours,
+            cell_size_m=cell_size_m,
+            grid_radius_cells=grid_radius_cells,
+            fuel_moisture_pct=fm,
+        )
+        member_acres.append(res["burned_area_acres"])
+        # Reconstruct burned mask from arrival_sample / perimeter via fast radial check or direct rerun
+        for pt in res["arrival_sample"]:
+            r_idx = int(round(grid_radius_cells - (pt["lat"] - ignition_point.latitude) * meters_per_deg_lat / cell_size_m))
+            c_idx = int(round(grid_radius_cells + (pt["lon"] - ignition_point.longitude) * meters_per_deg_lon / cell_size_m))
+            if 0 <= r_idx < n and 0 <= c_idx < n:
+                burn_counts[r_idx, c_idx] += 1
+
+    prob_grid = burn_counts / max(n_members, 1)
+    contours = {}
+    for label, thresh in (("p10_outer", 0.10), ("p50_median", 0.50), ("p90_core", 0.90)):
+        mask = prob_grid >= thresh
+        contours[label] = _burned_mask_to_geojson(
+            mask, lat_grid, lon_grid, ignition_point, time_hours, label=label
+        )
+
+    arr = np.array(member_acres)
+    return {
+        "ensemble_members": n_members,
+        "time_hours": time_hours,
+        "ignition_point": {
+            "latitude": ignition_point.latitude,
+            "longitude": ignition_point.longitude,
+        },
+        "burned_area_acres_stats": {
+            "p10": round(float(np.percentile(arr, 10)), 2),
+            "p50_median": round(float(np.percentile(arr, 50)), 2),
+            "p90": round(float(np.percentile(arr, 90)), 2),
+            "mean": round(float(np.mean(arr)), 2),
+            "max": round(float(np.max(arr)), 2),
+        },
+        "probability_contours_geojson": contours,
+    }
+
+
+def _burned_mask_to_geojson(
+    mask: np.ndarray,
+    lat_grid: np.ndarray,
+    lon_grid: np.ndarray,
+    ignition: GeographicPoint,
+    time_hours: float,
+    label: str = "burned_perimeter",
+    n_sectors: int = 36,
+) -> Dict[str, Any]:
+    """
+    Trace a smooth radial boundary polygon around a 2D burned cell mask as GeoJSON.
+    """
+    rs, cs = np.where(mask)
+    if len(rs) < 3:
+        # Small default diamond around ignition
+        d = 0.002
+        ring = [
+            [round(ignition.longitude, 5), round(ignition.latitude + d, 5)],
+            [round(ignition.longitude + d, 5), round(ignition.latitude, 5)],
+            [round(ignition.longitude, 5), round(ignition.latitude - d, 5)],
+            [round(ignition.longitude - d, 5), round(ignition.latitude, 5)],
+            [round(ignition.longitude, 5), round(ignition.latitude + d, 5)],
+        ]
+        return {
+            "type": "Feature",
+            "properties": {"label": label, "time_hours": time_hours},
+            "geometry": {"type": "Polygon", "coordinates": [ring]},
+        }
+
+    lats = lat_grid[rs, cs]
+    lons = lon_grid[rs, cs]
+    cy = float(np.mean(lats))
+    cx = float(np.mean(lons))
+
+    sector_max_r = np.zeros(n_sectors)
+    sector_pt: List[Optional[Tuple[float, float]]] = [None] * n_sectors
+
+    for lat, lon in zip(lats, lons):
+        dy = lat - cy
+        dx = lon - cx
+        ang = math.atan2(dy, dx) % (2.0 * math.pi)
+        idx = int(ang / (2.0 * math.pi) * n_sectors) % n_sectors
+        dist = math.hypot(dx, dy)
+        if dist >= sector_max_r[idx]:
+            sector_max_r[idx] = dist
+            sector_pt[idx] = (round(float(lon), 5), round(float(lat), 5))
+
+    coords = [[pt[0], pt[1]] for pt in sector_pt if pt is not None]
+    if coords:
+        coords.append(coords[0])
+
+    return {
+        "type": "Feature",
+        "properties": {"label": label, "time_hours": time_hours},
+        "geometry": {"type": "Polygon", "coordinates": [coords]},
+    }

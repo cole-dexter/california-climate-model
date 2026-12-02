@@ -271,3 +271,147 @@ def update_daily_climate_data() -> Dict[str, Any]:
 def validate_simulation_parameters(self, parameters: Dict[str, Any]) -> Dict[str, Any]:
     """Celery task wrapper for simulation parameter validation."""
     return validate_simulation_params(parameters)
+
+
+def split_california_into_tiles(
+    rows: int = 4, cols: int = 4, bounds: Dict[str, float] = None
+) -> List[Dict[str, Any]]:
+    """
+    Partition California's bounding box into a rows x cols grid of spatial tiles
+    for parallel distributed execution across homelab Celery worker nodes.
+    """
+    b = bounds or {"north": 42.0, "south": 32.5, "east": -114.1, "west": -124.5}
+    lat_step = (b["north"] - b["south"]) / max(rows, 1)
+    lon_step = (b["east"] - b["west"]) / max(cols, 1)
+
+    tiles: List[Dict[str, Any]] = []
+    tile_id = 0
+    for r in range(rows):
+        for c in range(cols):
+            tiles.append({
+                "tile_id": tile_id,
+                "south": round(b["south"] + r * lat_step, 4),
+                "north": round(b["south"] + (r + 1) * lat_step, 4),
+                "west": round(b["west"] + c * lon_step, 4),
+                "east": round(b["west"] + (c + 1) * lon_step, 4),
+            })
+            tile_id += 1
+    return tiles
+
+
+@celery_app.task(bind=True, name="src.workers.climate_worker.simulate_tile")
+def simulate_tile(
+    self,
+    tile: Dict[str, Any],
+    start_time: str,
+    resolution: float = 0.25,
+    scenario: str = "baseline",
+) -> Dict[str, Any]:
+    """Simulate weather + fire danger across a single spatial tile on a worker node."""
+    import numpy as np
+    from ..fire_risk.fire_indices import evaluate_fire_weather_indices
+
+    t0 = time.perf_counter()
+    engine = WeatherSimulationEngine(seed=42 + int(tile.get("tile_id", 0)))
+    dt = datetime.fromisoformat(start_time)
+
+    lats = np.arange(tile["south"], tile["north"], resolution)
+    lons = np.arange(tile["west"], tile["east"], resolution)
+    points_out: List[Dict[str, Any]] = []
+
+    for lat in lats:
+        for lon in lons:
+            lat_f, lon_f = round(float(lat), 4), round(float(lon), 4)
+            if not engine.geography.is_in_california(lat_f, lon_f):
+                continue
+            elev = engine._estimate_elevation(lat_f, lon_f)
+            pt = GeographicPoint(lat_f, lon_f, elev)
+            zone = engine.determine_climate_zone(pt)
+            cond = engine.simulate_weather_conditions(pt, dt, climate_zone=zone, scenario=scenario)
+            fwi = evaluate_fire_weather_indices(cond, month=dt.month)
+            points_out.append({
+                "lat": lat_f,
+                "lon": lon_f,
+                "elevation_m": round(elev, 1),
+                "climate_zone": zone,
+                "temperature_c": cond.temperature,
+                "humidity_pct": cond.humidity,
+                "wind_speed_ms": cond.wind_speed,
+                "fwi": fwi.fwi,
+                "red_flag": fwi.red_flag_warning,
+            })
+
+    return {
+        "tile_id": tile.get("tile_id", 0),
+        "points_processed": len(points_out),
+        "duration_seconds": round(time.perf_counter() - t0, 3),
+        "max_fwi": max((p["fwi"] for p in points_out), default=0.0),
+        "red_flag_points": sum(1 for p in points_out if p["red_flag"]),
+        "points": points_out,
+    }
+
+
+@celery_app.task(name="src.workers.climate_worker.merge_tile_results")
+def merge_tile_results(
+    tile_results: List[Dict[str, Any]],
+    simulation_id: str,
+    scenario: str = "baseline",
+) -> Dict[str, Any]:
+    """Celery chord callback: stitch parallel tile results and persist run summary."""
+    import json
+    from ..db.database import init_db, get_session, record_simulation_run
+
+    all_points: List[Dict[str, Any]] = []
+    total_worker_sec = 0.0
+    max_fwi = 0.0
+    red_flag_pts = 0
+
+    for tr in tile_results:
+        all_points.extend(tr.get("points", []))
+        total_worker_sec += tr.get("duration_seconds", 0.0)
+        max_fwi = max(max_fwi, tr.get("max_fwi", 0.0))
+        red_flag_pts += tr.get("red_flag_points", 0)
+
+    summary = {
+        "simulation_id": simulation_id,
+        "scenario": scenario,
+        "tiles_completed": len(tile_results),
+        "total_points": len(all_points),
+        "max_fwi": round(max_fwi, 2),
+        "red_flag_points": red_flag_pts,
+        "cumulative_worker_seconds": round(total_worker_sec, 3),
+        "completed_at": datetime.utcnow().isoformat(),
+    }
+
+    init_db()
+    with get_session() as session:
+        record_simulation_run(
+            session,
+            simulation_id=simulation_id,
+            simulation_type="distributed_tiled",
+            scenario=scenario,
+            grid_points=len(all_points),
+            duration_seconds=round(total_worker_sec, 3),
+            summary_json=json.dumps(summary),
+        )
+
+    summary["points"] = all_points
+    return summary
+
+
+def dispatch_tiled_simulation_chord(
+    simulation_id: str,
+    start_time: str,
+    resolution: float = 0.25,
+    scenario: str = "baseline",
+    tile_rows: int = 4,
+    tile_cols: int = 4,
+):
+    """Fan out California spatial tiles across Celery workers using a Celery chord."""
+    from celery import chord
+
+    tiles = split_california_into_tiles(rows=tile_rows, cols=tile_cols)
+    header = [simulate_tile.s(tile, start_time, resolution, scenario) for tile in tiles]
+    callback = merge_tile_results.s(simulation_id=simulation_id, scenario=scenario)
+    return chord(header)(callback)
+

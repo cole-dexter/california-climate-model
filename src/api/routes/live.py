@@ -1,0 +1,180 @@
+"""
+Live free U.S. government data feed & homelab alerting API endpoints.
+
+All endpoints use zero-key public government APIs (NOAA/NWS, NIFC WFIGS, USGS 3DEP)
+with graceful fallback when offline or rate-limited.
+"""
+
+from datetime import datetime, date
+from typing import Dict, Any, Optional
+from fastapi import APIRouter, Path, Query
+from pydantic import BaseModel, Field
+
+from ...climate.weather_engine import WeatherSimulationEngine
+from ...climate.models import GeographicPoint
+from ...data_ingestion.live_feeds import (
+    fetch_nws_station_observation,
+    fetch_nws_california_alerts,
+    fetch_nifc_active_california_wildfires,
+    fetch_usgs_elevation,
+)
+from ...db.database import (
+    init_db,
+    get_session,
+    save_station_observation,
+    update_daily_fwi_state,
+    record_alert_event,
+    get_recent_alerts,
+)
+from ...utils.alerts import dispatch_homelab_alert
+
+router = APIRouter()
+_weather_engine = WeatherSimulationEngine()
+
+
+class TestAlertRequest(BaseModel):
+    """Request model to test configured homelab webhook alerts."""
+
+    title: str = Field(default="California Climate Model — Test Alert")
+    message: str = Field(default="Test notification from your homelab California Climate Model.")
+    severity: str = Field(default="high")
+
+
+@router.get("/observations")
+async def get_live_station_observations(
+    station_id: Optional[str] = Query(default=None, description="Optional single station ID (e.g. KLAX)"),
+    persist: bool = Query(default=False, description="Persist observations & update stateful daily FWI in DB"),
+) -> Dict[str, Any]:
+    """
+    Fetch live NOAA/NWS METAR observations for California stations (with model fallback
+    if offline). Set `persist=true` to store in PostgreSQL/SQLite and advance daily FWI.
+    """
+    stations = _weather_engine.load_weather_stations()
+    if station_id:
+        stations = [s for s in stations if s["station_id"].upper() == station_id.upper()]
+
+    now = datetime.utcnow()
+    today = date.today()
+    results = []
+    live_count = 0
+
+    if persist:
+        init_db()
+
+    for st in stations:
+        sid = st["station_id"]
+        obs = fetch_nws_station_observation(sid)
+        if obs is not None:
+            cond = obs["conditions"]
+            source = "noaa_nws_live"
+            desc = obs.get("text_description", "")
+            obs_time = obs["observed_at"]
+            live_count += 1
+        else:
+            pt = GeographicPoint(st["latitude"], st["longitude"], st.get("elevation", 0.0))
+            cond = _weather_engine.simulate_weather_conditions(pt, now)
+            source = "model_fallback"
+            desc = cond.weather_condition.value
+            obs_time = now.isoformat()
+
+        fwi_val = None
+        if persist:
+            with get_session() as session:
+                save_station_observation(
+                    session, sid, st["latitude"], st["longitude"], st.get("elevation", 0.0),
+                    cond, observed_at=now, source=source, description=desc,
+                )
+                fwi_row = update_daily_fwi_state(session, sid, cond, obs_date=today)
+                fwi_val = fwi_row.fwi
+
+        results.append({
+            "station_id": sid,
+            "name": st["name"],
+            "climate_zone": st.get("climate_zone"),
+            "latitude": st["latitude"],
+            "longitude": st["longitude"],
+            "elevation_m": st.get("elevation", 0.0),
+            "source": source,
+            "observed_at": obs_time,
+            "description": desc,
+            "temperature_c": cond.temperature,
+            "humidity_pct": cond.humidity,
+            "pressure_hpa": cond.pressure,
+            "wind_speed_ms": cond.wind_speed,
+            "wind_direction_deg": cond.wind_direction,
+            "precipitation_mm_hr": cond.precipitation,
+            "vpd_kpa": round(cond.vpd_kpa, 3),
+            "persisted_fwi": fwi_val,
+        })
+
+    return {
+        "fetched_at": now.isoformat(),
+        "total_stations": len(results),
+        "live_count": live_count,
+        "fallback_count": len(results) - live_count,
+        "persisted": persist,
+        "observations": results,
+    }
+
+
+@router.get("/alerts")
+async def get_live_nws_alerts() -> Dict[str, Any]:
+    """Fetch live active National Weather Service alerts for California (Red Flag, Heat, Wind, Flood)."""
+    return fetch_nws_california_alerts()
+
+
+@router.get("/wildfires")
+async def get_live_nifc_wildfires() -> Dict[str, Any]:
+    """Fetch current active California wildfires from the public NIFC WFIGS feed."""
+    return fetch_nifc_active_california_wildfires()
+
+
+@router.get("/elevation/{latitude}/{longitude}")
+async def get_live_usgs_elevation(
+    latitude: float = Path(..., ge=-90, le=90),
+    longitude: float = Path(..., ge=-180, le=180),
+) -> Dict[str, Any]:
+    """Query USGS 3DEP live elevation for a coordinate (falls back to analytical California DEM)."""
+    return fetch_usgs_elevation(latitude, longitude)
+
+
+@router.post("/alerts/test")
+async def send_test_homelab_alert(request: TestAlertRequest) -> Dict[str, Any]:
+    """Send a test notification to configured homelab webhooks (ntfy / Discord / Home Assistant)."""
+    init_db()
+    results = dispatch_homelab_alert(
+        title=request.title,
+        message=request.message,
+        severity=request.severity,
+        metadata={"source": "manual_test"},
+    )
+    delivered = any(r.get("delivered") for r in results)
+    channel = ",".join(r["channel"] for r in results) if results else "none_configured"
+
+    with get_session() as session:
+        record_alert_event(
+            session,
+            station_id="SYSTEM",
+            alert_type="test",
+            severity=request.severity,
+            message=request.message,
+            delivered=delivered,
+            channel=channel,
+        )
+
+    return {
+        "status": "sent" if delivered else "recorded_no_webhooks_configured",
+        "channels": results,
+        "timestamp": datetime.utcnow().isoformat(),
+    }
+
+
+@router.get("/alerts/history")
+async def get_alert_history(
+    limit: int = Query(default=50, ge=1, le=200),
+) -> Dict[str, Any]:
+    """Get persisted homelab fire danger & Red Flag alert history."""
+    init_db()
+    with get_session() as session:
+        alerts = get_recent_alerts(session, limit=limit)
+    return {"total": len(alerts), "alerts": alerts}
