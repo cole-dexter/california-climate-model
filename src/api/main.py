@@ -2,102 +2,115 @@
 Main FastAPI application for the California Climate Model.
 """
 
-from fastapi import FastAPI, HTTPException, BackgroundTasks, Depends
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
+from datetime import datetime
+from pathlib import Path
+from typing import Dict, Any
 import uvicorn
-from datetime import datetime, timedelta
-from typing import Dict, Any, List, Optional
-import asyncio
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 
 from ..utils.config import config
 from ..utils.logging import configure_logging, ClimateModelLogger
-from .routes import climate, fire_risk, health, tasks
+from .routes import climate, fire_risk, health, metrics, tasks
 from .middleware import LoggingMiddleware, MetricsMiddleware
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan events."""
-    # Startup
     configure_logging()
     logger = ClimateModelLogger("api")
-    logger.logger.info("Starting California Climate Model API")
-    
+    logger.logger.info("Starting California Climate Model API", version="2.0.0")
     yield
-    
-    # Shutdown
     logger.logger.info("Shutting down California Climate Model API")
 
 
-# Create FastAPI application
 app = FastAPI(
     title="California Climate Model API",
-    description="Distributed climate modeling system for California weather and wildfire risk assessment",
-    version="1.0.0",
-    lifespan=lifespan
+    description=(
+        "Physics-based California climate simulation, atmospheric diagnostics, "
+        "Canadian FWI / Fosberg wildfire risk assessment, and Rothermel elliptical "
+        "fire spread modeling system."
+    ),
+    version="2.0.0",
+    lifespan=lifespan,
 )
 
-# Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Configure appropriately for production
+    allow_origins=config.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Add custom middleware
 app.add_middleware(LoggingMiddleware)
 app.add_middleware(MetricsMiddleware)
 
-# Include routers
+# Mount routers
 app.include_router(health.router, prefix="/health", tags=["health"])
+app.include_router(metrics.router, prefix="/metrics", tags=["metrics"])
 app.include_router(climate.router, prefix="/api/v1/climate", tags=["climate"])
 app.include_router(fire_risk.router, prefix="/api/v1/fire-risk", tags=["fire-risk"])
 app.include_router(tasks.router, prefix="/api/v1/tasks", tags=["tasks"])
 
 
 @app.get("/")
-async def root():
-    """Root endpoint with API information."""
+async def root() -> Dict[str, Any]:
+    """Root endpoint with API directory."""
     return {
         "name": "California Climate Model API",
-        "version": "1.0.0",
-        "description": "Distributed climate modeling system for California weather and wildfire risk assessment",
+        "version": "2.0.0",
+        "description": "Physics-based California climate modeling and wildfire behavior API",
         "endpoints": {
+            "dashboard": "/dashboard",
             "health": "/health",
+            "metrics": "/metrics",
             "climate": "/api/v1/climate",
             "fire_risk": "/api/v1/fire-risk",
             "tasks": "/api/v1/tasks",
             "docs": "/docs",
-            "redoc": "/redoc"
-        }
+            "redoc": "/redoc",
+        },
     }
 
 
+@app.get("/dashboard", response_class=HTMLResponse, tags=["dashboard"])
+async def dashboard() -> HTMLResponse:
+    """Serve the built-in interactive California Climate & Wildfire Explorer dashboard."""
+    html_path = Path(__file__).resolve().parent / "static" / "dashboard.html"
+    if html_path.exists():
+        return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
+    return HTMLResponse(content="<h1>California Climate Model</h1><p>Visit <a href='/docs'>/docs</a>.</p>")
+
+
 @app.get("/api/v1/status")
-async def get_status():
+async def get_status() -> Dict[str, Any]:
     """Get overall system status."""
     return {
         "status": "operational",
         "timestamp": datetime.now().isoformat(),
-        "version": "1.0.0",
+        "version": "2.0.0",
         "services": {
             "api": "operational",
             "climate_engine": "operational",
             "fire_risk_engine": "operational",
-            "workers": "operational"
-        }
+            "rothermel_spread": "operational",
+            "metrics": "operational",
+        },
     }
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """CLI entry point for running the API server."""
     uvicorn.run(
         "src.api.main:app",
         host=config.api_host,
         port=config.api_port,
         workers=config.api_workers,
-        reload=True
     )
+
+
+if __name__ == "__main__":
+    main()

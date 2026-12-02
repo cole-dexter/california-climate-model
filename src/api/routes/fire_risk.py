@@ -1,93 +1,140 @@
 """
-Fire risk assessment API endpoints.
+Wildfire risk assessment, FWI, and Rothermel fire spread API endpoints.
 """
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks, Query
 from datetime import datetime
 from typing import Dict, Any, List, Optional
+from fastapi import APIRouter, HTTPException, BackgroundTasks, Path, Query
 from pydantic import BaseModel, Field
 
+from ...climate.models import GeographicPoint, AtmosphericConditions, ClimateScenario
+from ...climate.weather_engine import WeatherSimulationEngine
+from ...fire_risk.fire_risk_engine import FireRiskEngine, CaliforniaVegetationTypes
+from ...fire_risk.fire_indices import ROTHERMEL_FUEL_MODELS
 from ...workers.fire_risk_worker import (
-    assess_fire_risk, batch_fire_risk_assessment, predict_fire_spread,
-    generate_fire_risk_map
+    assess_fire_risk,
+    batch_fire_risk_assessment,
+    predict_fire_spread,
+    generate_fire_risk_map,
 )
 from ...utils.logging import ClimateModelLogger
 
 router = APIRouter()
 logger = ClimateModelLogger("fire_risk_api")
 
+# Shared singletons so the ML ensemble is trained once per process
+_fire_engine = FireRiskEngine()
+_weather_engine = WeatherSimulationEngine()
+
 
 class FireRiskAssessmentRequest(BaseModel):
     """Request model for fire risk assessment."""
+
     latitude: float = Field(..., ge=-90, le=90, description="Latitude in degrees")
     longitude: float = Field(..., ge=-180, le=180, description="Longitude in degrees")
-    elevation: float = Field(default=0.0, description="Elevation in meters")
+    elevation: float = Field(default=0.0, description="Elevation in meters (0 = auto California DEM)")
     temperature: float = Field(..., description="Temperature in Celsius")
-    humidity: float = Field(..., ge=0, le=100, description="Humidity percentage")
-    pressure: float = Field(..., description="Atmospheric pressure in hPa")
+    humidity: float = Field(..., ge=0, le=100, description="Relative humidity percentage")
+    pressure: float = Field(default=1013.25, description="Atmospheric pressure in hPa")
     wind_speed: float = Field(..., ge=0, description="Wind speed in m/s")
-    wind_direction: float = Field(..., ge=0, le=360, description="Wind direction in degrees")
+    wind_direction: float = Field(default=180.0, ge=0, le=360, description="Wind direction in degrees")
     precipitation: float = Field(default=0.0, ge=0, description="Precipitation in mm/hour")
-    cloud_cover: float = Field(default=0.0, ge=0, le=100, description="Cloud cover percentage")
+    cloud_cover: float = Field(default=15.0, ge=0, le=100, description="Cloud cover percentage")
     visibility: float = Field(default=15.0, ge=0, description="Visibility in km")
-    uv_index: float = Field(default=5.0, ge=0, le=11, description="UV index")
-    days_since_rain: int = Field(default=0, ge=0, description="Days since last significant rainfall")
-    seasonal_precipitation: float = Field(default=0.0, ge=0, description="Seasonal precipitation in mm")
+    uv_index: float = Field(default=6.0, ge=0, le=14, description="UV index")
+    days_since_rain: int = Field(default=14, ge=0, description="Days since last significant rainfall")
+    seasonal_precipitation: float = Field(default=150.0, ge=0, description="Seasonal precipitation in mm")
 
 
 class FireSpreadRequest(BaseModel):
-    """Request model for fire spread prediction."""
+    """Request model for Rothermel elliptical fire spread prediction."""
+
     ignition_latitude: float = Field(..., ge=-90, le=90, description="Ignition latitude in degrees")
     ignition_longitude: float = Field(..., ge=-180, le=180, description="Ignition longitude in degrees")
     ignition_elevation: float = Field(default=0.0, description="Ignition elevation in meters")
     temperature: float = Field(..., description="Temperature in Celsius")
     humidity: float = Field(..., ge=0, le=100, description="Humidity percentage")
-    pressure: float = Field(..., description="Atmospheric pressure in hPa")
-    wind_speed: float = Field(..., ge=0, description="Wind speed in m/s")
-    wind_direction: float = Field(..., ge=0, le=360, description="Wind direction in degrees")
+    pressure: float = Field(default=1013.25, description="Atmospheric pressure in hPa")
+    wind_speed: float = Field(..., ge=0, description="10m wind speed in m/s")
+    wind_direction: float = Field(..., ge=0, le=360, description="Wind direction (FROM, degrees)")
     precipitation: float = Field(default=0.0, ge=0, description="Precipitation in mm/hour")
-    cloud_cover: float = Field(default=0.0, ge=0, le=100, description="Cloud cover percentage")
+    cloud_cover: float = Field(default=10.0, ge=0, le=100, description="Cloud cover percentage")
     visibility: float = Field(default=15.0, ge=0, description="Visibility in km")
-    uv_index: float = Field(default=5.0, ge=0, le=11, description="UV index")
-    vegetation_type: str = Field(..., description="Type of vegetation")
-    time_hours: float = Field(default=24.0, ge=0.1, le=168.0, description="Prediction time in hours")
+    uv_index: float = Field(default=7.0, ge=0, le=14, description="UV index")
+    vegetation_type: Optional[str] = Field(default=None, description="Vegetation type (auto-detected if omitted)")
+    time_hours: float = Field(default=6.0, ge=0.1, le=168.0, description="Spread projection hours")
+    days_since_rain: int = Field(default=21, ge=0, description="Days since last significant rainfall")
 
 
 class FireRiskMapRequest(BaseModel):
-    """Request model for fire risk map generation."""
+    """Request model for async fire risk map generation."""
+
     north: float = Field(..., description="Northern boundary in degrees")
     south: float = Field(..., description="Southern boundary in degrees")
     east: float = Field(..., description="Eastern boundary in degrees")
     west: float = Field(..., description="Western boundary in degrees")
-    resolution: float = Field(default=0.1, ge=0.01, le=1.0, description="Map resolution in degrees")
+    resolution: float = Field(default=0.25, ge=0.05, le=1.0, description="Map resolution in degrees")
     temperature: Optional[float] = Field(default=None, description="Temperature in Celsius")
     humidity: Optional[float] = Field(default=None, ge=0, le=100, description="Humidity percentage")
     wind_speed: Optional[float] = Field(default=None, ge=0, description="Wind speed in m/s")
 
 
+def _serialize_assessment(assessment) -> Dict[str, Any]:
+    """Convert a FireRiskAssessment object into a clean API response dict."""
+    idx = assessment.fire_indices
+    return {
+        "location": {
+            "latitude": assessment.location.latitude,
+            "longitude": assessment.location.longitude,
+            "elevation_m": round(assessment.location.elevation, 1),
+        },
+        "vegetation_type": assessment.vegetation_type,
+        "risk_level": assessment.risk_level.value,
+        "risk_score": round(assessment.risk_score, 4),
+        "ml_risk_score": assessment.ml_risk_score,
+        "confidence": round(assessment.confidence, 3),
+        "fire_indices": {
+            "ffmc": idx.ffmc,
+            "dmc": idx.dmc,
+            "dc": idx.dc,
+            "isi": idx.isi,
+            "bui": idx.bui,
+            "fwi": idx.fwi,
+            "dsr": idx.dsr,
+            "fosberg_ffwi": idx.fosberg_ffwi,
+            "hdw_index": idx.hdw_index,
+            "vpd_kpa": idx.vpd_kpa,
+            "red_flag_warning": idx.red_flag_warning,
+        }
+        if idx is not None
+        else None,
+        "risk_factors": {
+            "temperature": round(assessment.risk_factors.temperature, 2),
+            "humidity": round(assessment.risk_factors.humidity, 1),
+            "wind_speed": round(assessment.risk_factors.wind_speed, 2),
+            "fuel_moisture": round(assessment.risk_factors.fuel_moisture, 2),
+            "vegetation_density": round(assessment.risk_factors.vegetation_density, 3),
+            "slope_angle": round(assessment.risk_factors.slope_angle, 2),
+            "aspect": round(assessment.risk_factors.aspect, 1),
+            "drought_index": round(assessment.risk_factors.drought_index, 4),
+        },
+        "recommendations": assessment.recommendations,
+        "generated_at": assessment.assessment_time.isoformat(),
+    }
+
+
 @router.post("/assess")
 async def assess_fire_risk_endpoint(
     request: FireRiskAssessmentRequest,
-    background_tasks: BackgroundTasks
+    background_tasks: BackgroundTasks,
 ) -> Dict[str, Any]:
-    """
-    Assess fire risk for a specific location and conditions.
-    
-    Args:
-        request: Fire risk assessment request
-        background_tasks: FastAPI background tasks
-        
-    Returns:
-        Task information for async processing
-    """
+    """Queue an asynchronous fire risk assessment task."""
     try:
-        # Prepare data for worker
         point_data = {
             "lat": request.latitude,
             "lon": request.longitude,
-            "elevation": request.elevation
+            "elevation": request.elevation,
         }
-        
         conditions_data = {
             "temperature": request.temperature,
             "humidity": request.humidity,
@@ -97,357 +144,322 @@ async def assess_fire_risk_endpoint(
             "precipitation": request.precipitation,
             "cloud_cover": request.cloud_cover,
             "visibility": request.visibility,
-            "uv_index": request.uv_index
+            "uv_index": request.uv_index,
         }
-        
-        # Start async task
         task = assess_fire_risk.delay(
-            point_data,
-            conditions_data,
-            request.days_since_rain,
-            request.seasonal_precipitation
+            point_data, conditions_data, request.days_since_rain, request.seasonal_precipitation
         )
-        
-        logger.logger.info(
-            "Fire risk assessment task started",
-            task_id=task.id,
-            latitude=request.latitude,
-            longitude=request.longitude
-        )
-        
         return {
             "task_id": task.id,
             "status": "started",
             "message": "Fire risk assessment task started",
-            "estimated_duration_minutes": 1
         }
-        
-    except Exception as e:
-        logger.log_error(e, {"request": request.dict()})
-        raise HTTPException(status_code=500, detail=f"Failed to start fire risk assessment: {str(e)}")
+    except Exception as exc:
+        logger.log_error(exc, {"request": request.model_dump()})
+        raise HTTPException(status_code=500, detail=f"Failed to start fire risk assessment: {exc}")
 
 
 @router.post("/assess-batch")
 async def assess_fire_risk_batch_endpoint(
     requests: List[FireRiskAssessmentRequest],
-    background_tasks: BackgroundTasks
+    background_tasks: BackgroundTasks,
 ) -> Dict[str, Any]:
-    """
-    Assess fire risk for multiple locations in batch.
-    
-    Args:
-        requests: List of fire risk assessment requests
-        background_tasks: FastAPI background tasks
-        
-    Returns:
-        Task information for async processing
-    """
+    """Queue a batch fire risk assessment task."""
     try:
-        # Validate batch size
         if len(requests) > 50:
-            raise HTTPException(
-                status_code=400,
-                detail="Maximum 50 assessments allowed per batch request"
-            )
-        
-        # Prepare batch data
-        assessment_data = []
-        for req in requests:
-            point_data = {
-                "lat": req.latitude,
-                "lon": req.longitude,
-                "elevation": req.elevation
+            raise HTTPException(status_code=400, detail="Maximum 50 assessments allowed per batch")
+
+        assessment_data = [
+            {
+                "point_data": {"lat": r.latitude, "lon": r.longitude, "elevation": r.elevation},
+                "conditions_data": {
+                    "temperature": r.temperature,
+                    "humidity": r.humidity,
+                    "pressure": r.pressure,
+                    "wind_speed": r.wind_speed,
+                    "wind_direction": r.wind_direction,
+                    "precipitation": r.precipitation,
+                    "cloud_cover": r.cloud_cover,
+                    "visibility": r.visibility,
+                    "uv_index": r.uv_index,
+                },
+                "days_since_rain": r.days_since_rain,
+                "seasonal_precipitation": r.seasonal_precipitation,
             }
-            
-            conditions_data = {
-                "temperature": req.temperature,
-                "humidity": req.humidity,
-                "pressure": req.pressure,
-                "wind_speed": req.wind_speed,
-                "wind_direction": req.wind_direction,
-                "precipitation": req.precipitation,
-                "cloud_cover": req.cloud_cover,
-                "visibility": req.visibility,
-                "uv_index": req.uv_index
-            }
-            
-            assessment_data.append({
-                "point_data": point_data,
-                "conditions_data": conditions_data,
-                "days_since_rain": req.days_since_rain,
-                "seasonal_precipitation": req.seasonal_precipitation
-            })
-        
-        # Start async task
+            for r in requests
+        ]
         task = batch_fire_risk_assessment.delay(assessment_data)
-        
-        logger.logger.info(
-            "Batch fire risk assessment task started",
-            task_id=task.id,
-            assessments_count=len(requests)
-        )
-        
         return {
             "task_id": task.id,
             "status": "started",
             "message": "Batch fire risk assessment task started",
             "assessments_count": len(requests),
-            "estimated_duration_minutes": len(requests) * 0.5
         }
-        
     except HTTPException:
         raise
-    except Exception as e:
-        logger.log_error(e, {"requests_count": len(requests)})
-        raise HTTPException(status_code=500, detail=f"Failed to start batch fire risk assessment: {str(e)}")
+    except Exception as exc:
+        logger.log_error(exc, {"requests_count": len(requests)})
+        raise HTTPException(status_code=500, detail=f"Failed to start batch assessment: {exc}")
 
 
 @router.post("/predict-spread")
 async def predict_fire_spread_endpoint(
     request: FireSpreadRequest,
-    background_tasks: BackgroundTasks
+    background_tasks: BackgroundTasks,
 ) -> Dict[str, Any]:
-    """
-    Predict fire spread from an ignition point.
-    
-    Args:
-        request: Fire spread prediction request
-        background_tasks: FastAPI background tasks
-        
-    Returns:
-        Task information for async processing
-    """
+    """Queue an asynchronous Rothermel fire spread prediction task."""
     try:
-        # Validate vegetation type
-        valid_vegetation_types = [
-            "chaparral", "oak_woodland", "coniferous_forest",
-            "grassland", "desert_shrub", "agricultural"
-        ]
-        if request.vegetation_type not in valid_vegetation_types:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Invalid vegetation type. Must be one of: {valid_vegetation_types}"
-            )
-        
-        # Prepare data for worker
-        ignition_point_data = {
-            "lat": request.ignition_latitude,
-            "lon": request.ignition_longitude,
-            "elevation": request.ignition_elevation
-        }
-        
-        conditions_data = {
-            "temperature": request.temperature,
-            "humidity": request.humidity,
-            "pressure": request.pressure,
-            "wind_speed": request.wind_speed,
-            "wind_direction": request.wind_direction,
-            "precipitation": request.precipitation,
-            "cloud_cover": request.cloud_cover,
-            "visibility": request.visibility,
-            "uv_index": request.uv_index
-        }
-        
-        # Start async task
+        valid_types = list(ROTHERMEL_FUEL_MODELS.keys())
+        veg = request.vegetation_type or _fire_engine.determine_vegetation_type(
+            GeographicPoint(request.ignition_latitude, request.ignition_longitude, request.ignition_elevation)
+        )
+        if veg not in valid_types:
+            raise HTTPException(status_code=400, detail=f"Invalid vegetation type. Valid: {valid_types}")
+
         task = predict_fire_spread.delay(
-            ignition_point_data,
-            conditions_data,
-            request.vegetation_type,
-            request.time_hours
+            {
+                "lat": request.ignition_latitude,
+                "lon": request.ignition_longitude,
+                "elevation": request.ignition_elevation,
+            },
+            {
+                "temperature": request.temperature,
+                "humidity": request.humidity,
+                "pressure": request.pressure,
+                "wind_speed": request.wind_speed,
+                "wind_direction": request.wind_direction,
+                "precipitation": request.precipitation,
+                "cloud_cover": request.cloud_cover,
+                "visibility": request.visibility,
+                "uv_index": request.uv_index,
+            },
+            veg,
+            request.time_hours,
         )
-        
-        logger.logger.info(
-            "Fire spread prediction task started",
-            task_id=task.id,
-            ignition_lat=request.ignition_latitude,
-            ignition_lon=request.ignition_longitude,
-            vegetation_type=request.vegetation_type
-        )
-        
         return {
             "task_id": task.id,
             "status": "started",
             "message": "Fire spread prediction task started",
-            "estimated_duration_minutes": 2
         }
-        
     except HTTPException:
         raise
-    except Exception as e:
-        logger.log_error(e, {"request": request.dict()})
-        raise HTTPException(status_code=500, detail=f"Failed to start fire spread prediction: {str(e)}")
+    except Exception as exc:
+        logger.log_error(exc, {"request": request.model_dump()})
+        raise HTTPException(status_code=500, detail=f"Failed to start fire spread prediction: {exc}")
+
+
+@router.post("/spread-immediate")
+async def predict_fire_spread_immediate(request: FireSpreadRequest) -> Dict[str, Any]:
+    """
+    Immediately compute Rothermel (1972) elliptical surface fire spread, Byram
+    fireline intensity, flame length, NWCG suppression difficulty, and a GeoJSON
+    predicted fire perimeter polygon.
+    """
+    try:
+        valid_types = list(ROTHERMEL_FUEL_MODELS.keys())
+        if request.vegetation_type is not None and request.vegetation_type not in valid_types:
+            raise HTTPException(status_code=400, detail=f"Invalid vegetation type. Valid: {valid_types}")
+
+        point = GeographicPoint(
+            request.ignition_latitude, request.ignition_longitude, request.ignition_elevation
+        )
+        conditions = AtmosphericConditions(
+            temperature=request.temperature,
+            humidity=request.humidity,
+            pressure=request.pressure,
+            wind_speed=request.wind_speed,
+            wind_direction=request.wind_direction,
+            precipitation=request.precipitation,
+            cloud_cover=request.cloud_cover,
+            visibility=request.visibility,
+            uv_index=request.uv_index,
+        )
+        result = _fire_engine.predict_fire_spread(
+            point,
+            conditions,
+            vegetation_type=request.vegetation_type,
+            time_hours=request.time_hours,
+            days_since_rain=request.days_since_rain,
+        )
+        result["ignition_point"] = {
+            "latitude": point.latitude,
+            "longitude": point.longitude,
+            "elevation_m": round(point.elevation, 1),
+        }
+        result["generated_at"] = datetime.now().isoformat()
+        return result
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.log_error(exc, {"request": request.model_dump()})
+        raise HTTPException(status_code=500, detail=f"Failed to compute fire spread: {exc}")
 
 
 @router.post("/generate-map")
 async def generate_fire_risk_map_endpoint(
     request: FireRiskMapRequest,
-    background_tasks: BackgroundTasks
+    background_tasks: BackgroundTasks,
 ) -> Dict[str, Any]:
-    """
-    Generate a fire risk map for a specified area.
-    
-    Args:
-        request: Fire risk map generation request
-        background_tasks: FastAPI background tasks
-        
-    Returns:
-        Task information for async processing
-    """
+    """Queue an asynchronous spatial fire risk map task."""
     try:
-        # Validate bounds
         if request.north <= request.south or request.east <= request.west:
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid bounds: north > south and east > west required"
-            )
-        
-        # Calculate area and validate size
-        area_degrees = (request.north - request.south) * (request.east - request.west)
-        estimated_points = area_degrees / (request.resolution ** 2)
-        
+            raise HTTPException(status_code=400, detail="Invalid bounds: north > south and east > west required")
+
+        estimated_points = ((request.north - request.south) * (request.east - request.west)) / (
+            request.resolution ** 2
+        )
         if estimated_points > 10000:
-            raise HTTPException(
-                status_code=400,
-                detail="Area too large. Maximum 10,000 points allowed. Reduce area or increase resolution."
-            )
-        
-        # Prepare bounds
+            raise HTTPException(status_code=400, detail="Area too large (max 10,000 grid points)")
+
         bounds = {
             "north": request.north,
             "south": request.south,
             "east": request.east,
-            "west": request.west
+            "west": request.west,
         }
-        
-        # Prepare conditions (if provided)
         conditions_data = None
-        if all([request.temperature is not None, request.humidity is not None, request.wind_speed is not None]):
+        if all(v is not None for v in (request.temperature, request.humidity, request.wind_speed)):
             conditions_data = {
                 "temperature": request.temperature,
                 "humidity": request.humidity,
-                "pressure": 1013.25,  # Default pressure
+                "pressure": 1013.25,
                 "wind_speed": request.wind_speed,
-                "wind_direction": 180.0,  # Default direction
+                "wind_direction": 180.0,
                 "precipitation": 0.0,
-                "cloud_cover": 30.0,
+                "cloud_cover": 20.0,
                 "visibility": 15.0,
-                "uv_index": 5.0
+                "uv_index": 6.0,
             }
-        
-        # Start async task
-        task = generate_fire_risk_map.delay(
-            bounds,
-            request.resolution,
-            conditions_data
-        )
-        
-        logger.logger.info(
-            "Fire risk map generation task started",
-            task_id=task.id,
-            bounds=bounds,
-            resolution=request.resolution,
-            estimated_points=estimated_points
-        )
-        
+        task = generate_fire_risk_map.delay(bounds, request.resolution, conditions_data)
         return {
             "task_id": task.id,
             "status": "started",
             "message": "Fire risk map generation task started",
             "bounds": bounds,
-            "resolution": request.resolution,
             "estimated_points": int(estimated_points),
-            "estimated_duration_minutes": int(estimated_points / 100)  # Rough estimate
         }
-        
     except HTTPException:
         raise
-    except Exception as e:
-        logger.log_error(e, {"request": request.dict()})
-        raise HTTPException(status_code=500, detail=f"Failed to start fire risk map generation: {str(e)}")
+    except Exception as exc:
+        logger.log_error(exc, {"request": request.model_dump()})
+        raise HTTPException(status_code=500, detail=f"Failed to start fire risk map generation: {exc}")
 
 
 @router.get("/quick-assessment/{latitude}/{longitude}")
 async def quick_fire_risk_assessment(
-    latitude: float = Query(..., ge=-90, le=90, description="Latitude in degrees"),
-    longitude: float = Query(..., ge=-180, le=180, description="Longitude in degrees"),
-    elevation: float = Query(default=0.0, description="Elevation in meters"),
-    temperature: float = Query(default=25.0, description="Temperature in Celsius"),
-    humidity: float = Query(default=50.0, ge=0, le=100, description="Humidity percentage"),
-    wind_speed: float = Query(default=5.0, ge=0, description="Wind speed in m/s")
+    latitude: float = Path(..., ge=-90, le=90, description="Latitude in degrees"),
+    longitude: float = Path(..., ge=-180, le=180, description="Longitude in degrees"),
+    elevation: float = Query(default=0.0, description="Elevation in meters (0 = auto California DEM)"),
+    temperature: float = Query(default=28.0, description="Temperature in Celsius"),
+    humidity: float = Query(default=35.0, ge=0, le=100, description="Humidity percentage"),
+    wind_speed: float = Query(default=6.0, ge=0, description="Wind speed in m/s"),
+    days_since_rain: int = Query(default=14, ge=0, description="Days since last significant rainfall"),
 ) -> Dict[str, Any]:
-    """
-    Get a quick fire risk assessment for a specific location.
-    This endpoint provides immediate results for simple assessments.
-    """
+    """Get an immediate wildfire risk assessment with FWI, Fosberg FFWI, HDW, and ML ensemble."""
     try:
-        from ...fire_risk.fire_risk_engine import FireRiskEngine
-        from ...climate.models import GeographicPoint, AtmosphericConditions
-        
-        # Create point and conditions
         point = GeographicPoint(latitude, longitude, elevation)
         conditions = AtmosphericConditions(
             temperature=temperature,
             humidity=humidity,
-            pressure=1013.25,  # Default pressure
+            pressure=1013.25,
             wind_speed=wind_speed,
-            wind_direction=180.0,  # Default direction
+            wind_direction=45.0,
             precipitation=0.0,
-            cloud_cover=30.0,
-            visibility=15.0,
-            uv_index=5.0
+            cloud_cover=15.0,
+            visibility=18.0,
+            uv_index=7.0,
         )
-        
-        # Assess fire risk
-        fire_engine = FireRiskEngine()
-        assessment = fire_engine.assess_fire_risk(point, conditions)
-        
-        return {
-            "location": {
-                "latitude": latitude,
-                "longitude": longitude,
-                "elevation": elevation
-            },
-            "risk_level": assessment.risk_level.value,
-            "risk_score": round(assessment.risk_score, 3),
-            "confidence": round(assessment.confidence, 3),
-            "risk_factors": {
-                "temperature": round(assessment.risk_factors.temperature, 1),
-                "humidity": round(assessment.risk_factors.humidity, 1),
-                "wind_speed": round(assessment.risk_factors.wind_speed, 1),
-                "fuel_moisture": round(assessment.risk_factors.fuel_moisture, 1),
-                "drought_index": round(assessment.risk_factors.drought_index, 3)
-            },
-            "recommendations": assessment.recommendations[:3],  # Top 3 recommendations
-            "generated_at": datetime.now().isoformat()
+        assessment = _fire_engine.assess_fire_risk(point, conditions, days_since_rain=days_since_rain)
+        return _serialize_assessment(assessment)
+    except Exception as exc:
+        logger.log_error(exc, {"latitude": latitude, "longitude": longitude})
+        raise HTTPException(status_code=500, detail=f"Failed to generate quick assessment: {exc}")
+
+
+@router.get("/fwi/{latitude}/{longitude}")
+async def get_location_fwi(
+    latitude: float = Path(..., ge=-90, le=90, description="Latitude in degrees"),
+    longitude: float = Path(..., ge=-180, le=180, description="Longitude in degrees"),
+    scenario: str = Query(default=ClimateScenario.BASELINE.value, description="Weather or CMIP6 scenario"),
+    days_since_rain: int = Query(default=21, ge=0, description="Days since last significant rainfall"),
+    month: Optional[int] = Query(default=None, ge=1, le=12, description="Optional month override (1-12)"),
+) -> Dict[str, Any]:
+    """
+    Simulate current California weather for a coordinate under any scenario
+    (e.g. baseline, santa_ana, diablo_wind, ssp5_85_2100) and evaluate the full
+    Canadian FWI System, Fosberg FFWI, HDW, Red Flag Warning, and ML risk score.
+    """
+    try:
+        now = datetime.now().replace(hour=15, minute=0, second=0, microsecond=0)
+        if month is not None:
+            now = now.replace(month=month, day=15)
+
+        elev = _weather_engine._estimate_elevation(latitude, longitude)
+        pt = GeographicPoint(latitude, longitude, elev)
+        cond = _weather_engine.simulate_weather_conditions(pt, now, scenario=scenario)
+        assessment = _fire_engine.assess_fire_risk(
+            pt, cond, days_since_rain=days_since_rain, assessment_time=now
+        )
+        out = _serialize_assessment(assessment)
+        out["scenario"] = scenario
+        out["simulated_weather"] = {
+            "temperature_c": cond.temperature,
+            "humidity_pct": cond.humidity,
+            "wind_speed_ms": cond.wind_speed,
+            "wind_direction_deg": cond.wind_direction,
+            "precipitation_mm_hr": cond.precipitation,
+            "vpd_kpa": round(cond.vpd_kpa, 3),
+            "weather_condition": cond.weather_condition.value,
         }
-        
-    except Exception as e:
-        logger.log_error(e, {
-            "latitude": latitude,
-            "longitude": longitude,
-            "temperature": temperature,
-            "humidity": humidity,
-            "wind_speed": wind_speed
-        })
-        raise HTTPException(status_code=500, detail=f"Failed to generate quick assessment: {str(e)}")
+        return out
+    except Exception as exc:
+        logger.log_error(exc, {"latitude": latitude, "longitude": longitude, "scenario": scenario})
+        raise HTTPException(status_code=500, detail=f"Failed to evaluate FWI: {exc}")
 
 
 @router.get("/vegetation-types")
 async def get_vegetation_types() -> Dict[str, Any]:
-    """Get information about supported vegetation types."""
-    from ...fire_risk.fire_risk_engine import CaliforniaVegetationTypes
-    
+    """Get supported California vegetation types and Scott & Burgan fuel model parameters."""
     vegetation_types = {}
-    for name, veg_type in CaliforniaVegetationTypes.VEGETATION_TYPES.items():
+    for name, veg in CaliforniaVegetationTypes.VEGETATION_TYPES.items():
+        fuel = ROTHERMEL_FUEL_MODELS.get(name)
         vegetation_types[name] = {
-            "fuel_load": veg_type.fuel_load,
-            "moisture_content": veg_type.moisture_content,
-            "flammability": veg_type.flammability,
-            "spread_rate": veg_type.spread_rate,
-            "heat_content": veg_type.heat_content
+            "fuel_load_kg_m2": veg.fuel_load,
+            "moisture_content_pct": veg.moisture_content,
+            "flammability": veg.flammability,
+            "spread_rate_ms": veg.spread_rate,
+            "heat_content_mj_kg": veg.heat_content,
+            "fuel_model_code": veg.fuel_model_code,
+            "fuel_model_name": fuel.name if fuel else None,
         }
-    
     return {
         "vegetation_types": vegetation_types,
-        "description": "California vegetation types for fire risk assessment"
+        "description": "California vegetation types mapped to Scott & Burgan (2005) fuel models",
+    }
+
+
+@router.get("/history")
+async def get_fire_history() -> Dict[str, Any]:
+    """Get historical California wildfire incidents and annual CAL FIRE statistics (2017-2024)."""
+    return _fire_engine.load_fire_history()
+
+
+@router.get("/model-info")
+async def get_model_info() -> Dict[str, Any]:
+    """Get physics-informed ML ensemble cross-validation metrics and model metadata."""
+    return {
+        "ensemble": "RandomForestRegressor + GradientBoostingRegressor (50/50 blend)",
+        "features": [
+            "temperature", "humidity", "wind_speed", "precipitation",
+            "fuel_moisture", "vegetation_density", "slope_angle",
+            "aspect", "elevation", "drought_index",
+        ],
+        "validation_metrics": _fire_engine.ml_metrics,
+        "indices_implemented": [
+            "Canadian FWI (FFMC, DMC, DC, ISI, BUI, FWI, DSR)",
+            "Fosberg Fire Weather Index (FFWI)",
+            "Hot-Dry-Windy Index (HDW)",
+            "NWS Red Flag Warning Criteria",
+            "Rothermel (1972) Surface Fire Spread & Byram Fireline Intensity",
+        ],
     }

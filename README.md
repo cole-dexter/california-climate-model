@@ -1,392 +1,196 @@
 # California Climate Model
 
-A sophisticated distributed climate modeling system for simulating California weather conditions and wildfire risk assessment. This project is designed to run on Kubernetes (k3s) for scalable distributed computing and provides comprehensive climate analysis capabilities.
+A physics-based California climate simulation, atmospheric diagnostics, wildfire risk assessment, and surface fire spread modeling platform built with Python, FastAPI, scikit-learn, Celery, Redis, and Kubernetes.
 
-## 🌟 Features
+[![CI](https://github.com/cole-dexter/california-climate-model/actions/workflows/ci.yml/badge.svg)](https://github.com/cole-dexter/california-climate-model/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
 
-### Core Capabilities
-- **Advanced Weather Simulation**: Sophisticated atmospheric physics modeling for California's diverse climate zones
-- **Wildfire Risk Assessment**: Machine learning-based fire risk prediction using multiple environmental factors
-- **Distributed Computing**: Scalable architecture using Celery, Redis, and Dask for parallel processing
-- **Containerized Deployment**: Docker containers with Kubernetes orchestration
-- **Real-time Monitoring**: Prometheus metrics, Grafana dashboards, and structured logging
-- **RESTful API**: FastAPI-based interface for model interaction and results
+## Features
 
-### Climate Modeling Features
-- **Multi-Zone Climate Simulation**: Coastal, Central Valley, Sierra Nevada, and Desert regions
-- **Atmospheric Physics**: Temperature, humidity, pressure, wind, precipitation modeling
-- **Seasonal Variations**: Diurnal and seasonal weather pattern simulation
-- **Elevation Effects**: Topographic influence on weather patterns
-- **Solar Radiation**: UV index and solar radiation calculations
+### Atmospheric Physics & Climate Modeling
+- **Peer-Reviewed Thermodynamics**: Non-isothermal hypsometric barometric pressure, Bolton (1980) saturation vapor pressure / dew point / LCL / equivalent potential temperature ($\theta_e$), Stull (2011) wet-bulb temperature, Vapor Pressure Deficit (VPD), Rothfusz (1990) NWS Heat Index, and Environment Canada/NWS Wind Chill.
+- **Solar Geometry & Evapotranspiration**: Spencer (1971) solar declination and equation of time, Kasten & Young (1989) optical air mass, Kasten & Czeplak (1980) cloud attenuation, surface energy balance (net radiation, sensible, latent, and ground heat fluxes), and hourly **FAO-56 Penman-Monteith** evapotranspiration ($ET_0$).
+- **California Topography & 8 Climate Zones**: State boundary polygon masking, smooth analytical California Digital Elevation Model (Coast Ranges, Central Valley floor, Sierra Nevada crest, Cascades/Mt. Shasta, Transverse/Peninsular Ranges, Mojave Plateau, Death Valley down to -86 m), deterministic finite-difference slope and aspect, and 8 NOAA 1991–2020 calibrated climate zones.
+- **California Weather Phenomena & CMIP6 Scenarios**: Temporally coherent AR(1) forecasts with support for **Santa Ana Winds**, **Diablo Winds** (with adiabatic Foehn warming/drying), **Atmospheric Rivers (AR4)**, **Heat Domes**, **Coastal Marine Layer**, and **CMIP6 SSP2-4.5 / SSP5-8.5 (2050 & 2100)** projections.
 
-### Fire Risk Assessment
-- **Multi-Factor Analysis**: Temperature, humidity, wind, fuel moisture, vegetation density
-- **Vegetation-Specific Modeling**: Chaparral, oak woodland, coniferous forest, grassland, desert shrub
-- **Fire Spread Prediction**: Wind-driven fire spread modeling
-- **Risk Level Classification**: Low, Moderate, High, Very High, Extreme risk levels
-- **Recommendations Engine**: Automated fire management recommendations
+### Wildfire Risk & Fire Behavior Modeling
+- **Canadian Forest Fire Weather Index (FWI) System** *(Van Wagner 1987)*: Fine Fuel Moisture Code (FFMC), Duff Moisture Code (DMC), Drought Code (DC), Initial Spread Index (ISI), Buildup Index (BUI), FWI, and Daily Severity Rating (DSR).
+- **Operational Fire Weather Indices**: **Fosberg Fire Weather Index (FFWI)**, **Hot-Dry-Windy Index (HDW)** *(Srock et al. 2018)*, and **NWS Red Flag Warning** criteria detection.
+- **Rothermel (1972) Surface Fire Spread & Anderson (1983) Elliptical Growth**: Scott & Burgan (2005) fuel models (`SH7`, `GR2`, `TU1`, `TU5`, `SH1`, `GR1`), head/flank/backing spread rates, **Byram's Fireline Intensity** ($I_B$, kW/m), **Flame Length** ($L_f$, m), NWCG suppression difficulty classification, and **GeoJSON elliptical perimeter** output.
+- **Physics-Informed ML Ensemble**: Blended `RandomForestRegressor` + `GradientBoostingRegressor` trained on physical FWI/FFWI/Rothermel fire-weather regimes ($R^2 > 0.95$ on held-out validation).
 
-## 🏗️ Architecture
+### Platform, Explorer & Distributed Architecture
+- **Interactive Web Dashboard**: Built-in California Climate & Wildfire Explorer served directly at `/dashboard`.
+- **RESTful API & CLI**: FastAPI with OpenAPI docs (`/docs`), Prometheus metrics (`/metrics`), structured JSON logging, and a standalone CLI (`california-climate`) that runs without external services.
+- **Distributed Workers & Cloud-Native Deployment**: Celery + Redis workers (`climate`, `fire_risk`, `data`), Docker Compose with Prometheus & Grafana, standard Kubernetes manifests (`k8s/`), and Proxmox k3s automation (`proxmox/`).
 
-The system consists of several microservices:
+---
 
-- **API Gateway**: FastAPI-based RESTful API with authentication and rate limiting
-- **Climate Engine**: Core weather simulation and atmospheric modeling
-- **Fire Risk Service**: Wildfire risk assessment and prediction algorithms
-- **Data Service**: Meteorological data ingestion and processing
-- **Worker Nodes**: Distributed computation workers for parallel processing
-- **Monitoring Stack**: Prometheus, Grafana, and structured logging
+## Quick Start
 
-## 🚀 Quick Start
+### 1. Local Installation (Standalone API, Dashboard & CLI)
 
-### Prerequisites
-
-- Python 3.9+
-- Docker and Docker Compose
-- Kubernetes cluster (k3s recommended)
-- Redis server
-- PostgreSQL database
-
-### Local Development
-
-1. **Clone the repository**
-   ```bash
-   git clone <repository-url>
-   cd california-climate-model
-   ```
-
-2. **Install dependencies**
-   ```bash
-   make dev-install
-   # or
-   pip install -r requirements.txt
-   ```
-
-3. **Set up environment**
-   ```bash
-   cp env.example .env
-   # Edit .env with your configuration
-   ```
-
-4. **Start services with Docker Compose**
-   ```bash
-   make run-docker
-   # or
-   docker-compose up -d
-   ```
-
-5. **Access the services**
-   - API: http://localhost:8000
-   - Flower (Celery monitoring): http://localhost:5555
-   - Grafana: http://localhost:3000 (admin/admin)
-   - Prometheus: http://localhost:9090
-
-### Kubernetes Deployment
-
-#### Standard Kubernetes
-
-1. **Deploy to Kubernetes**
-   ```bash
-   make run-k8s
-   # or
-   chmod +x k8s/deploy.sh
-   ./k8s/deploy.sh
-   ```
-
-2. **Check deployment status**
-   ```bash
-   kubectl get pods -n climate-model
-   kubectl get services -n climate-model
-   ```
-
-3. **Access services**
-   ```bash
-   # Port forward to access services
-   kubectl port-forward svc/climate-api-service 8000:8000 -n climate-model
-   kubectl port-forward svc/climate-flower-service 5555:5555 -n climate-model
-   ```
-
-#### Proxmox k3s Deployment
-
-For deployment on Proxmox with k3s:
-
-1. **Quick Setup (Recommended)**
-   ```bash
-   cd proxmox
-   chmod +x quick-setup.sh
-   ./quick-setup.sh
-   # Choose option 1 for full installation
-   ```
-
-2. **Manual Setup**
-   ```bash
-   # Set up k3s cluster on Proxmox
-   # See proxmox/proxmox-setup.md for detailed setup instructions
-   
-   # Deploy to Proxmox k3s
-   cd proxmox
-   ./deploy-proxmox.sh
-   ```
-
-3. **Full Automated Installation**
-   ```bash
-   cd proxmox
-   chmod +x install-california-climate-model.sh
-   ./install-california-climate-model.sh
-   ```
-
-4. **Access services via LoadBalancer**
-   - API: http://<loadbalancer-ip>:8000
-   - Grafana: http://<loadbalancer-ip>:3000
-   - Prometheus: http://<loadbalancer-ip>:9090
-
-5. **Troubleshooting**
-   ```bash
-   # See proxmox/troubleshooting.md for common issues
-   # Use /opt/monitor-cluster.sh for system status
-   ```
-
-## 📁 Project Structure
-
+```bash
+git clone https://github.com/cole-dexter/california-climate-model.git
+cd california-climate-model
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
+
+Start the API and interactive explorer:
+```bash
+uvicorn src.api.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+Open in your browser:
+- **Interactive Dashboard**: `http://localhost:8000/dashboard`
+- **OpenAPI Swagger Docs**: `http://localhost:8000/docs`
+- **Prometheus Metrics**: `http://localhost:8000/metrics/`
+
+### 2. Command-Line Interface
+
+Run simulations directly from the terminal (no Redis/Docker required):
+
+```bash
+# Full atmospheric physics diagnostics for San Francisco
+python -m src.cli diagnostics --lat 37.7749 --lon -122.4194 --scenario baseline
+
+# Canadian FWI, Fosberg FFWI, and Red Flag Warning under a Santa Ana wind event in Malibu
+python -m src.cli fire-risk --lat 34.1408 --lon -118.8062 --scenario santa_ana --month 10 --days-since-rain 35
+
+# 6-hour Rothermel elliptical fire spread & Byram intensity in Paradise / Sierra Foothills
+python -m src.cli spread --lat 39.8103 --lon -121.4358 --scenario diablo_wind --hours 6
+```
+
+### 3. Full Distributed Stack with Docker Compose
+
+```bash
+cp env.example .env
+docker compose up -d --build
+```
+
+Services started:
+- **API & Dashboard**: `http://localhost:8000`
+- **Flower (Celery monitor)**: `http://localhost:5555`
+- **Prometheus**: `http://localhost:9090`
+- **Grafana**: `http://localhost:3000`
+
+### 4. Kubernetes & Proxmox k3s Deployment
+
+- **Standard Kubernetes**: See [`k8s/`](k8s/) and run `./k8s/deploy.sh`.
+- **Proxmox k3s**: See [`proxmox/INSTALLATION_GUIDE.md`](proxmox/INSTALLATION_GUIDE.md) and [`proxmox/README.md`](proxmox/README.md).
+
+---
+
+## API Reference
+
+### Climate & Atmospheric Physics (`/api/v1/climate`)
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/climate/current/{lat}/{lon}` | Full atmospheric physics diagnostics (VPD, wet-bulb, $\theta$, $\theta_e$, LCL, solar GHI, FAO-56 $ET_0$, heat flux, stability, DEM slope/aspect) |
+| `GET` | `/api/v1/climate/forecast/{lat}/{lon}` | Temporally coherent hourly forecast (`?hours=24&scenario=santa_ana`) |
+| `GET` | `/api/v1/climate/climate-zones` | All 8 NOAA-calibrated California climate zones |
+| `GET` | `/api/v1/climate/stations` | 14 California NOAA stations with 1991–2020 climate normals |
+| `GET` | `/api/v1/climate/scenarios` | Supported synoptic events & CMIP6 projection scenarios |
+| `GET` | `/api/v1/climate/statewide-snapshot` | California-masked gridded surface weather snapshot |
+| `POST` | `/api/v1/climate/simulate-climate` | Queue distributed statewide simulation (Celery) |
+
+### Wildfire Risk & Fire Behavior (`/api/v1/fire-risk`)
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/fire-risk/fwi/{lat}/{lon}` | Scenario-aware Canadian FWI, Fosberg FFWI, HDW, Red Flag Warning & ML ensemble risk |
+| `GET` | `/api/v1/fire-risk/quick-assessment/{lat}/{lon}` | Immediate wildfire risk assessment for custom weather parameters |
+| `POST` | `/api/v1/fire-risk/spread-immediate` | Immediate Rothermel (1972) elliptical spread, Byram intensity, flame length & GeoJSON perimeter |
+| `GET` | `/api/v1/fire-risk/vegetation-types` | California vegetation & Scott & Burgan (2005) fuel models |
+| `GET` | `/api/v1/fire-risk/history` | Historical CAL FIRE wildfire incidents & annual statistics (2017–2024) |
+| `GET` | `/api/v1/fire-risk/model-info` | ML ensemble validation metrics ($R^2$, RMSE) & feature list |
+| `POST` | `/api/v1/fire-risk/assess` | Queue async fire risk assessment (Celery) |
+| `POST` | `/api/v1/fire-risk/generate-map` | Queue async gridded fire risk map (Celery) |
+
+### Example Requests
+
+```bash
+# Atmospheric diagnostics for Lake Tahoe under an Atmospheric River
+curl "http://localhost:8000/api/v1/climate/current/39.32/-120.14?scenario=atmospheric_river"
+
+# Fire Weather Index under Santa Ana conditions in Southern California
+curl "http://localhost:8000/api/v1/fire-risk/fwi/34.1408/-118.8062?scenario=santa_ana&month=10&days_since_rain=40"
+
+# Rothermel elliptical fire spread with GeoJSON perimeter
+curl -X POST "http://localhost:8000/api/v1/fire-risk/spread-immediate" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "ignition_latitude": 34.1408,
+    "ignition_longitude": -118.8062,
+    "temperature": 34.0,
+    "humidity": 11.0,
+    "wind_speed": 15.0,
+    "wind_direction": 45.0,
+    "vegetation_type": "chaparral",
+    "time_hours": 6.0
+  }'
+```
+
+---
+
+## Project Structure
+
+```text
 california-climate-model/
 ├── src/
-│   ├── api/                 # FastAPI application
-│   │   ├── main.py         # Main API application
-│   │   ├── routes/         # API route modules
-│   │   └── middleware.py   # Custom middleware
-│   ├── climate/            # Core climate modeling
-│   │   ├── models.py       # Data models
-│   │   ├── weather_engine.py # Weather simulation
-│   │   └── atmospheric_physics.py # Physics calculations
-│   ├── fire_risk/          # Wildfire risk assessment
-│   │   └── fire_risk_engine.py # Fire risk algorithms
-│   ├── workers/            # Celery workers
-│   │   ├── celery_app.py   # Celery configuration
-│   │   ├── climate_worker.py # Climate simulation workers
-│   │   └── fire_risk_worker.py # Fire risk workers
-│   └── utils/              # Shared utilities
-│       ├── config.py       # Configuration management
-│       ├── logging.py      # Structured logging
-│       └── metrics.py      # Prometheus metrics
-├── k8s/                    # Kubernetes manifests
-│   ├── namespace.yaml      # Namespace definition
-│   ├── configmap.yaml      # Configuration
-│   ├── secrets.yaml        # Secrets
-│   ├── redis.yaml          # Redis deployment
-│   ├── postgres.yaml       # PostgreSQL deployment
-│   ├── api.yaml            # API deployment
-│   ├── workers.yaml        # Worker deployments
-│   ├── monitoring.yaml     # Monitoring stack
-│   ├── deploy.sh           # Deployment script
-│   └── undeploy.sh         # Cleanup script
-├── proxmox/                # Proxmox k3s configurations
-│   ├── configmap-proxmox.yaml # Proxmox-specific config
-│   ├── api-proxmox.yaml    # API deployment for Proxmox
-│   ├── workers-proxmox.yaml # Workers for Proxmox
-│   ├── database-proxmox.yaml # Database config for Proxmox
-│   ├── monitoring-proxmox.yaml # Monitoring for Proxmox
-│   ├── storage/            # Storage configurations
-│   │   └── longhorn.yaml   # Longhorn distributed storage
-│   ├── networking/         # Network configurations
-│   │   └── metallb.yaml    # MetalLB load balancer
-│   ├── install-california-climate-model.sh # Full automated installation
-│   ├── uninstall-california-climate-model.sh # Complete removal script
-│   ├── quick-setup.sh      # Interactive setup script
-│   ├── deploy-proxmox.sh   # Proxmox deployment script
-│   ├── undeploy-proxmox.sh # Proxmox cleanup script
-│   ├── SCRIPTS_README.md   # Scripts documentation
-│   ├── proxmox-setup.md    # Proxmox setup guide
-│   ├── troubleshooting.md  # Troubleshooting guide
-│   └── DEPLOYMENT_SUMMARY.md # Deployment overview
-├── docker/                 # Docker configurations
-│   └── entrypoint.sh       # Container entrypoint
-├── data/                   # Sample data and models
-│   ├── california_weather_stations.json
-│   ├── california_fire_history.json
-│   └── california_climate_data.json
-├── tests/                  # Test suite
-├── requirements.txt        # Python dependencies
-├── docker-compose.yml      # Docker Compose configuration
-├── Dockerfile             # Docker image definition
-├── Makefile               # Build and run commands
-└── setup.py               # Python package setup
+│   ├── api/                    # FastAPI app, middleware, routes & /dashboard UI
+│   │   ├── main.py
+│   │   ├── middleware.py       # Structured logging & Prometheus metrics
+│   │   ├── routes/             # climate, fire_risk, health, metrics, tasks
+│   │   └── static/dashboard.html
+│   ├── climate/                # Core climate & atmospheric physics
+│   │   ├── atmospheric_physics.py
+│   │   ├── geography.py        # CA state polygon, analytical DEM, 8 climate zones
+│   │   ├── models.py           # Pydantic v2 models & derived thermodynamics
+│   │   └── weather_engine.py   # AR(1) forecasts, synoptic events & CMIP6 scenarios
+│   ├── fire_risk/              # Wildfire science & behavior
+│   │   ├── fire_indices.py     # Van Wagner FWI, Fosberg FFWI, HDW, Rothermel spread
+│   │   └── fire_risk_engine.py # Risk assessment & physics-informed ML ensemble
+│   ├── workers/                # Distributed Celery workers (climate, fire_risk, data)
+│   ├── utils/                  # Pydantic Settings config, structlog, Prometheus
+│   └── cli.py                  # Standalone Click CLI
+├── data/                       # NOAA 1991-2020 station normals & CAL FIRE history
+├── tests/                      # Unit, scientific validation & API integration tests
+├── docker/                     # Entrypoint, Prometheus & Grafana provisioning
+├── k8s/                        # Standard Kubernetes manifests
+├── proxmox/                    # Proxmox k3s deployment guides & scripts
+└── .github/workflows/ci.yml    # GitHub Actions CI (Python 3.10-3.12)
 ```
 
-## 🔧 API Usage
+---
 
-### Climate Simulation
+## Testing & Quality
 
 ```bash
-# Start a climate simulation
-curl -X POST "http://localhost:8000/api/v1/climate/simulate-climate" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "simulation_id": "test-sim-001",
-    "start_time": "2024-01-01T00:00:00",
-    "duration_days": 7,
-    "grid_resolution": 0.1
-  }'
+pip install -r requirements-dev.txt
 
-# Get weather forecast for a location
-curl "http://localhost:8000/api/v1/climate/forecast/37.7749/-122.4194?hours=24"
+# Run the full test suite with coverage
+pytest tests/ -v --cov=src --cov-report=term-missing
+
+# Run linter
+ruff check src/ tests/
 ```
 
-### Fire Risk Assessment
+---
 
-```bash
-# Assess fire risk for a location
-curl -X POST "http://localhost:8000/api/v1/fire-risk/assess" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "latitude": 37.7749,
-    "longitude": -122.4194,
-    "elevation": 52.0,
-    "temperature": 25.0,
-    "humidity": 60.0,
-    "pressure": 1013.25,
-    "wind_speed": 5.0,
-    "wind_direction": 180.0,
-    "precipitation": 0.0,
-    "cloud_cover": 30.0,
-    "visibility": 15.0,
-    "uv_index": 6.0
-  }'
+## Scientific References
 
-# Quick fire risk assessment
-curl "http://localhost:8000/api/v1/fire-risk/quick-assessment/37.7749/-122.4194"
-```
+- **Van Wagner, C.E. (1987).** *Development and Structure of the Canadian Forest Fire Weather Index System.* Canadian Forestry Service, Forestry Technical Report 35.
+- **Rothermel, R.C. (1972).** *A Mathematical Model for Predicting Fire Spread in Wildland Fuels.* USDA Forest Service Research Paper INT-115.
+- **Anderson, H.E. (1983).** *Predicting Wind-Driven Wild Land Fire Size and Shape.* USDA Forest Service Research Paper INT-305.
+- **Scott, J.H. & Burgan, R.E. (2005).** *Standard Fire Behavior Fuel Models: A Comprehensive Set for Use with Rothermel's Surface Fire Spread Model.* USDA Forest Service RMRS-GTR-153.
+- **Fosberg, M.A. (1978).** *Weather in Wildland Fire Management: The Fire Weather Index.* Proceedings of the Conference on Sierra Nevada Meteorology.
+- **Srock, A.F. et al. (2018).** *The Hot-Dry-Windy Index: A New Fire Weather Index.* Atmosphere, 9(7), 279.
+- **Bolton, D. (1980).** *The Computation of Equivalent Potential Temperature.* Monthly Weather Review, 108(7), 1046–1053.
+- **Allen, R.G. et al. (1998).** *Crop Evapotranspiration (FAO Irrigation and Drainage Paper 56).*
 
-### Task Management
+## License
 
-```bash
-# Check task status
-curl "http://localhost:8000/api/v1/tasks/{task_id}"
-
-# List all tasks
-curl "http://localhost:8000/api/v1/tasks/"
-
-# Get worker status
-curl "http://localhost:8000/api/v1/tasks/workers/status"
-```
-
-## 📊 Monitoring
-
-### Prometheus Metrics
-
-The system exposes comprehensive metrics at `/metrics`:
-
-- `climate_api_requests_total` - API request counts
-- `climate_simulations_total` - Simulation counts
-- `fire_risk_assessments_total` - Fire risk assessment counts
-- `worker_tasks_total` - Worker task counts
-- `queue_size_total` - Queue sizes
-- `memory_usage_bytes` - Memory usage
-- `cpu_usage_percent` - CPU usage
-
-### Grafana Dashboards
-
-Pre-configured dashboards for:
-- API performance metrics
-- Worker performance and queue status
-- Climate simulation metrics
-- Fire risk assessment metrics
-- System resource usage
-
-## 🧪 Testing
-
-```bash
-# Run all tests
-make test
-
-# Run with coverage
-pytest tests/ -v --cov=src --cov-report=html
-
-# Run specific test modules
-pytest tests/test_climate.py -v
-pytest tests/test_fire_risk.py -v
-```
-
-## 🔍 Development
-
-### Code Quality
-
-```bash
-# Format code
-make format
-
-# Run linting
-make lint
-
-# Type checking
-mypy src/
-```
-
-### Adding New Features
-
-1. **Climate Models**: Add new models in `src/climate/`
-2. **Fire Risk Algorithms**: Extend `src/fire_risk/fire_risk_engine.py`
-3. **API Endpoints**: Add routes in `src/api/routes/`
-4. **Workers**: Create new workers in `src/workers/`
-
-## 🌍 California Climate Zones
-
-The model supports four distinct climate zones:
-
-1. **Coastal**: Mediterranean climate with mild, wet winters
-2. **Central Valley**: Hot, dry summers and cool, wet winters
-3. **Sierra Nevada**: Mountain climate with elevation effects
-4. **Desert**: Hot, arid climate with extreme temperature variations
-
-## 🔥 Fire Risk Factors
-
-The fire risk assessment considers:
-
-- **Meteorological**: Temperature, humidity, wind speed/direction, precipitation
-- **Fuel Conditions**: Moisture content, vegetation density, fuel load
-- **Topographic**: Elevation, slope angle, aspect
-- **Environmental**: Drought index, seasonal patterns
-- **Vegetation Type**: Species-specific flammability characteristics
-
-## 📈 Performance
-
-- **API Response Time**: < 100ms for simple requests
-- **Simulation Throughput**: 1000+ grid points per minute
-- **Worker Scalability**: Horizontal scaling with Kubernetes
-- **Memory Usage**: ~1GB per worker, ~512MB per API instance
-- **Storage**: PostgreSQL for persistent data, Redis for caching
-
-## 🛡️ Security
-
-- **API Authentication**: JWT-based authentication (configurable)
-- **Input Validation**: Pydantic models for request validation
-- **Rate Limiting**: Configurable rate limits per endpoint
-- **Secrets Management**: Kubernetes secrets for sensitive data
-- **Network Security**: Service mesh with TLS encryption
-
-## 📝 License
-
-MIT License - see LICENSE file for details.
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests
-5. Submit a pull request
-
-## 📞 Support
-
-- **Documentation**: See `/docs` endpoint for API documentation
-- **Issues**: Report bugs and feature requests via GitHub issues
-- **Monitoring**: Use Grafana dashboards for system health
-- **Logs**: Structured JSON logs for debugging
-
-## 🔮 Future Enhancements
-
-- **Machine Learning**: Enhanced ML models for weather prediction
-- **Real-time Data**: Integration with live weather stations
-- **Mobile API**: Mobile-optimized endpoints
-- **Advanced Analytics**: Time series analysis and trend prediction
-- **Multi-Region**: Support for other geographic regions
+MIT License — see [LICENSE](LICENSE) for details.

@@ -1,133 +1,76 @@
 """
-Custom middleware for the climate model API.
+Custom middleware for the California Climate Model API.
 """
 
-from fastapi import Request, Response
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.types import ASGIApp
 import time
 import uuid
 from typing import Callable
+from fastapi import Request, Response
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.types import ASGIApp
 
 from ..utils.logging import ClimateModelLogger
-from ..utils.config import config
+from ..utils.metrics import metrics as prom_metrics
 
 
 class LoggingMiddleware(BaseHTTPMiddleware):
-    """Middleware for request/response logging."""
-    
+    """Middleware for structured request/response logging with request correlation IDs."""
+
     def __init__(self, app: ASGIApp):
         super().__init__(app)
         self.logger = ClimateModelLogger("api_middleware")
-    
+
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
-        # Generate request ID
         request_id = str(uuid.uuid4())
-        
-        # Start time
-        start_time = time.time()
-        
-        # Log request
-        self.logger.logger.info(
-            "Request started",
-            request_id=request_id,
-            method=request.method,
-            url=str(request.url),
-            client_ip=request.client.host if request.client else None,
-            user_agent=request.headers.get("user-agent")
-        )
-        
-        # Process request
+        start_time = time.perf_counter()
+
         try:
             response = await call_next(request)
-            
-            # Calculate duration
-            duration = time.time() - start_time
-            
-            # Log response
+            duration = time.perf_counter() - start_time
+
             self.logger.logger.info(
                 "Request completed",
                 request_id=request_id,
+                method=request.method,
+                path=request.url.path,
                 status_code=response.status_code,
-                duration_seconds=round(duration, 3)
+                duration_seconds=round(duration, 4),
             )
-            
-            # Add request ID to response headers
             response.headers["X-Request-ID"] = request_id
-            
             return response
-            
-        except Exception as e:
-            # Calculate duration
-            duration = time.time() - start_time
-            
-            # Log error
-            self.logger.log_error(e, {
-                "request_id": request_id,
-                "method": request.method,
-                "url": str(request.url),
-                "duration_seconds": round(duration, 3)
-            })
-            
+
+        except Exception as exc:
+            duration = time.perf_counter() - start_time
+            self.logger.log_error(
+                exc,
+                {
+                    "request_id": request_id,
+                    "method": request.method,
+                    "path": request.url.path,
+                    "duration_seconds": round(duration, 4),
+                },
+            )
             raise
 
 
 class MetricsMiddleware(BaseHTTPMiddleware):
-    """Middleware for collecting API metrics."""
-    
+    """Middleware for recording API request counts and latency to Prometheus."""
+
     def __init__(self, app: ASGIApp):
         super().__init__(app)
-        self.logger = ClimateModelLogger("metrics_middleware")
-        
-        # Simple in-memory metrics (in production, use Prometheus or similar)
-        self.metrics = {
-            "request_count": 0,
-            "request_duration_total": 0.0,
-            "error_count": 0,
-            "endpoint_counts": {}
-        }
-    
+
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
-        # Start time
-        start_time = time.time()
-        
-        # Increment request count
-        self.metrics["request_count"] += 1
-        
-        # Track endpoint
-        endpoint = f"{request.method} {request.url.path}"
-        self.metrics["endpoint_counts"][endpoint] = self.metrics["endpoint_counts"].get(endpoint, 0) + 1
-        
-        # Process request
+        start_time = time.perf_counter()
+        status_code = 500
         try:
             response = await call_next(request)
-            
-            # Calculate duration
-            duration = time.time() - start_time
-            self.metrics["request_duration_total"] += duration
-            
+            status_code = response.status_code
             return response
-            
-        except Exception as e:
-            # Increment error count
-            self.metrics["error_count"] += 1
-            
-            # Calculate duration
-            duration = time.time() - start_time
-            self.metrics["request_duration_total"] += duration
-            
-            raise
-    
-    def get_metrics(self) -> dict:
-        """Get current metrics."""
-        avg_duration = (
-            self.metrics["request_duration_total"] / self.metrics["request_count"]
-            if self.metrics["request_count"] > 0 else 0
-        )
-        
-        return {
-            "request_count": self.metrics["request_count"],
-            "error_count": self.metrics["error_count"],
-            "average_duration_seconds": round(avg_duration, 3),
-            "endpoint_counts": self.metrics["endpoint_counts"]
-        }
+        finally:
+            duration = time.perf_counter() - start_time
+            prom_metrics.record_api_request(
+                method=request.method,
+                endpoint=request.url.path,
+                status_code=status_code,
+                duration=duration,
+            )

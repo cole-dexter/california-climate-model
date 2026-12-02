@@ -3,7 +3,7 @@ Metrics endpoint for Prometheus monitoring.
 """
 
 from fastapi import APIRouter, Response
-from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
+from prometheus_client import CONTENT_TYPE_LATEST
 
 from ...utils.metrics import metrics
 

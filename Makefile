@@ -30,19 +30,17 @@ install:
 	pip install -r requirements.txt
 
 dev-install:
-	pip install -r requirements.txt
-	pip install pytest pytest-asyncio pytest-cov black flake8 mypy
+	pip install -r requirements-dev.txt
 
 # Testing
 test:
 	pytest tests/ -v --cov=src --cov-report=html --cov-report=term
 
 lint:
-	flake8 src/ tests/
-	mypy src/
+	ruff check src/ tests/
 
 format:
-	black src/ tests/
+	ruff format src/ tests/
 
 # Building
 build:

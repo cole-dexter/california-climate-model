@@ -6,20 +6,19 @@ import logging
 import sys
 from typing import Any, Dict
 import structlog
-from python_json_logger import jsonlogger
 from .config import config
 
 
 def configure_logging() -> None:
     """Configure structured logging for the application."""
-    
+
     # Configure standard library logging
     logging.basicConfig(
         level=getattr(logging, config.log_level.upper()),
         format="%(message)s",
         stream=sys.stdout
     )
-    
+
     # Configure structlog
     if config.log_format == "json":
         structlog.configure(
@@ -66,10 +65,10 @@ def get_logger(name: str) -> structlog.BoundLogger:
 
 class ClimateModelLogger:
     """Enhanced logger with climate model specific context."""
-    
+
     def __init__(self, name: str):
         self.logger = get_logger(name)
-    
+
     def log_simulation_start(self, simulation_id: str, parameters: Dict[str, Any]) -> None:
         """Log the start of a climate simulation."""
         self.logger.info(
@@ -78,7 +77,7 @@ class ClimateModelLogger:
             parameters=parameters,
             event_type="simulation_start"
         )
-    
+
     def log_simulation_complete(self, simulation_id: str, duration: float, results: Dict[str, Any]) -> None:
         """Log the completion of a climate simulation."""
         self.logger.info(
@@ -88,7 +87,7 @@ class ClimateModelLogger:
             results_summary=results,
             event_type="simulation_complete"
         )
-    
+
     def log_fire_risk_assessment(self, location: Dict[str, float], risk_level: str, factors: Dict[str, Any]) -> None:
         """Log wildfire risk assessment results."""
         self.logger.info(
@@ -99,7 +98,7 @@ class ClimateModelLogger:
             risk_factors=factors,
             event_type="fire_risk_assessment"
         )
-    
+
     def log_data_ingestion(self, source: str, records_processed: int, errors: int = 0) -> None:
         """Log data ingestion events."""
         self.logger.info(
@@ -109,7 +108,7 @@ class ClimateModelLogger:
             errors=errors,
             event_type="data_ingestion"
         )
-    
+
     def log_error(self, error: Exception, context: Dict[str, Any] = None) -> None:
         """Log error events with context."""
         self.logger.error(

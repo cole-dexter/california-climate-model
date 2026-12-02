@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>California Climate &amp; Wildfire Model — Interactive Explorer</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --low: #22c55e;
+      --moderate: #eab308;
+      --high: #f97316;
+      --very-high: #ef4444;
+      --extreme: #dc2626;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+    header p { color: var(--muted); font-size: 0.9rem; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--surface);
+      padding: 16px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      align-items: flex-end;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+    .field label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    select, input, button {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.9rem;
+    }
+    button {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      padding: 9px 18px;
+    }
+    button:hover { opacity: 0.9; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+    }
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: var(--accent);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge.low { background: #14532d; color: #86efac; }
+    .badge.moderate { background: #713f12; color: #fde047; }
+    .badge.high { background: #7c2d12; color: #fdba74; }
+    .badge.very_high { background: #7f1d1d; color: #fca5a5; }
+    .badge.extreme { background: #991b1b; color: #ffffff; }
+    .red-flag {
+      background: #991b1b;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .kv {
+      background: rgba(15, 23, 42, 0.55);
+      padding: 10px;
+      border-radius: 6px;
+    }
+    .kv .k { font-size: 0.75rem; color: var(--muted); }
+    .kv .v { font-size: 1.08rem; font-weight: 600; margin-top: 2px; }
+    ul.recs { list-style: disc; padding-left: 18px; font-size: 0.88rem; color: #e2e8f0; }
+    ul.recs li { margin-bottom: 6px; }
+    canvas { width: 100%; height: 220px; background: #0b1220; border-radius: 6px; }
+    a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>California Climate &amp; Wildfire Model</h1>
+      <p>Physics-based Atmospheric Diagnostics, Canadian FWI / Fosberg Fire Danger &amp; Rothermel Spread Explorer</p>
+    </div>
+    <div>
+      <a href="/docs" target="_blank">OpenAPI Docs</a> &nbsp;|&nbsp;
+      <a href="/metrics" target="_blank">Prometheus Metrics</a>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="field">
+      <label for="station">California Station</label>
+      <select id="station">
+        <option value="33.9425,-118.4081">Los Angeles (KLAX) — South Coast</option>
+        <option value="37.6213,-122.3790">San Francisco (KSFO) — Bay Area</option>
+        <option value="38.5125,-121.4935">Sacramento (KSAC) — North Valley</option>
+        <option value="36.7761,-119.7181">Fresno (KFAT) — San Joaquin Valley</option>
+        <option value="39.3200,-120.1396">Truckee-Tahoe (KTRK) — Sierra Nevada</option>
+        <option value="39.8103,-121.4358">Paradise / Camp Fire Corridor</option>
+        <option value="34.1408,-118.8062">Malibu / Santa Monica Mtns</option>
+        <option value="33.8297,-116.5067">Palm Springs (KPSP) — Desert</option>
+        <option value="40.8097,-124.1603">Eureka (KEKA) — North Coast</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="scenario">Weather / CMIP6 Scenario</label>
+      <select id="scenario">
+        <option value="baseline">Baseline (1991-2020 Normal)</option>
+        <option value="santa_ana">Santa Ana Wind Event</option>
+        <option value="diablo_wind">Diablo Wind Event</option>
+        <option value="heat_dome">Summer Heat Dome</option>
+        <option value="atmospheric_river">Atmospheric River (AR4)</option>
+        <option value="marine_layer">Coastal Marine Layer</option>
+        <option value="ssp2_45_2050">CMIP6 SSP2-4.5 (2050)</option>
+        <option value="ssp5_85_2100">CMIP6 SSP5-8.5 (2100)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="month">Month</label>
+      <select id="month">
+        <option value="1">January (Winter)</option>
+        <option value="4">April (Spring)</option>
+        <option value="7">July (Summer)</option>
+        <option value="10" selected>October (Peak Fire Season)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="daysDry">Days Since Rain</label>
+      <input id="daysDry" type="number" min="0" max="120" value="30" />
+    </div>
+    <button id="runBtn">Run Simulation</button>
+  </div>
+
+  <div id="redFlagBanner" class="red-flag">
+    RED FLAG WARNING ACTIVE — Critical California Fire Weather Conditions Detected
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Atmospheric &amp; Surface Weather <span id="zoneTag" class="badge low">Loading</span></h2>
+      <div id="weatherKv" class="kv-grid"></div>
+    </div>
+
+    <div class="card">
+      <h2>Wildfire Risk &amp; FWI System <span id="riskTag" class="badge low">—</span></h2>
+      <div id="fireKv" class="kv-grid"></div>
+    </div>
+
+    <div class="card">
+      <h2>Rothermel (1972) 6-Hr Fire Spread</h2>
+      <div id="spreadKv" class="kv-grid"></div>
+      <div style="margin-top: 12px;">
+        <canvas id="spreadCanvas" width="400" height="220"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Thermodynamics &amp; Radiation</h2>
+      <div id="thermoKv" class="kv-grid"></div>
+    </div>
+
+    <div class="card" style="grid-column: 1 / -1;">
+      <h2>Actionable Fire Management Recommendations</h2>
+      <ul id="recsList" class="recs"></ul>
+    </div>
+  </div>
+
+  <script>
+    function renderKV(el, items) {
+      el.innerHTML = items.map(([k, v]) =>
+        `<div class="kv"><div class="k">${k}</div><div class="v">${v}</div></div>`
+      ).join('');
+    }
+
+    function drawEllipse(spread) {
+      const canvas = document.getElementById('spreadCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const head = Math.max(spread.spread_distance_m, 1);
+      const back = Math.max(spread.backing_distance_m, 1);
+      const flank = Math.max(spread.flank_distance_m, 1);
+      const maxExtent = Math.max(head, flank, 100);
+      const scale = 80 / maxExtent;
+
+      const a = 0.5 * (head + back) * scale;
+      const b = flank * scale;
+      const offset = 0.5 * (head - back) * scale;
+      const rad = ((spread.spread_bearing_deg - 90) * Math.PI) / 180;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rad);
+      ctx.beginPath();
+      ctx.ellipse(offset, 0, Math.max(a, 4), Math.max(b, 3), 0, 0, 2 * Math.PI);
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+
+      // Ignition point
+      ctx.beginPath();
+      ctx.arc(0, 0, 4, 0, 2 * Math.PI);
+      ctx.fillStyle = '#fde047';
+      ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '12px sans-serif';
+      ctx.fillText(`Heading: ${spread.spread_bearing_deg}° | Area: ${spread.spread_area_acres} ac | L/B: ${spread.length_to_breadth_ratio}`, 10, 205);
+    }
+
+    async function runSimulation() {
+      const [lat, lon] = document.getElementById('station').value.split(',').map(Number);
+      const scenario = document.getElementById('scenario').value;
+      const month = Number(document.getElementById('month').value);
+      const daysDry = Number(document.getElementById('daysDry').value);
+      const ts = `2025-${String(month).padStart(2, '0')}-15T15:00:00`;
+
+      const [diagRes, fwiRes] = await Promise.all([
+        fetch(`/api/v1/climate/current/${lat}/${lon}?scenario=${scenario}&timestamp=${ts}`).then(r => r.json()),
+        fetch(`/api/v1/fire-risk/fwi/${lat}/${lon}?scenario=${scenario}&days_since_rain=${daysDry}&month=${month}`).then(r => r.json())
+      ]);
+
+      const spreadRes = await fetch('/api/v1/fire-risk/spread-immediate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ignition_latitude: lat,
+          ignition_longitude: lon,
+          temperature: fwiRes.simulated_weather.temperature_c,
+          humidity: fwiRes.simulated_weather.humidity_pct,
+          wind_speed: fwiRes.simulated_weather.wind_speed_ms,
+          wind_direction: fwiRes.simulated_weather.wind_direction_deg,
+          precipitation: fwiRes.simulated_weather.precipitation_mm_hr,
+          time_hours: 6.0,
+          days_since_rain: daysDry
+        })
+      }).then(r => r.json());
+
+      document.getElementById('zoneTag').textContent = diagRes.location.climate_zone;
+      const riskTag = document.getElementById('riskTag');
+      riskTag.textContent = `${fwiRes.risk_level} (${(fwiRes.risk_score * 100).toFixed(0)}%)`;
+      riskTag.className = `badge ${fwiRes.risk_level}`;
+
+      document.getElementById('redFlagBanner').style.display =
+        fwiRes.fire_indices.red_flag_warning ? 'block' : 'none';
+
+      renderKV(document.getElementById('weatherKv'), [
+        ['Temperature', `${fwiRes.simulated_weather.temperature_c} °C`],
+        ['Relative Humidity', `${fwiRes.simulated_weather.humidity_pct} %`],
+        ['10m Wind', `${fwiRes.simulated_weather.wind_speed_ms} m/s @ ${fwiRes.simulated_weather.wind_direction_deg}°`],
+        ['Elevation / Slope', `${diagRes.location.elevation_m} m / ${diagRes.location.slope_deg}°`],
+        ['Precipitation', `${fwiRes.simulated_weather.precipitation_mm_hr} mm/hr`],
+        ['Condition', fwiRes.simulated_weather.weather_condition]
+      ]);
+
+      renderKV(document.getElementById('fireKv'), [
+        ['Canadian FWI', `${fwiRes.fire_indices.fwi} (DSR ${fwiRes.fire_indices.dsr})`],
+        ['Fosberg FFWI', `${fwiRes.fire_indices.fosberg_ffwi} / 100`],
+        ['FFMC / DMC / DC', `${fwiRes.fire_indices.ffmc} / ${fwiRes.fire_indices.dmc} / ${fwiRes.fire_indices.dc}`],
+        ['HDW Index', `${fwiRes.fire_indices.hdw_index} hPa·m/s`],
+        ['Fuel Moisture (1-hr)', `${fwiRes.risk_factors.fuel_moisture} %`],
+        ['ML Ensemble Score', `${(fwiRes.ml_risk_score * 100).toFixed(1)} %`]
+      ]);
+
+      renderKV(document.getElementById('spreadKv'), [
+        ['Fuel Model', `${spreadRes.fuel_model} (${spreadRes.vegetation_type})`],
+        ['Head Spread Rate', `${spreadRes.spread_rate_ms} m/s`],
+        ['Byram Intensity', `${spreadRes.byram_intensity_kw_m} kW/m`],
+        ['Flame Length', `${spreadRes.flame_length_m} m`],
+        ['6-Hr Burned Area', `${spreadRes.spread_area_acres} acres`],
+        ['Suppression Class', spreadRes.suppression_difficulty]
+      ]);
+      drawEllipse(spreadRes);
+
+      renderKV(document.getElementById('thermoKv'), [
+        ['VPD', `${diagRes.thermodynamics.vpd_kpa} kPa`],
+        ['Wet-Bulb Temp', `${diagRes.thermodynamics.wet_bulb_c} °C`],
+        ['Potential Temp (θ)', `${diagRes.thermodynamics.potential_temperature_k} K`],
+        ['LCL Cloud Base', `${diagRes.thermodynamics.lcl_height_m} m AGL`],
+        ['Solar GHI', `${diagRes.radiation_and_energy.solar_radiation_wm2} W/m²`],
+        ['FAO-56 ET₀', `${diagRes.radiation_and_energy.evapotranspiration_mm_hr} mm/hr`]
+      ]);
+
+      document.getElementById('recsList').innerHTML = fwiRes.recommendations
+        .map(r => `<li>${r}</li>`).join('');
+    }
+
+    document.getElementById('runBtn').addEventListener('click', runSimulation);
+    runSimulation();
+  </script>
+</body>
+</html>

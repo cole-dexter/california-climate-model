@@ -30,7 +30,7 @@ celery_app.conf.update(
         'src.workers.fire_risk_worker.*': {'queue': 'fire_risk'},
         'src.workers.data_worker.*': {'queue': 'data'},
     },
-    
+
     # Queue configuration
     task_default_queue='default',
     task_queues=(
@@ -39,33 +39,33 @@ celery_app.conf.update(
         Queue('fire_risk', routing_key='fire_risk'),
         Queue('data', routing_key='data'),
     ),
-    
+
     # Task execution
     task_serializer='json',
     accept_content=['json'],
     result_serializer='json',
     timezone='UTC',
     enable_utc=True,
-    
+
     # Task time limits
     task_soft_time_limit=3600,  # 1 hour
     task_time_limit=7200,       # 2 hours
-    
+
     # Result backend settings
     result_expires=86400,  # 24 hours
-    
+
     # Worker settings
     worker_prefetch_multiplier=1,
     worker_max_tasks_per_child=1000,
-    
+
     # Monitoring
     worker_send_task_events=True,
     task_send_sent_event=True,
-    
+
     # Retry settings
     task_acks_late=True,
     worker_disable_rate_limits=False,
-    
+
     # Security
     worker_hijack_root_logger=False,
     worker_log_color=False,

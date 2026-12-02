@@ -7,7 +7,6 @@ from datetime import datetime
 from typing import Dict, Any
 import psutil
 import redis
-from celery import Celery
 
 from ...utils.config import config
 from ...utils.logging import ClimateModelLogger
@@ -35,7 +34,7 @@ async def detailed_health_check() -> Dict[str, Any]:
         cpu_percent = psutil.cpu_percent(interval=1)
         memory = psutil.virtual_memory()
         disk = psutil.disk_usage('/')
-        
+
         # Redis connection check
         redis_status = "healthy"
         try:
@@ -43,7 +42,7 @@ async def detailed_health_check() -> Dict[str, Any]:
             r.ping()
         except Exception as e:
             redis_status = f"unhealthy: {str(e)}"
-        
+
         # Celery worker check
         celery_status = "healthy"
         try:
@@ -53,7 +52,7 @@ async def detailed_health_check() -> Dict[str, Any]:
                 celery_status = "no active workers"
         except Exception as e:
             celery_status = f"unhealthy: {str(e)}"
-        
+
         return {
             "status": "healthy",
             "timestamp": datetime.now().isoformat(),
@@ -70,7 +69,7 @@ async def detailed_health_check() -> Dict[str, Any]:
                 "celery": celery_status
             }
         }
-        
+
     except Exception as e:
         logger.log_error(e, {"endpoint": "detailed_health_check"})
         raise HTTPException(status_code=500, detail=f"Health check failed: {str(e)}")
@@ -85,7 +84,7 @@ async def readiness_check() -> Dict[str, Any]:
             "redis": False,
             "celery": False
         }
-        
+
         # Redis check
         try:
             r = redis.from_url(config.redis_url)
@@ -93,7 +92,7 @@ async def readiness_check() -> Dict[str, Any]:
             checks["redis"] = True
         except Exception:
             pass
-        
+
         # Celery check
         try:
             inspect = celery_app.control.inspect()
@@ -101,15 +100,15 @@ async def readiness_check() -> Dict[str, Any]:
             checks["celery"] = len(active_workers) > 0
         except Exception:
             pass
-        
+
         all_ready = all(checks.values())
-        
+
         return {
             "ready": all_ready,
             "timestamp": datetime.now().isoformat(),
             "checks": checks
         }
-        
+
     except Exception as e:
         logger.log_error(e, {"endpoint": "readiness_check"})
         return {

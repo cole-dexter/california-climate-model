@@ -1,100 +1,206 @@
 {
   "weather_stations": [
     {
-      "station_id": "LAX",
-      "name": "Los Angeles International Airport",
-      "latitude": 33.9425,
-      "longitude": -118.4081,
-      "elevation": 38.1,
-      "climate_zone": "coastal",
-      "description": "Primary weather station for Los Angeles area"
+      "station_id": "KEKA",
+      "name": "Eureka / Woodley Island",
+      "latitude": 40.8097,
+      "longitude": -124.1603,
+      "elevation": 6.1,
+      "climate_zone": "north_coast",
+      "normals_1991_2020": {
+        "jan_mean_c": 8.9,
+        "jul_mean_c": 14.3,
+        "annual_precip_mm": 1024.0
+      },
+      "description": "Primary NOAA coastal station for California North Coast"
     },
     {
-      "station_id": "SFO",
+      "station_id": "KSFO",
       "name": "San Francisco International Airport",
       "latitude": 37.6213,
       "longitude": -122.3790,
       "elevation": 4.0,
-      "climate_zone": "coastal",
+      "climate_zone": "bay_area_central_coast",
+      "normals_1991_2020": {
+        "jan_mean_c": 10.6,
+        "jul_mean_c": 17.6,
+        "annual_precip_mm": 500.0
+      },
       "description": "Primary weather station for San Francisco Bay Area"
     },
     {
-      "station_id": "SAC",
-      "name": "Sacramento Executive Airport",
-      "latitude": 38.5125,
-      "longitude": -121.4935,
-      "elevation": 4.6,
-      "climate_zone": "central_valley",
-      "description": "Primary weather station for Sacramento area"
+      "station_id": "KSBA",
+      "name": "Santa Barbara Municipal Airport",
+      "latitude": 34.4262,
+      "longitude": -119.8404,
+      "elevation": 3.0,
+      "climate_zone": "south_coast",
+      "normals_1991_2020": {
+        "jan_mean_c": 11.9,
+        "jul_mean_c": 19.3,
+        "annual_precip_mm": 438.0
+      },
+      "description": "Central/South Coast transition station"
     },
     {
-      "station_id": "FAT",
-      "name": "Fresno Yosemite International Airport",
-      "latitude": 36.7761,
-      "longitude": -119.7181,
-      "elevation": 100.6,
-      "climate_zone": "central_valley",
-      "description": "Primary weather station for Central Valley"
+      "station_id": "KLAX",
+      "name": "Los Angeles International Airport",
+      "latitude": 33.9425,
+      "longitude": -118.4081,
+      "elevation": 38.1,
+      "climate_zone": "south_coast",
+      "normals_1991_2020": {
+        "jan_mean_c": 14.2,
+        "jul_mean_c": 21.1,
+        "annual_precip_mm": 310.0
+      },
+      "description": "Primary coastal station for Los Angeles Basin"
     },
     {
-      "station_id": "RNO",
-      "name": "Reno-Tahoe International Airport",
-      "latitude": 39.4991,
-      "longitude": -119.7681,
-      "elevation": 1344.2,
-      "climate_zone": "sierra_nevada",
-      "description": "Weather station for Sierra Nevada region"
-    },
-    {
-      "station_id": "LAS",
-      "name": "McCarran International Airport",
-      "latitude": 36.0840,
-      "longitude": -115.1537,
-      "elevation": 665.2,
-      "climate_zone": "desert",
-      "description": "Weather station for desert region (Nevada border)"
-    },
-    {
-      "station_id": "SAN",
+      "station_id": "KSAN",
       "name": "San Diego International Airport",
       "latitude": 32.7338,
       "longitude": -117.1933,
       "elevation": 4.9,
-      "climate_zone": "coastal",
+      "climate_zone": "south_coast",
+      "normals_1991_2020": {
+        "jan_mean_c": 14.6,
+        "jul_mean_c": 21.6,
+        "annual_precip_mm": 249.0
+      },
       "description": "Primary weather station for San Diego area"
     },
     {
-      "station_id": "OAK",
-      "name": "Oakland International Airport",
-      "latitude": 37.7213,
-      "longitude": -122.2208,
-      "elevation": 2.7,
-      "climate_zone": "coastal",
-      "description": "Weather station for Oakland area"
+      "station_id": "KRDD",
+      "name": "Redding Regional Airport",
+      "latitude": 40.5090,
+      "longitude": -122.2934,
+      "elevation": 152.4,
+      "climate_zone": "central_valley_north",
+      "normals_1991_2020": {
+        "jan_mean_c": 8.4,
+        "jul_mean_c": 28.4,
+        "annual_precip_mm": 852.0
+      },
+      "description": "Northern Sacramento Valley station"
     },
     {
-      "station_id": "BUR",
-      "name": "Bob Hope Airport",
-      "latitude": 34.2006,
-      "longitude": -118.3587,
-      "elevation": 236.2,
-      "climate_zone": "coastal",
-      "description": "Weather station for Burbank area"
+      "station_id": "KSAC",
+      "name": "Sacramento Executive Airport",
+      "latitude": 38.5125,
+      "longitude": -121.4935,
+      "elevation": 4.6,
+      "climate_zone": "central_valley_north",
+      "normals_1991_2020": {
+        "jan_mean_c": 8.6,
+        "jul_mean_c": 24.4,
+        "annual_precip_mm": 460.0
+      },
+      "description": "Primary station for Sacramento Valley & Delta Breeze corridor"
     },
     {
-      "station_id": "ONT",
-      "name": "Ontario International Airport",
-      "latitude": 34.0560,
-      "longitude": -117.6012,
-      "elevation": 288.0,
-      "climate_zone": "central_valley",
-      "description": "Weather station for Inland Empire"
+      "station_id": "KFAT",
+      "name": "Fresno Yosemite International Airport",
+      "latitude": 36.7761,
+      "longitude": -119.7181,
+      "elevation": 100.6,
+      "climate_zone": "central_valley_south",
+      "normals_1991_2020": {
+        "jan_mean_c": 8.8,
+        "jul_mean_c": 28.8,
+        "annual_precip_mm": 279.0
+      },
+      "description": "Primary weather station for San Joaquin Valley"
+    },
+    {
+      "station_id": "KBFL",
+      "name": "Bakersfield Meadows Field",
+      "latitude": 35.4336,
+      "longitude": -119.0568,
+      "elevation": 150.0,
+      "climate_zone": "central_valley_south",
+      "normals_1991_2020": {
+        "jan_mean_c": 9.3,
+        "jul_mean_c": 29.3,
+        "annual_precip_mm": 162.0
+      },
+      "description": "Southern San Joaquin Valley station"
+    },
+    {
+      "station_id": "KTRK",
+      "name": "Truckee-Tahoe Airport",
+      "latitude": 39.3200,
+      "longitude": -120.1396,
+      "elevation": 1798.3,
+      "climate_zone": "sierra_nevada",
+      "normals_1991_2020": {
+        "jan_mean_c": -2.4,
+        "jul_mean_c": 16.9,
+        "annual_precip_mm": 805.0
+      },
+      "description": "High-elevation Northern Sierra Nevada station"
+    },
+    {
+      "station_id": "KBLU",
+      "name": "Blue Canyon - Nyack Airport",
+      "latitude": 39.2774,
+      "longitude": -120.7099,
+      "elevation": 1609.0,
+      "climate_zone": "sierra_nevada",
+      "normals_1991_2020": {
+        "jan_mean_c": 3.4,
+        "jul_mean_c": 20.6,
+        "annual_precip_mm": 1670.0
+      },
+      "description": "Windward Western Sierra orographic precipitation station"
+    },
+    {
+      "station_id": "KBIH",
+      "name": "Bishop Airport (Eastern Sierra / Owens Valley)",
+      "latitude": 37.3731,
+      "longitude": -118.3636,
+      "elevation": 1255.8,
+      "climate_zone": "sierra_nevada",
+      "normals_1991_2020": {
+        "jan_mean_c": 3.8,
+        "jul_mean_c": 25.1,
+        "annual_precip_mm": 123.0
+      },
+      "description": "Eastern Sierra rain-shadow station"
+    },
+    {
+      "station_id": "KMHS",
+      "name": "Mount Shasta City",
+      "latitude": 41.3149,
+      "longitude": -122.3106,
+      "elevation": 1080.0,
+      "climate_zone": "cascade_klamath",
+      "normals_1991_2020": {
+        "jan_mean_c": 1.6,
+        "jul_mean_c": 20.3,
+        "annual_precip_mm": 1030.0
+      },
+      "description": "Cascade / Klamath mountain station"
+    },
+    {
+      "station_id": "KPSP",
+      "name": "Palm Springs International Airport",
+      "latitude": 33.8297,
+      "longitude": -116.5067,
+      "elevation": 145.4,
+      "climate_zone": "mojave_sonoran_desert",
+      "normals_1991_2020": {
+        "jan_mean_c": 14.3,
+        "jul_mean_c": 34.4,
+        "annual_precip_mm": 117.0
+      },
+      "description": "Colorado / Sonoran Desert station"
     }
   ],
   "metadata": {
-    "source": "NOAA Weather Stations",
-    "last_updated": "2024-01-01",
-    "total_stations": 10,
-    "coverage": "Major California metropolitan areas and climate zones"
+    "source": "NOAA NCEI 1991-2020 U.S. Climate Normals",
+    "last_updated": "2025-01-15",
+    "total_stations": 14,
+    "coverage": "All 8 California climate zones from North Coast to Sonoran Desert"
   }
 }

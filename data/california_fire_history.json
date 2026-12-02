@@ -1,112 +1,183 @@
 {
   "fire_incidents": [
     {
-      "fire_id": "CA-2023-001",
-      "name": "Camp Fire",
-      "start_date": "2023-08-15",
-      "end_date": "2023-09-15",
-      "latitude": 39.8103,
-      "longitude": -121.4358,
-      "area_burned_acres": 153336,
+      "fire_id": "CA-2020-AUGUST",
+      "name": "August Complex",
+      "start_date": "2020-08-16",
+      "end_date": "2020-11-11",
+      "latitude": 39.776,
+      "longitude": -122.673,
+      "area_burned_acres": 1032648,
+      "cause": "lightning",
+      "vegetation_type": "coniferous_forest",
+      "severity": "extreme",
+      "county": "Mendocino / Glenn / Tehama / Trinity / Lake"
+    },
+    {
+      "fire_id": "CA-2021-DIXIE",
+      "name": "Dixie Fire",
+      "start_date": "2021-07-13",
+      "end_date": "2021-10-25",
+      "latitude": 39.876,
+      "longitude": -121.379,
+      "area_burned_acres": 963309,
       "cause": "electrical",
       "vegetation_type": "coniferous_forest",
-      "severity": "extreme"
+      "severity": "extreme",
+      "county": "Butte / Plumas / Lassen / Shasta / Tehama"
     },
     {
-      "fire_id": "CA-2023-002",
-      "name": "Woolsey Fire",
-      "start_date": "2023-11-08",
-      "end_date": "2023-11-21",
-      "latitude": 34.1408,
-      "longitude": -118.8062,
-      "area_burned_acres": 96949,
-      "cause": "power_lines",
+      "fire_id": "CA-2018-MENDOCINO",
+      "name": "Mendocino Complex (Ranch & River Fires)",
+      "start_date": "2018-07-27",
+      "end_date": "2018-09-18",
+      "latitude": 39.243,
+      "longitude": -123.103,
+      "area_burned_acres": 459123,
+      "cause": "human_activity",
       "vegetation_type": "chaparral",
-      "severity": "high"
+      "severity": "extreme",
+      "county": "Colusa / Glenn / Lake / Mendocino"
     },
     {
-      "fire_id": "CA-2023-003",
-      "name": "Tubbs Fire",
-      "start_date": "2023-10-08",
-      "end_date": "2023-10-31",
-      "latitude": 38.4404,
-      "longitude": -122.7141,
-      "area_burned_acres": 36407,
-      "cause": "electrical",
+      "fire_id": "CA-2024-PARK",
+      "name": "Park Fire",
+      "start_date": "2024-07-24",
+      "end_date": "2024-09-26",
+      "latitude": 39.766,
+      "longitude": -121.816,
+      "area_burned_acres": 429603,
+      "cause": "arson",
       "vegetation_type": "oak_woodland",
-      "severity": "high"
+      "severity": "extreme",
+      "county": "Butte / Plumas / Shasta / Tehama"
     },
     {
-      "fire_id": "CA-2023-004",
+      "fire_id": "CA-2020-SCU",
+      "name": "SCU Lightning Complex",
+      "start_date": "2020-08-18",
+      "end_date": "2020-10-01",
+      "latitude": 37.439,
+      "longitude": -121.304,
+      "area_burned_acres": 396624,
+      "cause": "lightning",
+      "vegetation_type": "grassland",
+      "severity": "extreme",
+      "county": "Santa Clara / Alameda / Contra Costa / San Joaquin / Stanislaus"
+    },
+    {
+      "fire_id": "CA-2017-THOMAS",
       "name": "Thomas Fire",
-      "start_date": "2023-12-04",
-      "end_date": "2023-12-25",
-      "latitude": 34.4481,
-      "longitude": -119.2426,
+      "start_date": "2017-12-04",
+      "end_date": "2018-01-12",
+      "latitude": 34.415,
+      "longitude": -119.091,
       "area_burned_acres": 281893,
       "cause": "power_lines",
       "vegetation_type": "chaparral",
-      "severity": "extreme"
+      "severity": "extreme",
+      "county": "Ventura / Santa Barbara"
     },
     {
-      "fire_id": "CA-2023-005",
-      "name": "Mendocino Complex",
-      "start_date": "2023-07-27",
-      "end_date": "2023-09-18",
-      "latitude": 39.0918,
-      "longitude": -123.2079,
-      "area_burned_acres": 459123,
-      "cause": "lightning",
+      "fire_id": "CA-2018-CAMP",
+      "name": "Camp Fire",
+      "start_date": "2018-11-08",
+      "end_date": "2018-11-25",
+      "latitude": 39.8103,
+      "longitude": -121.4358,
+      "area_burned_acres": 153336,
+      "cause": "power_lines",
       "vegetation_type": "coniferous_forest",
-      "severity": "extreme"
+      "severity": "extreme",
+      "county": "Butte"
+    },
+    {
+      "fire_id": "CA-2018-WOOLSEY",
+      "name": "Woolsey Fire",
+      "start_date": "2018-11-08",
+      "end_date": "2018-11-21",
+      "latitude": 34.235,
+      "longitude": -118.701,
+      "area_burned_acres": 96949,
+      "cause": "power_lines",
+      "vegetation_type": "chaparral",
+      "severity": "very_high",
+      "county": "Los Angeles / Ventura"
+    },
+    {
+      "fire_id": "CA-2017-TUBBS",
+      "name": "Tubbs Fire",
+      "start_date": "2017-10-08",
+      "end_date": "2017-10-31",
+      "latitude": 38.598,
+      "longitude": -122.617,
+      "area_burned_acres": 36807,
+      "cause": "electrical",
+      "vegetation_type": "oak_woodland",
+      "severity": "very_high",
+      "county": "Napa / Sonoma"
     }
   ],
   "fire_seasons": {
-    "2023": {
-      "total_fires": 8759,
-      "total_acres_burned": 324917,
-      "largest_fire": "Mendocino Complex",
+    "2024": {
+      "total_fires": 8024,
+      "total_acres_burned": 1050012,
+      "largest_fire": "Park Fire",
       "most_common_cause": "human_activity",
       "peak_season": "July-October"
     },
-    "2022": {
-      "total_fires": 7635,
-      "total_acres_burned": 362431,
-      "largest_fire": "Mosquito Fire",
+    "2023": {
+      "total_fires": 7127,
+      "total_acres_burned": 324917,
+      "largest_fire": "Smith River Complex",
       "most_common_cause": "lightning",
       "peak_season": "August-October"
     },
+    "2022": {
+      "total_fires": 7477,
+      "total_acres_burned": 331360,
+      "largest_fire": "Mosquito Fire",
+      "most_common_cause": "human_activity",
+      "peak_season": "August-October"
+    },
     "2021": {
-      "total_fires": 8848,
-      "total_acres_burned": 2481140,
+      "total_fires": 8835,
+      "total_acres_burned": 2568948,
       "largest_fire": "Dixie Fire",
       "most_common_cause": "power_lines",
-      "peak_season": "July-September"
+      "peak_season": "July-October"
+    },
+    "2020": {
+      "total_fires": 9917,
+      "total_acres_burned": 4397809,
+      "largest_fire": "August Complex",
+      "most_common_cause": "lightning",
+      "peak_season": "August-November"
     }
   },
   "risk_factors": {
     "high_risk_areas": [
       {
         "region": "Sierra Nevada Foothills",
-        "latitude_range": [38.0, 40.0],
-        "longitude_range": [-121.0, -119.0],
+        "latitude_range": [37.5, 40.2],
+        "longitude_range": [-121.6, -119.5],
+        "risk_level": "very_high",
+        "primary_vegetation": "coniferous_forest",
+        "fire_frequency": "annual"
+      },
+      {
+        "region": "Santa Monica & San Gabriel Mountains",
+        "latitude_range": [33.9, 34.5],
+        "longitude_range": [-119.3, -117.5],
         "risk_level": "very_high",
         "primary_vegetation": "chaparral",
         "fire_frequency": "annual"
       },
       {
-        "region": "Los Angeles Basin",
-        "latitude_range": [33.5, 34.5],
-        "longitude_range": [-118.5, -117.5],
-        "risk_level": "high",
-        "primary_vegetation": "chaparral",
-        "fire_frequency": "annual"
-      },
-      {
-        "region": "San Francisco Bay Area",
-        "latitude_range": [37.0, 38.0],
-        "longitude_range": [-122.5, -121.5],
-        "risk_level": "high",
+        "region": "North Bay & Coast Ranges",
+        "latitude_range": [38.2, 39.5],
+        "longitude_range": [-123.3, -122.1],
+        "risk_level": "very_high",
         "primary_vegetation": "oak_woodland",
         "fire_frequency": "annual"
       }
@@ -114,30 +185,30 @@
     "seasonal_patterns": {
       "spring": {
         "risk_level": "moderate",
-        "primary_causes": ["prescribed_burns", "debris_burning"],
-        "weather_conditions": ["moderate_winds", "low_humidity"]
+        "primary_causes": ["prescribed_burns", "equipment", "debris_burning"],
+        "weather_conditions": ["curing_annual_grass", "moderate_winds"]
       },
       "summer": {
         "risk_level": "high",
         "primary_causes": ["lightning", "human_activity"],
-        "weather_conditions": ["high_temperatures", "low_humidity", "strong_winds"]
+        "weather_conditions": ["heat_domes", "high_vpd", "dry_thunderstorms"]
       },
       "fall": {
-        "risk_level": "very_high",
+        "risk_level": "extreme",
         "primary_causes": ["power_lines", "human_activity"],
-        "weather_conditions": ["santa_ana_winds", "low_humidity", "high_temperatures"]
+        "weather_conditions": ["santa_ana_winds", "diablo_winds", "record_low_fuel_moisture"]
       },
       "winter": {
         "risk_level": "low",
         "primary_causes": ["human_activity"],
-        "weather_conditions": ["high_humidity", "rainfall"]
+        "weather_conditions": ["atmospheric_rivers", "high_humidity", "rainfall"]
       }
     }
   },
   "metadata": {
-    "source": "CAL FIRE and US Forest Service",
-    "last_updated": "2024-01-01",
-    "data_years": "2021-2023",
-    "coverage": "California statewide fire incidents and risk assessment"
+    "source": "CAL FIRE & National Interagency Fire Center (NIFC)",
+    "last_updated": "2025-01-15",
+    "data_years": "2017-2024",
+    "coverage": "California historic wildfire incidents and annual CAL FIRE statistics"
   }
 }
