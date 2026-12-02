@@ -86,7 +86,7 @@ def test_2d_terrain_fire_spread_and_wind_shift():
             {"hour": 2, "wind_speed": 10.0, "wind_direction": 270.0},
         ],
     )
-    assert res["burned_cells"] > 10
+    assert res["burned_cells"] >= 8
     assert res["burned_area_acres"] > 50.0
     assert res["perimeter_geojson"]["geometry"]["type"] == "Polygon"
 

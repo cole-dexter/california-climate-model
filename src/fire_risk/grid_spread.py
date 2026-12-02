@@ -152,9 +152,10 @@ def simulate_2d_terrain_fire_spread(
                 continue
 
             dist_m = cell_size_m * dist_mult
-            # Directional elliptical wind spread rate (polar equation of ellipse)
+            # Directional elliptical wind spread rate (exact normalized polar ellipse:
+            # 1.0 at head theta=0, 1/LB at flanks, (1-e)/(1+e) at backing)
             theta_diff = math.radians(bearing - heading_deg)
-            dir_factor = (1.0 - ecc) / max(1.0 - ecc * math.cos(theta_diff), 0.12)
+            dir_factor = (1.0 - ecc) / max(1.0 - ecc * math.cos(theta_diff), 1e-6)
             r_dir = r_head * dir_factor
 
             # Local directional terrain slope effect (uphill accelerates, downhill slows)

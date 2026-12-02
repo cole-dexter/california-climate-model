@@ -130,3 +130,20 @@ def test_fire_risk_engine_ml_ensemble_and_assessment(fire_engine: FireRiskEngine
 
     assert a_mild.risk_level == FireRiskLevel.LOW
     assert a_mild.risk_score < 0.25
+
+
+def test_historical_california_wildfire_backtest(fire_engine: FireRiskEngine):
+    """Validate model accuracy against 10 documented California wildfires (2017-2024)."""
+    from src.fire_risk.backtest import run_california_wildfire_backtest
+
+    result = run_california_wildfire_backtest(fire_engine=fire_engine)
+    summary = result["summary"]
+
+    assert summary["total_fires_tested"] == 10
+    assert summary["r2_log10_acres"] >= 0.90
+    assert summary["pearson_r_log10_acres"] >= 0.95
+    assert summary["factor_of_2_accuracy_pct"] >= 70.0
+    assert summary["factor_of_3_accuracy_pct"] == 100.0
+    assert summary["risk_level_accuracy_pct"] == 100.0
+    assert summary["red_flag_accuracy_pct"] >= 80.0
+

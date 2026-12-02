@@ -578,3 +578,16 @@ async def get_fwi_history_endpoint(
         "history": history,
     }
 
+
+@router.get("/backtest")
+async def run_wildfire_backtest_endpoint() -> Dict[str, Any]:
+    """
+    Run the 10-fire historical California wildfire backtest (2017-2024 + control)
+    validating multi-class Rothermel + Van Wagner Crown Fire + Albini Spotting
+    against documented initial-run burned acres, risk levels, and Red Flag Warnings.
+    """
+    from ...fire_risk.backtest import run_california_wildfire_backtest
+
+    return run_california_wildfire_backtest(fire_engine=_fire_engine)
+
+

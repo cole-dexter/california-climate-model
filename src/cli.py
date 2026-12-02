@@ -107,5 +107,30 @@ def spread(lat: float, lon: float, scenario: str, hours: float) -> None:
     click.echo(json.dumps(res, indent=2))
 
 
+@cli.command("backtest")
+def backtest() -> None:
+    """Run the 10-fire historical California wildfire accuracy backtest."""
+    from .fire_risk.backtest import run_california_wildfire_backtest
+
+    result = run_california_wildfire_backtest()
+    s = result["summary"]
+    click.echo("=== California Wildfire Historical Backtest (10 Fires, 2017-2024) ===")
+    click.echo(
+        f"Log10 R²: {s['r2_log10_acres']} | Pearson r: {s['pearson_r_log10_acres']} | "
+        f"Log10 RMSE: {s['log10_rmse']}"
+    )
+    click.echo(
+        f"Factor-of-2 Accuracy: {s['factor_of_2_accuracy_pct']}% | "
+        f"Factor-of-3 Accuracy: {s['factor_of_3_accuracy_pct']}% | "
+        f"Risk Accuracy: {s['risk_level_accuracy_pct']}% | "
+        f"Red Flag Accuracy: {s['red_flag_accuracy_pct']}%\n"
+    )
+    for b in result["benchmarks"]:
+        click.echo(
+            f"{b['id']:24s} | obs={b['observed_acres']:8.0f} ac | pred={b['predicted_acres']:8.0f} ac "
+            f"({b['pred_to_obs_ratio']:4.2f}x) | {b['crown_fire_regime']:13s} | spot={b['peak_spotting_km']:4.2f} km"
+        )
+
+
 if __name__ == "__main__":
     cli()
