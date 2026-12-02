@@ -6,6 +6,23 @@ A physics-based California climate simulation, atmospheric diagnostics, wildfire
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
 
+## Visual Preview
+
+### Interactive California Climate & Wildfire Observatory (`/dashboard`)
+*Statewide Temperature / VPD heatmap, live NOAA weather stations, Red Flag Warning detection, 24-hour AR(1) forecast chart, side-by-side Baseline vs. Extreme vs. CMIP6 scenario comparison, and Monte Carlo burn-probability contours.*
+
+![Santa Ana Red Flag Warning & Monte Carlo Fire Spread](docs/screenshots/dashboard_santa_ana_monte_carlo.png)
+
+### 2018 Camp Fire Historical Replay & 2D Terrain-Aware Rothermel Spread
+*Hour-by-hour Canadian FWI, wind speed, and flame length replay over the Paradise / Sierra Foothills terrain with 2D Dijkstra-marching Rothermel fire perimeter.*
+
+![2018 Camp Fire Replay & 2D Terrain Spread](docs/screenshots/dashboard_camp_fire_replay.png)
+
+### CMIP6 SSP5-8.5 (2100) Statewide Climate Projection
+*End-of-century California warming projection with statewide temperature heatmap, atmospheric thermodynamics, and FAO-56 Penman-Monteith evapotranspiration.*
+
+![CMIP6 SSP5-8.5 2100 Projection](docs/screenshots/dashboard_cmip6_2100.png)
+
 ## Features
 
 ### Atmospheric Physics & Climate Modeling

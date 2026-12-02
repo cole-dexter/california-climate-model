@@ -165,7 +165,10 @@ def test_new_homelab_api_endpoints():
     assert r_mc.status_code == 200
     assert "p50_median" in r_mc.json()["burned_area_acres_stats"]
 
-    # FWI history & Alert test/history endpoints
+    # FWI history, Scenario Comparison & Alert test/history endpoints
     assert client.get("/api/v1/fire-risk/fwi-history/KLAX").status_code == 200
+    r_cmp = client.get("/api/v1/climate/compare-scenarios/34.14/-118.80?month=10")
+    assert r_cmp.status_code == 200
+    assert len(r_cmp.json()["comparisons"]) == 5
     assert client.post("/api/v1/live/alerts/test", json={"severity": "high"}).status_code == 200
     assert client.get("/api/v1/live/alerts/history").status_code == 200

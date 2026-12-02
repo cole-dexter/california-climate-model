@@ -373,3 +373,50 @@ async def simulate_tiled_endpoint(request: TiledSimulationRequest) -> Dict[str, 
         logger.log_error(exc, {"request": request.model_dump()})
         raise HTTPException(status_code=500, detail=f"Failed to dispatch tiled simulation: {exc}")
 
+
+@router.get("/compare-scenarios/{latitude}/{longitude}")
+async def compare_scenarios_endpoint(
+    latitude: float = Path(..., ge=-90, le=90),
+    longitude: float = Path(..., ge=-180, le=180),
+    month: int = Query(default=10, ge=1, le=12),
+    days_since_rain: int = Query(default=30, ge=0, le=180),
+) -> Dict[str, Any]:
+    """Compare Baseline, Santa Ana, Heat Dome, and CMIP6 projections side-by-side."""
+    from ...fire_risk.fire_indices import evaluate_fire_weather_indices
+
+    dt = datetime.now().replace(month=month, day=15, hour=15, minute=0, second=0, microsecond=0)
+    elev = _weather_engine._estimate_elevation(latitude, longitude)
+    pt = GeographicPoint(latitude, longitude, elev)
+    zone = _weather_engine.determine_climate_zone(pt)
+
+    engine = WeatherSimulationEngine(seed=42)
+    targets = [
+        ("baseline", "Baseline Normal"),
+        ("santa_ana", "Santa Ana"),
+        ("heat_dome", "Heat Dome"),
+        ("ssp2_45_2050", "SSP2-4.5 (2050)"),
+        ("ssp5_85_2100", "SSP5-8.5 (2100)"),
+    ]
+    rows = []
+    for scen_id, label in targets:
+        cond = engine.simulate_weather_conditions(pt, dt, climate_zone=zone, scenario=scen_id)
+        fwi = evaluate_fire_weather_indices(cond, month=month, days_since_rain=days_since_rain)
+        rows.append({
+            "scenario": scen_id,
+            "label": label,
+            "temperature_c": cond.temperature,
+            "humidity_pct": cond.humidity,
+            "wind_speed_ms": cond.wind_speed,
+            "vpd_kpa": round(cond.vpd_kpa, 2),
+            "fwi": fwi.fwi,
+            "fosberg_ffwi": fwi.fosberg_ffwi,
+            "red_flag_warning": fwi.red_flag_warning,
+        })
+
+    return {
+        "location": {"latitude": latitude, "longitude": longitude, "elevation_m": round(elev, 1), "climate_zone": zone},
+        "month": month,
+        "comparisons": rows,
+    }
+
+
