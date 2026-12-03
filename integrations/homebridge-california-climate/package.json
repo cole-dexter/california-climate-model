@@ -1,0 +1,19 @@
+{
+  "name": "homebridge-california-climate",
+  "version": "1.0.0",
+  "description": "Apple HomeKit / Homebridge plugin for California Climate & Wildfire Observatory — exposes monitored California addresses as native HomeKit Smoke, Air Quality (PM2.5), Temperature, Humidity, and Red Flag Warning sensors.",
+  "license": "MIT",
+  "keywords": [
+    "homebridge-plugin",
+    "homekit",
+    "wildfire",
+    "california",
+    "air-quality",
+    "weather"
+  ],
+  "main": "index.js",
+  "engines": {
+    "node": ">=18.0.0",
+    "homebridge": ">=1.6.0"
+  }
+}

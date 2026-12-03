@@ -290,6 +290,12 @@ def test_monitored_address_crud_and_proximity_alerts():
     assert ev["nearby_wildfires"][0]["name"] == "Close Canyon Fire"
     assert any(a["type"] == "wildfire_proximity" for a in ev["triggered_alerts"])
 
+    # Verify notification channels directory includes Home Assistant, Slack, Discord, ntfy, and Apprise
+    r_ch = client.get("/api/v1/live/alerts/channels")
+    assert r_ch.status_code == 200
+    ch_ids = {c["id"] for c in r_ch.json()["channels"]}
+    assert {"home_assistant", "ntfy", "discord", "slack", "apprise", "webhook"}.issubset(ch_ids)
+
     # Clean up
     r_del = client.delete(f"/api/v1/monitors/{mon['id']}")
     assert r_del.status_code == 200 and r_del.json()["deleted"] is True

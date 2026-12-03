@@ -1,0 +1,38 @@
+# Home Assistant Blueprint & Automations for California Climate & Wildfire Observatory
+#
+# 1. Add to your Observatory `.env`:
+#      HOME_ASSISTANT_URL=http://homeassistant.local:8123
+#      HOME_ASSISTANT_TOKEN=<your_long_lived_access_token>
+#      HOME_ASSISTANT_NOTIFY_SERVICE=notify.mobile_app_iphone
+#
+# 2. Paste these automations into Home Assistant's `automations.yaml` to trigger
+#    smart-home actions (flashing lights red, smart speaker TTS, periodic sweeps)
+#    whenever the Observatory fires a `california_climate_alert` event.
+
+- alias: "California Wildfire — Critical Home Alert (Lights + Speaker)"
+  description: "Flash living room lights red and announce when an extreme wildfire or Red Flag alert fires."
+  trigger:
+    - platform: event
+      event_type: california_climate_alert
+  condition:
+    - condition: template
+      value_template: "{{ trigger.event.data.severity in ['very_high', 'extreme'] }}"
+  action:
+    - service: notify.persistent_notification
+      data:
+        title: "🔥 {{ trigger.event.data.title }}"
+        message: "{{ trigger.event.data.message }}"
+    # Optional: uncomment to announce on a smart speaker / HomePod
+    # - service: tts.speak
+    #   target:
+    #     entity_id: media_player.living_room_speaker
+    #   data:
+    #     message: "Wildfire alert. {{ trigger.event.data.message }}"
+
+# Optional: Have Home Assistant trigger the Observatory's monitored-address sweep every 15 minutes
+# Add this to `configuration.yaml`:
+#
+# rest_command:
+#   evaluate_california_monitors:
+#     url: "http://YOUR_OBSERVATORY_IP:8000/api/v1/monitors/evaluate-all?send_notifications=true"
+#     method: POST

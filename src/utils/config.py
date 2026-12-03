@@ -58,11 +58,20 @@ class ClimateModelConfig(BaseSettings):
         default="(california-climate-model, https://github.com/cole-dexter/california-climate-model)"
     )
 
-    # Homelab Alerting Webhooks (all optional, free self-hosted or community services)
+    # Homelab Alerting Channels (all optional, free self-hosted or community services)
     alert_webhook_url: Optional[str] = Field(default=None)
     ntfy_url: Optional[str] = Field(default=None)
     discord_webhook_url: Optional[str] = Field(default=None)
+    slack_webhook_url: Optional[str] = Field(default=None)
+    home_assistant_url: Optional[str] = Field(default=None)
+    home_assistant_token: Optional[str] = Field(default=None)
+    home_assistant_notify_service: str = Field(default="notify.notify")
+    apprise_urls: Optional[str] = Field(
+        default=None,
+        description="Comma-separated Apprise universal notification URLs (tgram://, pover://, gotify://, mailto://, etc.)",
+    )
     alert_min_risk_level: str = Field(default="very_high")
+    alert_cooldown_minutes: int = Field(default=60)
 
     # Logging & Monitoring
     log_level: str = Field(default="INFO")

@@ -174,6 +174,7 @@ export const api = {
     getJson<any>(`/api/v1/live/air-quality/${lat}/${lon}`),
   liveCalfireIncidents: () => getJson<{ incidents: CalFireIncident[]; status: string }>("/api/v1/live/calfire-incidents"),
   alertHistory: () => getJson<any>("/api/v1/live/alerts/history"),
+  alertChannels: () => getJson<{ configured_count: number; channels: any[]; homekit_bridge: string }>("/api/v1/live/alerts/channels"),
   sendTestAlert: () => postJson<any>("/api/v1/live/alerts/test", { severity: "high" }),
   monitors: () => getJson<{ total: number; monitors: MonitoredAddress[] }>("/api/v1/monitors"),
   createMonitor: (payload: Record<string, unknown>) =>

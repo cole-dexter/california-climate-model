@@ -23,6 +23,7 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
   const [alerts, setAlerts] = useState<any>(null);
   const [wildfires, setWildfires] = useState<any>(null);
   const [alertHist, setAlertHist] = useState<any[]>([]);
+  const [channels, setChannels] = useState<any[]>([]);
   const [monitors, setMonitors] = useState<MonitoredAddress[]>([]);
   const [evalResults, setEvalResults] = useState<Record<number, any>>({});
   const [testMsg, setTestMsg] = useState<string>("");
@@ -42,17 +43,19 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
   async function refresh() {
     setLoading(true);
     try {
-      const [mi, al, wf, ah, mons] = await Promise.all([
+      const [mi, al, wf, ah, mons, ch] = await Promise.all([
         api.modelInfo(),
         api.liveAlerts(),
         api.liveWildfires(),
         api.alertHistory(),
         api.monitors(),
+        api.alertChannels().catch(() => ({ channels: [] })),
       ]);
       setModelInfo(mi);
       setAlerts(al);
       setWildfires(wf);
       setAlertHist(ah.alerts || []);
+      setChannels(ch.channels || []);
       const list = mons.monitors || [];
       setMonitors(list);
       onMonitorsChanged?.(list);
@@ -150,6 +153,44 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
           {testMsg}
         </div>
       )}
+
+      {/* Notification Channels & Smart-Home Integrations */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-1.5">
+            <Bell className="h-3.5 w-3.5 text-sky-400" />
+            Notification Channels &amp; Smart-Home Integrations
+          </CardTitle>
+          <Badge variant="secondary">Configure via .env or Homebridge</Badge>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-2 p-3">
+          {channels.map((ch) => (
+            <div
+              key={ch.id}
+              className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs ${
+                ch.configured
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+                  : "border-border/70 bg-background/50 text-muted-foreground"
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  ch.configured ? "bg-emerald-400" : "bg-slate-600"
+                }`}
+              />
+              <span className="font-medium">{ch.name}</span>
+              <span className="font-mono text-[10px]">
+                {ch.configured ? "Active" : "Not set"}
+              </span>
+            </div>
+          ))}
+          <div className="flex items-center gap-2 rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-xs text-sky-200">
+            <span className="h-2 w-2 rounded-full bg-sky-400" />
+            <span className="font-medium">Apple HomeKit (Homebridge Plugin)</span>
+            <span className="font-mono text-[10px]">Ready</span>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Monitored Addresses & Alert Ranges Card */}
       <Card>

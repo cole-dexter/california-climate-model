@@ -208,3 +208,16 @@ async def get_alert_history(
     with get_session() as session:
         alerts = get_recent_alerts(session, limit=limit)
     return {"total": len(alerts), "alerts": alerts}
+
+
+@router.get("/alerts/channels")
+async def get_alert_channels() -> Dict[str, Any]:
+    """List all supported notification channels (Home Assistant, ntfy, Discord, Slack, Apprise, Webhook) and configuration status."""
+    from ...utils.alerts import get_configured_alert_channels
+
+    channels = get_configured_alert_channels()
+    return {
+        "configured_count": sum(1 for c in channels if c["configured"]),
+        "channels": channels,
+        "homekit_bridge": "integrations/homebridge-california-climate",
+    }
