@@ -8,25 +8,36 @@ RUN npm ci --no-audit --no-fund || npm install --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
-# Stage 2: Build Python virtualenv
+# Stage 2: Build Python virtualenv + Rust PyO3/Rayon physics kernel
 FROM python:3.12-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    CARGO_HOME=/root/.cargo \
+    RUSTUP_HOME=/root/.rustup \
+    PATH="/root/.cargo/bin:/opt/venv/bin:$PATH"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
+    curl \
     gcc \
+    && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal \
     && rm -rf /var/lib/apt/lists/*
 
 RUN python -m venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
 
 COPY requirements.txt .
 RUN pip install --upgrade pip && \
-    pip install -r requirements.txt
+    pip install -r requirements.txt && \
+    pip install "maturin>=1.7,<2.0"
+
+COPY rust_core/ ./rust_core/
+RUN maturin build --release --manifest-path rust_core/Cargo.toml -i /opt/venv/bin/python && \
+    pip install --force-reinstall rust_core/target/wheels/ca_climate_core-*.whl && \
+    pip uninstall -y maturin && \
+    rm -rf rust_core/target
 
 # Stage 3: Production image
 FROM python:3.12-slim AS production

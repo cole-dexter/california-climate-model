@@ -58,3 +58,6 @@ celerybeat.pid
 frontend/node_modules/
 frontend/dist/
 *.tsbuildinfo
+
+# Rust PyO3 build artifacts
+rust_core/target/

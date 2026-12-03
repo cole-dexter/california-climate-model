@@ -1,0 +1,18 @@
+[package]
+name = "ca_climate_core"
+version = "0.1.0"
+edition = "2021"
+description = "High-performance Rust (PyO3 + Rayon) numerical physics kernel for California Climate Model"
+
+[lib]
+name = "_ca_climate_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.23", features = ["extension-module"] }
+rayon = "1.10"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

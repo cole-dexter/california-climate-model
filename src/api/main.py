@@ -102,10 +102,17 @@ async def dashboard() -> HTMLResponse:
 @app.get("/api/v1/status")
 async def get_status() -> Dict[str, Any]:
     """Get overall system status."""
+    try:
+        import _ca_climate_core  # type: ignore[import-not-found]
+        kernel_info = dict(_ca_climate_core.core_info())
+    except ImportError:
+        kernel_info = {"engine": "python_fallback", "version": "pure-python", "rayon_threads": 1}
+
     return {
         "status": "operational",
         "timestamp": datetime.now().isoformat(),
         "version": "2.0.0",
+        "physics_kernel": kernel_info,
         "services": {
             "api": "operational",
             "climate_engine": "operational",

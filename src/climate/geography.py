@@ -8,6 +8,11 @@ from typing import Dict, List, Tuple, Any
 
 from .models import GeographicPoint
 
+try:
+    import _ca_climate_core as _rust_core  # type: ignore[import-not-found]
+except ImportError:
+    _rust_core = None
+
 
 # Simplified but accurate California state boundary polygon (lat, lon)
 # Ordered counterclockwise from Oregon border coast down to San Diego, east to
@@ -173,6 +178,8 @@ class CaliforniaGeography:
         """
         Ray-casting point-in-polygon check against the California state boundary.
         """
+        if _rust_core is not None:
+            return bool(_rust_core.is_in_california(latitude, longitude))
         poly = CALIFORNIA_BOUNDARY_POLYGON
         n = len(poly)
         inside = False
@@ -202,6 +209,8 @@ class CaliforniaGeography:
         - Mojave Desert high plateau (~700-1000m)
         - Death Valley basin (down to -86m) & Salton Trough (-69m)
         """
+        if _rust_core is not None:
+            return float(_rust_core.estimate_elevation(latitude, longitude))
         # Distance from Pacific coastline approximation
         coast_lon = CaliforniaGeography._approx_coast_longitude(latitude)
         dist_from_coast_deg = max(0.0, longitude - coast_lon)

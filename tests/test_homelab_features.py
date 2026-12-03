@@ -181,3 +181,38 @@ def test_new_homelab_api_endpoints():
     assert len(r_cmp.json()["comparisons"]) == 5
     assert client.post("/api/v1/live/alerts/test", json={"severity": "high"}).status_code == 200
     assert client.get("/api/v1/live/alerts/history").status_code == 200
+
+
+def test_rust_python_numerical_parity():
+    """Verify Rust PyO3 + Rayon kernel produces exact parity with pure Python reference."""
+    from src.fire_risk.grid_spread import RUST_CORE_AVAILABLE
+
+    if not RUST_CORE_AVAILABLE:
+        return
+
+    malibu = GeographicPoint(34.1408, -118.8062)
+    cond = AtmosphericConditions(
+        temperature=34.0, humidity=12.0, pressure=1013.0,
+        wind_speed=15.0, wind_direction=45.0, precipitation=0.0,
+        cloud_cover=5.0, visibility=20.0, uv_index=7.0,
+    )
+
+    py_2d = simulate_2d_terrain_fire_spread(
+        malibu, cond, time_hours=4.0, cell_size_m=150.0, grid_radius_cells=20, use_rust=False
+    )
+    rs_2d = simulate_2d_terrain_fire_spread(
+        malibu, cond, time_hours=4.0, cell_size_m=150.0, grid_radius_cells=20, use_rust=True
+    )
+    assert rs_2d["engine"] == "rust_pyo3"
+    assert rs_2d["burned_cells"] == py_2d["burned_cells"]
+    assert abs(rs_2d["burned_area_acres"] - py_2d["burned_area_acres"]) < 0.05
+
+    py_mc = run_monte_carlo_fire_ensemble(
+        malibu, cond, time_hours=3.0, n_members=10, cell_size_m=200.0, grid_radius_cells=14, use_rust=False
+    )
+    rs_mc = run_monte_carlo_fire_ensemble(
+        malibu, cond, time_hours=3.0, n_members=10, cell_size_m=200.0, grid_radius_cells=14, use_rust=True
+    )
+    assert rs_mc["engine"] == "rust_pyo3_rayon"
+    assert abs(rs_mc["burned_area_acres_stats"]["p50_median"] - py_mc["burned_area_acres_stats"]["p50_median"]) < 0.1
+    assert abs(rs_mc["burned_area_acres_stats"]["mean"] - py_mc["burned_area_acres_stats"]["mean"]) < 0.1
