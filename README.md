@@ -37,25 +37,20 @@ A physics-based California climate simulation, atmospheric diagnostics, wildfire
 - **Full Dead + Live Rothermel (1972) + Albini (1976) Spread, Van Wagner (1977) Crown Fire & Albini (1979) Spotting**: Multi-timelag dead (1h/10h/100h) + seasonal live woody fuel moisture, Scott & Burgan (2005) fuel models (`SH7`, `GR2`, `TU1`, `TU5`, `SH1`, `GR1`), passive/active crown fire transition (Cruz et al. 2005), wind-driven ember spotting, **Byram's Fireline Intensity** ($I_B$, kW/m), **Flame Length** ($L_f$, m), and **GeoJSON elliptical / 2D terrain perimeters**.
 - **Physics-Informed ML Ensemble**: Blended `RandomForestRegressor` + `GradientBoostingRegressor` trained on physical FWI/FFWI/Rothermel fire-weather regimes ($R^2 > 0.95$ on held-out validation).
 
-### Historical California Wildfire Backtest Accuracy (2017–2024)
-Validated via `python -m src.cli backtest` and `GET /api/v1/fire-risk/backtest` across 10 documented California wildfires spanning 3.5 orders of magnitude (45-acre prescribed burn to 125,000-acre Park Fire):
+### Historical California Wildfire Backtest Accuracy (24 Fires, 2003–2025)
+Validated via `python -m src.cli backtest` and `GET /api/v1/fire-risk/backtest` across **24 documented California wildfires** spanning 3.5 orders of magnitude (45-acre prescribed burn to 125,000-acre Park Fire, including the Jan 2025 Palisades & Eaton Fires):
 
-- **$\log_{10}(\text{acres})$ $R^2$**: **0.964** | **Pearson $r$**: **0.993** | **$\log_{10}$ RMSE**: **0.174**
-- **Factor-of-2 Accuracy**: **80%** | **Factor-of-3 Accuracy**: **100%**
-- **Risk Tier Accuracy**: **100%** | **NWS Red Flag Warning Accuracy**: **90%**
+- **$\log_{10}(\text{acres})$ $R^2$**: **0.913** | **Pearson $r$**: **0.978** | **Spearman $\rho$**: **0.891** | **Median Factor Error**: **1.41×**
+- **Factor-of-2 Accuracy**: **83.3%** (20/24) | **Factor-of-3 Accuracy**: **100.0%** (24/24)
+- **Risk Tier Accuracy**: **95.8%** | **NWS Red Flag Warning Accuracy**: **87.5%**
 
-| Historical Wildfire | Window | Observed Acres | Predicted Acres | Ratio | Regime | Peak Spotting |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Camp Fire (2018)** | 12h | 70,000 | 75,708 | 1.08× | Active Crown | 1.55 km |
-| **Woolsey Fire (2018)** | 12h | 35,000 | 40,473 | 1.16× | Active Crown | 1.66 km |
-| **Thomas Fire (2017)** | 12h | 31,000 | 38,228 | 1.23× | Active Crown | 1.59 km |
-| **Tubbs Fire (2017)** | 12h | 27,000 | 45,127 | 1.67× | Active Crown | 1.14 km |
-| **Park Fire (2024)** | 24h | 125,000 | 119,341 | 0.95× | Surface (Grass) | 0.25 km |
-| **Dixie Fire (2021)** | 24h | 45,000 | 41,226 | 0.92× | Passive Crown | 0.64 km |
-| **Creek Fire (2020)** | 24h | 45,000 | 50,382 | 1.12× | Passive Crown | 0.73 km |
-| **CZU Complex (2020)** | 24h | 25,000 | 29,002 | 1.16× | Passive Crown | 0.51 km |
-| **Carr Fire (2018)** | 24h | 28,000 | 59,951 | 2.14× | Active Crown | 0.83 km |
-| **Prescribed Burn (Control)** | 12h | 45 | 20 | 0.45× | Surface | 0.00 km |
+| California Fire Regime | Fires | Median Factor Error | Factor-of-2 | Factor-of-3 | Representative Events |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **Offshore Wind-Driven (Santa Ana / Diablo)** | 9 | **1.18×** | 88.9% | 100% | Palisades & Eaton (2025), Camp & Woolsey (2018), Thomas & Tubbs (2017), Cedar (2003), Witch Creek (2007) |
+| **Grass Fast-Movers** | 3 | **1.14×** | 100% | 100% | Park (2024), Valley (2015), Corral (2024) |
+| **Plume-Dominated Timber (PyroCb / Haines 6)** | 7 | **1.56×** | 85.7% | 100% | Dixie & Caldor (2021), Creek (2020), Rim (2013), McKinney & Mosquito (2022), Carr (2018) |
+| **Coastal & Foothill Brush** | 3 | **1.78×** | 100% | 100% | Mendocino Complex (2018), CZU Complex (2020), Line (2024) |
+| **Low/Moderate Control Burns** | 2 | **2.44×** | — | 100% | Central Coast Marine Brush, Sierra Prescribed Burn |
 
 ### Homelab Observatory & Distributed Computing
 - **Live Zero-Key Government Data Feeds**: Real-time ingestion from **NOAA/NWS (`api.weather.gov`)** METAR observations & active California alerts (Red Flag Warnings, Heat Advisories), **NIFC WFIGS** active California wildfires, and **USGS 3DEP** elevation queries — with automatic offline fallback.

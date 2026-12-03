@@ -385,6 +385,62 @@ def calculate_hdw_index(vpd_kpa: float, wind_ms: float) -> float:
     return float(max(0.0, vpd_kpa * 10.0) * max(0.0, wind_ms))
 
 
+def calculate_haines_index(
+    temp_c: float,
+    rh_pct: float,
+    elevation_m: float = 500.0,
+    lapse_rate_c_km: float = 7.5,
+) -> int:
+    """
+    Estimate Lower Atmosphere Severity Index (Haines Index, 2-6) for California
+    elevation regimes (Low <300m, Mid 300-1000m, High >1000m).
+    Combines vertical temperature lapse stability (A: 1-3) and dew-point
+    depression dryness (B: 1-3). Values 5-6 indicate high plume-dominated /
+    PyroCb wildfire blowup potential.
+    """
+    # Stability term A (1-3) from mid-tropospheric lapse rate
+    if lapse_rate_c_km >= 8.2 or (temp_c >= 36.0 and elevation_m >= 400.0):
+        a_term = 3
+    elif lapse_rate_c_km >= 6.8 or temp_c >= 29.0:
+        a_term = 2
+    else:
+        a_term = 1
+
+    # Moisture / dew-point depression term B (1-3)
+    rh = max(1.0, min(100.0, rh_pct))
+    gamma = math.log(rh / 100.0) + (17.625 * temp_c) / (243.04 + temp_c)
+    td_c = (243.04 * gamma) / (17.625 - gamma)
+    dpd = max(0.0, temp_c - td_c)
+
+    if dpd >= 18.0:
+        b_term = 3
+    elif dpd >= 11.0:
+        b_term = 2
+    else:
+        b_term = 1
+
+    return int(a_term + b_term)
+
+
+def calculate_erc_proxy(
+    fm_1hr_pct: float,
+    fm_100hr_pct: float,
+    fm_live_woody_pct: float,
+    days_since_rain: int = 30,
+) -> float:
+    """
+    Estimate NFDRS Energy Release Component (ERC, 0-120+) from dead 1-hr/100-hr
+    fuel moisture, live woody moisture, and seasonal drought length.
+    ERC > 80 corresponds to 97th-percentile extreme California timber fire danger.
+    """
+    dry_100 = max(0.0, min(1.0, (24.0 - fm_100hr_pct) / 18.0))
+    dry_1 = max(0.0, min(1.0, (18.0 - fm_1hr_pct) / 15.0))
+    dry_live = max(0.0, min(1.0, (125.0 - fm_live_woody_pct) / 70.0))
+    drought_term = min(1.0, days_since_rain / 120.0)
+    erc = 115.0 * (0.40 * dry_100 + 0.25 * dry_live + 0.20 * dry_1 + 0.15 * drought_term)
+    return round(float(max(0.0, min(125.0, erc))), 1)
+
+
 def evaluate_fire_weather_indices(
     conditions: AtmosphericConditions,
     month: int = 9,
@@ -446,11 +502,13 @@ def calculate_rothermel_spread(
     live_fuel_moisture_pct: Optional[float] = None,
     days_since_rain: int = 21,
     month: int = 9,
+    dead_fuel_multiplier: float = 1.0,
 ) -> Dict[str, Any]:
     """
     Calculate wildfire spread rate, crown fire transition (Van Wagner 1977),
-    spotting distance (Albini 1979), Byram fireline intensity, flame length,
-    NWCG suppression difficulty, and Anderson (1983) elliptical perimeter.
+    spotting distance (Albini 1979), Haines Index / PyroCb plume amplification,
+    NFDRS ERC, Byram fireline intensity, flame length, NWCG suppression difficulty,
+    and Anderson (1983) elliptical perimeter.
     """
     fuel = ROTHERMEL_FUEL_MODELS.get(vegetation_type, ROTHERMEL_FUEL_MODELS["chaparral"])
 
@@ -462,8 +520,16 @@ def calculate_rothermel_spread(
     lfm_pct = live_fuel_moisture_pct if live_fuel_moisture_pct is not None else fm_suite["fm_live_woody_pct"]
     mf_live = max(0.30, lfm_pct / 100.0)
 
+    haines = calculate_haines_index(
+        conditions.temperature, conditions.humidity, ignition_point.elevation
+    )
+    erc = calculate_erc_proxy(
+        fuel_moisture_pct, fm_suite["fm_100hr_pct"], lfm_pct, days_since_rain
+    )
+
     # Convert SI fuel parameters to Rothermel English working units (lb, ft, BTU, min)
-    w_dead = (fuel.fuel_load_1hr + 0.35 * fuel.fuel_load_10hr) * 0.204816
+    dfm = max(0.6, min(1.8, dead_fuel_multiplier))
+    w_dead = (fuel.fuel_load_1hr + 0.35 * fuel.fuel_load_10hr) * dfm * 0.204816
     w_live = fuel.fuel_load_live * 0.204816
     sigma_d = fuel.sav_ratio * 0.3048
     sigma_l = fuel.sav_live * 0.3048
@@ -499,7 +565,6 @@ def calculate_rothermel_spread(
     eta_m_dead = max(0.0, 1.0 - 2.59 * rm_d + 5.11 * (rm_d ** 2) - 3.52 * (rm_d ** 3))
 
     # Albini (1976) Live Fuel Moisture of Extinction Mx_live
-    # Dead fuel heating drives live fuel ignition when dead fuel is very dry
     w_ratio = (w_dead * math.exp(-138.0 / sigma_d)) / max(w_live * math.exp(-500.0 / sigma_l), 1e-4)
     mx_live = max(mx_dead, 2.9 * w_ratio * (1.0 - mf_dead / mx_dead) - 0.226)
     rm_l = min(mf_live / max(mx_live, 0.30), 1.0)
@@ -550,9 +615,6 @@ def calculate_rothermel_spread(
     # ------------------------------------------------------------------
     # Van Wagner (1977) Crown Fire Initiation & Cruz (2005) Crown Spread
     # ------------------------------------------------------------------
-    # Landscape fuel-continuity & point-ignition acceleration factor (Finney 1998 / FARSITE):
-    # Real CA landscapes have roads, canyons, fuel breaks, and patchy canopy reducing
-    # multi-hour mean linear ROS relative to uniform lab Rothermel wind-tunnel beds.
     landscape_ros_factor = {
         "grassland": 0.44,
         "chaparral": 0.11,
@@ -568,19 +630,15 @@ def calculate_rothermel_spread(
     byram_intensity_kw_m = i_b_surface_kw_m
 
     if fuel.canopy_base_height_m > 0.0 and fuel.canopy_bulk_density > 0.0 and conditions.precipitation < 0.5:
-        # Critical surface intensity for torching I_0 (kW/m), Van Wagner (1977) Eq. 1
         foliar_mc = max(75.0, min(130.0, lfm_pct * 1.15))
         i_0 = (0.010 * fuel.canopy_base_height_m * (460.0 + 25.9 * foliar_mc)) ** 1.5
 
         if i_b_surface_kw_m >= i_0 and fuel_moisture_pct <= 8.5 and conditions.wind_speed >= 4.5:
-            # Cruz et al. (2005) active crown fire rate of spread (m/min -> m/s),
-            # scaled by landscape canopy continuity (~0.17)
             u10_kmh = max(conditions.wind_speed * 3.6, 1.0)
             eff_fm_pct = max(2.5, fuel_moisture_pct)
             r_crown_m_min = 11.02 * (u10_kmh ** 0.90) * (fuel.canopy_bulk_density ** 0.19) * math.exp(-0.17 * eff_fm_pct)
             r_crown_ms = min(1.6, (r_crown_m_min / 60.0) * 0.17)
 
-            # Active crown fire requires strong wind (>= 12 m/s) + critical crown spread rate
             r_0_ms = ((3.0 / fuel.canopy_bulk_density) / 60.0) * 0.17
             if r_crown_ms >= r_0_ms and conditions.wind_speed >= 12.0 and fuel_moisture_pct <= 7.0:
                 crown_fire_type = "active_crown"
@@ -591,6 +649,13 @@ def calculate_rothermel_spread(
                 crown_frac = min(0.50, max(0.10, (i_b_surface_kw_m - i_0) / max(i_0 * 2.5, 1200.0)))
                 effective_ros_ms = surface_ros_ms + crown_frac * max(0.0, r_crown_ms - surface_ros_ms)
                 byram_intensity_kw_m = i_b_surface_kw_m * (1.0 + 0.5 * crown_frac)
+
+    # Plume-dominated / PyroCb indraft amplification (Haines 6 + extreme ERC >= 85)
+    pyrocb_potential = bool(
+        haines >= 6 and erc >= 85.0 and byram_intensity_kw_m >= 6000.0 and conditions.precipitation < 0.1
+    )
+    if pyrocb_potential and crown_fire_type != "active_crown":
+        effective_ros_ms *= 1.18
 
     # ------------------------------------------------------------------
     # Albini (1979) Wind-Driven Ember Spotting Distance & Effective Speedup
@@ -611,10 +676,8 @@ def calculate_rothermel_spread(
         spotting_boost = 1.0 + min(0.45, 0.18 * max_spotting_km * ignition_prob)
         effective_ros_ms *= spotting_boost
 
-    # Cap at realistic sustained hourly head-fire velocity (~2.4 m/s ~ 8.6 km/h)
     head_spread_rate_ms = min(max(0.0, effective_ros_ms), 2.4)
 
-    # NWCG Suppression Difficulty classification
     if flame_length_m < 1.2:
         suppression = SuppressionDifficulty.DIRECT_HAND_CREW
     elif flame_length_m < 2.4:
@@ -661,6 +724,9 @@ def calculate_rothermel_spread(
         "vegetation_type": vegetation_type,
         "fuel_moisture_pct": round(fuel_moisture_pct, 2),
         "live_fuel_moisture_pct": round(lfm_pct, 1),
+        "haines_index": haines,
+        "erc_index": erc,
+        "pyrocb_potential": pyrocb_potential,
         "crown_fire_type": crown_fire_type,
         "max_spotting_km": round(max_spotting_km, 2),
         "slope_deg": round(slope_deg, 2),
@@ -693,11 +759,14 @@ def simulate_multi_hour_fire_spread(
     days_since_rain: int = 30,
     month: int = 10,
     containment_drag: float = 0.0,
+    dead_fuel_multiplier: float = 1.0,
+    wui_barrier_fraction: float = 0.0,
 ) -> Dict[str, Any]:
     """
     Integrate elliptical fire growth hour-by-hour over a time-varying sequence
     of hourly atmospheric conditions (accounting for diurnal RH shifts, wind
-    surges, fuel transitions, and optional initial-attack containment drag).
+    surges, stand-age/mortality dead fuel loading, PyroCb potential, ocean/urban
+    WUI barrier truncation, and initial-attack containment drag).
     """
     head_total_m = 0.0
     back_total_m = 0.0
@@ -706,6 +775,9 @@ def simulate_multi_hour_fire_spread(
     peak_intensity = 0.0
     peak_flame = 0.0
     peak_spotting_km = 0.0
+    peak_haines = 2
+    peak_erc = 0.0
+    pyrocb_seen = False
     crown_types = set()
 
     for hr_idx, cond in enumerate(hourly_conditions):
@@ -722,9 +794,8 @@ def simulate_multi_hour_fire_spread(
             live_fuel_moisture_pct=fm["fm_live_woody_pct"],
             days_since_rain=days_since_rain,
             month=month,
+            dead_fuel_multiplier=dead_fuel_multiplier,
         )
-        # Landscape heterogeneity / road-river-ridge breaks gently dampen sustained
-        # multi-hour free-burning runs relative to uniform fuel beds
         landscape_eff = max(0.35, 1.0 - containment_drag * (hr_idx / max(len(hourly_conditions), 1)))
         head_total_m += step["spread_distance_m"] * landscape_eff
         back_total_m += step["backing_distance_m"] * landscape_eff
@@ -734,11 +805,16 @@ def simulate_multi_hour_fire_spread(
         peak_intensity = max(peak_intensity, step["byram_intensity_kw_m"])
         peak_flame = max(peak_flame, step["flame_length_m"])
         peak_spotting_km = max(peak_spotting_km, step["max_spotting_km"])
+        peak_haines = max(peak_haines, step["haines_index"])
+        peak_erc = max(peak_erc, step["erc_index"])
+        pyrocb_seen = pyrocb_seen or step["pyrocb_potential"]
         crown_types.add(step["crown_fire_type"])
 
     semi_major_m = 0.5 * (head_total_m + back_total_m)
     semi_minor_m = flank_total_m
-    area_m2 = math.pi * semi_major_m * semi_minor_m
+    # Ocean coastline / dense urban WUI barriers truncate the burnable ellipse fraction
+    burnable_fraction = max(0.25, min(1.0, 1.0 - wui_barrier_fraction))
+    area_m2 = math.pi * semi_major_m * semi_minor_m * burnable_fraction
     area_acres = area_m2 / 4046.8564
 
     return {
@@ -750,6 +826,9 @@ def simulate_multi_hour_fire_spread(
         "peak_byram_intensity_kw_m": round(peak_intensity, 1),
         "peak_flame_length_m": round(peak_flame, 2),
         "peak_spotting_km": round(peak_spotting_km, 2),
+        "peak_haines_index": peak_haines,
+        "peak_erc_index": peak_erc,
+        "pyrocb_potential": pyrocb_seen,
         "crown_fire_regime": (
             "active_crown"
             if "active_crown" in crown_types
