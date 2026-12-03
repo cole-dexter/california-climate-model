@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 222 47% 6%;
+    --foreground: 210 40% 96%;
+    --card: 222 41% 9%;
+    --card-foreground: 210 40% 96%;
+    --primary: 199 89% 54%;
+    --primary-foreground: 222 47% 6%;
+    --secondary: 217 33% 15%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 217 33% 14%;
+    --muted-foreground: 215 20% 62%;
+    --accent: 217 33% 17%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217 28% 18%;
+    --input: 217 28% 20%;
+    --ring: 199 89% 54%;
+    --radius: 0.5rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+}
+
+.maplibregl-ctrl-attrib {
+  background: rgba(10, 15, 28, 0.72) !important;
+  color: #94a3b8 !important;
+  font-size: 10px !important;
+}
+.maplibregl-ctrl-attrib a {
+  color: #38bdf8 !important;
+}
+.maplibregl-popup-content {
+  background: #0f172a !important;
+  color: #f1f5f9 !important;
+  border: 1px solid #24324a !important;
+  border-radius: 8px !important;
+  padding: 8px 10px !important;
+  font-size: 12px !important;
+}
+.maplibregl-popup-tip {
+  border-top-color: #0f172a !important;
+}

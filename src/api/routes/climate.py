@@ -420,3 +420,45 @@ async def compare_scenarios_endpoint(
     }
 
 
+@router.get("/elevation-profile/{latitude}/{longitude}")
+async def get_elevation_profile(
+    latitude: float = Path(..., ge=-90, le=90),
+    longitude: float = Path(..., ge=-180, le=180),
+    bearing_deg: float = Query(default=225.0, ge=0, le=360, description="Downwind bearing in degrees"),
+    distance_km: float = Query(default=12.0, ge=1.0, le=50.0, description="Profile distance in km"),
+    steps: int = Query(default=24, ge=6, le=60),
+) -> Dict[str, Any]:
+    """Sample a downwind California DEM elevation & local slope cross-section along a bearing."""
+    import math
+    from ...climate.geography import CaliforniaGeography
+
+    rad = math.radians(bearing_deg)
+    sin_b, cos_b = math.sin(rad), math.cos(rad)
+    m_per_lat = 111320.0
+    m_per_lon = 111320.0 * max(math.cos(math.radians(latitude)), 0.1)
+
+    profile = []
+    for i in range(steps + 1):
+        d_km = (distance_km * i) / steps
+        d_m = d_km * 1000.0
+        lat_i = latitude + (d_m * cos_b) / m_per_lat
+        lon_i = longitude + (d_m * sin_b) / m_per_lon
+        elev_i = CaliforniaGeography.estimate_elevation(lat_i, lon_i)
+        veg_i = CaliforniaGeography.determine_vegetation_type(GeographicPoint(lat_i, lon_i, elev_i))
+        profile.append({
+            "distance_km": round(d_km, 2),
+            "latitude": round(lat_i, 5),
+            "longitude": round(lon_i, 5),
+            "elevation_m": round(elev_i, 1),
+            "vegetation_type": veg_i,
+        })
+
+    return {
+        "origin": {"latitude": latitude, "longitude": longitude},
+        "bearing_deg": bearing_deg,
+        "distance_km": distance_km,
+        "profile": profile,
+    }
+
+
+

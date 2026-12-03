@@ -9,19 +9,19 @@ A physics-based California climate simulation, atmospheric diagnostics, wildfire
 ## Visual Preview
 
 ### Interactive California Climate & Wildfire Observatory (`/dashboard`)
-*Statewide Temperature / VPD heatmap, live NOAA weather stations, Red Flag Warning detection, 24-hour AR(1) forecast chart, side-by-side Baseline vs. Extreme vs. CMIP6 scenario comparison, and Monte Carlo burn-probability contours.*
+*Built with React, TypeScript, Tailwind CSS, shadcn/ui, MapLibre GL JS, and Apache ECharts — featuring a smooth bilinear statewide Temperature / VPD heatmap, animated wind streamlines, 3D camera tilt, FWI / Fosberg FFWI radial gauges, 24-hour AR(1) atmospheric forecast, 12 km downwind DEM terrain elevation cross-section, side-by-side CMIP6 scenario comparison, `Cmd+K` station jump palette, and zero-key OpenStreetMap / Esri basemaps.*
 
 ![Santa Ana Red Flag Warning & Monte Carlo Fire Spread](docs/screenshots/dashboard_santa_ana_monte_carlo.png)
 
-### 2018 Camp Fire Historical Replay & 2D Terrain-Aware Rothermel Spread
-*Hour-by-hour Canadian FWI, wind speed, and flame length replay over the Paradise / Sierra Foothills terrain with 2D Dijkstra-marching Rothermel fire perimeter.*
+### 2018 Camp Fire Historical Replay & 2D Terrain Time-Lapse Scrubber
+*Hour-by-hour Canadian FWI, wind speed, and flame length replay over the Paradise / Jarbo Gap terrain with animated 2D Dijkstra-marching Rothermel fire spread isochrones (`Play` scrubber) and steep downwind canyon elevation profile.*
 
 ![2018 Camp Fire Replay & 2D Terrain Spread](docs/screenshots/dashboard_camp_fire_replay.png)
 
-### CMIP6 SSP5-8.5 (2100) Statewide Climate Projection
-*End-of-century California warming projection with statewide temperature heatmap, atmospheric thermodynamics, and FAO-56 Penman-Monteith evapotranspiration.*
+### 24-Fire Historical California Wildfire Backtest Explorer (2003–2025)
+*Interactive log-log observed vs. predicted scatter (`R² = 0.913`, `1.41×` median error, `100%` within factor-of-3 across 24 wildfires including the Jan 2025 Palisades & Eaton Fires) with per-regime accuracy breakdown, PyroCb indicators, and click-to-inspect map jumping.*
 
-![CMIP6 SSP5-8.5 2100 Projection](docs/screenshots/dashboard_cmip6_2100.png)
+![24-Fire Historical California Wildfire Backtest](docs/screenshots/dashboard_24fire_backtest.png)
 
 ## Features
 
@@ -58,7 +58,7 @@ Validated via `python -m src.cli backtest` and `GET /api/v1/fire-risk/backtest` 
 - **2D Terrain-Aware Fire Spread & Monte Carlo Ensembles**: Dijkstra minimum-arrival-time cellular Rothermel spread over California DEM terrain (with hourly shifting wind schedules) and N-member **Monte Carlo burn-probability contours** (10%, 50%, 90% GeoJSON envelopes).
 - **Historical California Event Replays**: Hour-by-hour replay benchmarks for the **2018 Camp Fire**, **2018 Woolsey Fire**, **2020 August Complex**, and **Jan 2023 Atmospheric River**.
 - **Parallel Celery Chord Tile Fan-Out**: Partitions California into spatial tiles and fans them out across multi-node Proxmox/k3s Celery workers in parallel (`POST /api/v1/climate/simulate-tiled`).
-- **Interactive Leaflet Dashboard & Pre-Built Grafana**: Zoomable California map at `/dashboard` with clickable stations, GeoJSON fire perimeters, live NWS/NIFC overlays, plus auto-provisioned Grafana dashboards (`docker/grafana/dashboards/california_climate.json`).
+- **Interactive MapLibre + ECharts Observatory & Pre-Built Grafana**: React + TypeScript + Tailwind + shadcn/ui observatory at `/dashboard` with MapLibre GL JS smooth bilinear heatmaps, animated wind streamlines, 3D tilt, 2D fire time-lapse scrubber, Apache ECharts gauges & 24-fire backtest explorer, `Cmd+K` jump palette, and GeoJSON export, plus auto-provisioned Grafana dashboards (`docker/grafana/dashboards/california_climate.json`).
 - **Homelab Alerting & Multi-Arch GHCR Images**: Free webhook notifications via **ntfy**, **Discord**, or **Home Assistant**, and automated `linux/amd64` + `linux/arm64` Docker image publishing to `ghcr.io/cole-dexter/california-climate-model`.
 
 ---
@@ -75,13 +75,13 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Start the API and interactive Leaflet explorer:
+Start the API and interactive Observatory (build the React frontend once with `cd frontend && npm ci && npm run build`, or run via Docker Compose where it builds automatically):
 ```bash
 uvicorn src.api.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 Open in your browser:
-- **Interactive Leaflet Map Dashboard**: `http://localhost:8000/dashboard`
+- **Interactive Climate & Wildfire Observatory**: `http://localhost:8000/dashboard`
 - **OpenAPI Swagger Docs**: `http://localhost:8000/docs`
 - **Prometheus Metrics**: `http://localhost:8000/metrics/`
 
@@ -109,7 +109,7 @@ docker compose up -d --build
 ```
 
 Services started:
-- **API & Leaflet Dashboard**: `http://localhost:8000/dashboard`
+- **API & Observatory Dashboard**: `http://localhost:8000/dashboard`
 - **Flower (Celery cluster monitor)**: `http://localhost:5555`
 - **Prometheus**: `http://localhost:9090`
 - **Grafana (pre-provisioned dashboard)**: `http://localhost:3000`

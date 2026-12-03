@@ -184,6 +184,24 @@ def simulate_2d_terrain_fire_spread(
         burned_mask, lat_grid, lon_grid, ignition_point, time_hours
     )
 
+    # Multi-hour arrival-time iso-contours for interactive time-lapse playback
+    isochrones = []
+    max_hr = max(1, int(math.ceil(time_hours)))
+    step_hrs = [h for h in (1, 2, 3, 4, 6, 8, 10, 12) if h <= max_hr]
+    if max_hr not in step_hrs:
+        step_hrs.append(max_hr)
+    for hr in step_hrs:
+        hr_mask = np.isfinite(arrival) & (arrival <= hr * 3600.0)
+        hr_cells = int(np.sum(hr_mask))
+        hr_acres = round(hr_cells * (cell_size_m ** 2) / 4046.8564, 1)
+        isochrones.append({
+            "hour": hr,
+            "burned_acres": hr_acres,
+            "geojson": _burned_mask_to_geojson(
+                hr_mask, lat_grid, lon_grid, ignition_point, float(hr), label=f"{hr}h"
+            ),
+        })
+
     # Arrival-time summary buckets (hours)
     burned_coords_sample = []
     rs, cs = np.where(burned_mask)
@@ -213,6 +231,7 @@ def simulate_2d_terrain_fire_spread(
         "max_byram_intensity_kw_m": round(max_intensity_kw_m, 1),
         "max_flame_length_m": round(max_flame_m, 2),
         "perimeter_geojson": perimeter_geojson,
+        "isochrones": isochrones,
         "arrival_sample": burned_coords_sample,
     }
 

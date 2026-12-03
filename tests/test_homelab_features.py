@@ -150,10 +150,19 @@ def test_new_homelab_api_endpoints():
     # 2D terrain spread & Monte Carlo
     r_2d = client.post(
         "/api/v1/fire-risk/spread-2d",
-        json={"ignition_latitude": 34.14, "ignition_longitude": -118.80, "time_hours": 2.0, "grid_radius_cells": 10},
+        json={"ignition_latitude": 34.14, "ignition_longitude": -118.80, "time_hours": 3.0, "grid_radius_cells": 10},
     )
     assert r_2d.status_code == 200
-    assert r_2d.json()["burned_cells"] > 5
+    body_2d = r_2d.json()
+    assert body_2d["burned_cells"] > 5
+    assert "isochrones" in body_2d and len(body_2d["isochrones"]) >= 2
+
+    # Downwind DEM elevation profile (12 km cross-section)
+    r_elev = client.get("/api/v1/climate/elevation-profile/39.8103/-121.4358?bearing_deg=214&distance_km=12&steps=14")
+    assert r_elev.status_code == 200
+    elev_data = r_elev.json()
+    assert len(elev_data["profile"]) == 15
+    assert elev_data["profile"][-1]["distance_km"] == 12.0
 
     r_mc = client.post(
         "/api/v1/fire-risk/monte-carlo",

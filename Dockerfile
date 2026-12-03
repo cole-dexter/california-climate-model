@@ -1,6 +1,14 @@
-# Multi-stage Docker build for California Climate Model
+# Multi-stage Docker build for California Climate Model (React + FastAPI + Celery)
 
-# Build stage
+# Stage 1: Build React + shadcn/ui + MapLibre GL JS frontend
+FROM node:22-alpine AS frontend-builder
+WORKDIR /frontend
+COPY frontend/package*.json ./
+RUN npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+# Stage 2: Build Python virtualenv
 FROM python:3.12-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -20,7 +28,7 @@ COPY requirements.txt .
 RUN pip install --upgrade pip && \
     pip install -r requirements.txt
 
-# Production stage
+# Stage 3: Production image
 FROM python:3.12-slim AS production
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -40,6 +48,7 @@ WORKDIR /app
 
 COPY src/ ./src/
 COPY data/ ./data/
+COPY --from=frontend-builder /frontend/dist ./frontend/dist
 COPY docker/entrypoint.sh ./
 
 RUN chown -R climate:climate /app && \

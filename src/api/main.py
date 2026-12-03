@@ -10,6 +10,7 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 
 from ..utils.config import config
 from ..utils.logging import configure_logging, ClimateModelLogger
@@ -80,9 +81,18 @@ async def root() -> Dict[str, Any]:
     }
 
 
+_FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if (_FRONTEND_DIST / "assets").exists():
+    app.mount("/dashboard/assets", StaticFiles(directory=str(_FRONTEND_DIST / "assets")), name="dashboard-assets")
+
+
 @app.get("/dashboard", response_class=HTMLResponse, tags=["dashboard"])
+@app.get("/dashboard/", response_class=HTMLResponse, tags=["dashboard"])
 async def dashboard() -> HTMLResponse:
-    """Serve the built-in interactive California Climate & Wildfire Explorer dashboard."""
+    """Serve the interactive React + shadcn/ui + MapLibre GL JS Observatory dashboard."""
+    spa_index = _FRONTEND_DIST / "index.html"
+    if spa_index.exists():
+        return HTMLResponse(content=spa_index.read_text(encoding="utf-8"))
     html_path = Path(__file__).resolve().parent / "static" / "dashboard.html"
     if html_path.exists():
         return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
