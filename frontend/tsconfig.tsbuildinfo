@@ -1,1 +1,0 @@
-{"root":["./src/App.tsx","./src/main.tsx","./src/components/observatory/BacktestView.tsx","./src/components/observatory/ClusterView.tsx","./src/components/observatory/CommandPalette.tsx","./src/components/observatory/EChart.tsx","./src/components/observatory/ObservatoryMap.tsx","./src/components/ui/primitives.tsx","./src/lib/api.ts","./src/lib/utils.ts"],"version":"5.9.3"}
