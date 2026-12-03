@@ -102,3 +102,27 @@ class AlertEvent(Base):
     delivered: Mapped[bool] = mapped_column(Boolean, default=False)
     channel: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+
+
+class MonitoredAddress(Base):
+    """
+    User-configured California addresses for automated proximity alerting
+    with per-incident-type radius preferences (miles) and thresholds.
+    """
+
+    __tablename__ = "monitored_addresses"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    label: Mapped[str] = mapped_column(String(80))
+    address: Mapped[str] = mapped_column(String(256))
+    latitude: Mapped[float] = mapped_column(Float)
+    longitude: Mapped[float] = mapped_column(Float)
+    wildfire_radius_miles: Mapped[float] = mapped_column(Float, default=25.0)
+    red_flag_radius_miles: Mapped[float] = mapped_column(Float, default=35.0)
+    smoke_radius_miles: Mapped[float] = mapped_column(Float, default=50.0)
+    heat_flood_radius_miles: Mapped[float] = mapped_column(Float, default=30.0)
+    aqi_threshold: Mapped[float] = mapped_column(Float, default=100.0)
+    min_fire_risk: Mapped[str] = mapped_column(String(24), default="very_high")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Compass, Layers, Wind } from "lucide-react";
-import { CalFireIncident, SnapshotPoint, SpotFire, Station } from "@/lib/api";
+import { CalFireIncident, MonitoredAddress, SnapshotPoint, SpotFire, Station } from "@/lib/api";
 
 export type BasemapId = "dark" | "satellite" | "terrain";
 export type HeatmapMetric = "temperature_c" | "vpd_kpa" | "humidity_pct" | "off";
@@ -19,6 +19,7 @@ interface ObservatoryMapProps {
   fireGeoJsonLayers: Array<{ id: string; data: any; fill: string; stroke: string; opacity: number }>;
   spotFires?: SpotFire[];
   calfireIncidents?: CalFireIncident[];
+  monitoredAddresses?: MonitoredAddress[];
   onMapClick: (lat: number, lon: number) => void;
 }
 
@@ -156,6 +157,7 @@ export function ObservatoryMap({
   fireGeoJsonLayers,
   spotFires = [],
   calfireIncidents = [],
+  monitoredAddresses = [],
   onMapClick,
 }: ObservatoryMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -164,6 +166,7 @@ export function ObservatoryMap({
   const markerRef = useRef<maplibregl.Marker | null>(null);
   const stationMarkersRef = useRef<maplibregl.Marker[]>([]);
   const calfireMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const monitorMarkersRef = useRef<maplibregl.Marker[]>([]);
 
   const [basemap, setBasemap] = useState<BasemapId>("dark");
   const [pitch3D, setPitch3D] = useState(false);
@@ -387,6 +390,73 @@ export function ObservatoryMap({
         .addTo(map);
     });
   }, [calfireIncidents]);
+
+  // Render Monitored Addresses + Wildfire Alert Radius Circles
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    monitorMarkersRef.current.forEach((m) => m.remove());
+    const active = monitoredAddresses.filter((m) => m.enabled);
+    monitorMarkersRef.current = active.map((m) => {
+      const el = document.createElement("div");
+      el.className =
+        "h-3.5 w-3.5 cursor-pointer rounded-full border-2 border-emerald-200 bg-emerald-500 shadow-md hover:scale-125 transition-transform";
+      el.title = `${m.label}: ${m.address} (Wildfire alert: ${m.wildfire_radius_miles} mi · Smoke: ${m.smoke_radius_miles} mi)`;
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onMapClick(m.latitude, m.longitude);
+      });
+      return new maplibregl.Marker({ element: el })
+        .setLngLat([m.longitude, m.latitude])
+        .addTo(map);
+    });
+
+    if (!map.isStyleLoaded()) return;
+    for (const id of ["monitor-rings-fill", "monitor-rings-line"]) {
+      if (map.getLayer(id)) map.removeLayer(id);
+    }
+    if (map.getSource("monitor-rings-src")) map.removeSource("monitor-rings-src");
+    if (!active.length) return;
+
+    const ringFeatures = active.map((m) => {
+      const km = m.wildfire_radius_miles * 1.60934;
+      const dLat = km / 111.32;
+      const dLon = km / (111.32 * Math.max(Math.cos((m.latitude * Math.PI) / 180), 0.1));
+      const pts: Array<[number, number]> = [];
+      for (let i = 0; i <= 48; i++) {
+        const theta = (i / 48) * 2 * Math.PI;
+        pts.push([m.longitude + dLon * Math.cos(theta), m.latitude + dLat * Math.sin(theta)]);
+      }
+      return {
+        type: "Feature",
+        properties: { label: m.label, radius_miles: m.wildfire_radius_miles },
+        geometry: { type: "Polygon", coordinates: [pts] },
+      };
+    });
+
+    map.addSource("monitor-rings-src", {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: ringFeatures } as any,
+    });
+    map.addLayer({
+      id: "monitor-rings-fill",
+      type: "fill",
+      source: "monitor-rings-src",
+      paint: { "fill-color": "#10b981", "fill-opacity": 0.08 },
+    });
+    map.addLayer({
+      id: "monitor-rings-line",
+      type: "line",
+      source: "monitor-rings-src",
+      paint: {
+        "line-color": "#34d399",
+        "line-width": 1.6,
+        "line-dasharray": [3, 2],
+        "line-opacity": 0.85,
+      },
+    });
+  }, [monitoredAddresses, styleVersion]);
 
   // Animated Wind Particle Streamlines Canvas Overlay
   useEffect(() => {

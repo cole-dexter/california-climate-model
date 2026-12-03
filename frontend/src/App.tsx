@@ -19,6 +19,7 @@ import {
   BacktestFire,
   BacktestResponse,
   CalFireIncident,
+  MonitoredAddress,
   SnapshotPoint,
   Station,
 } from "@/lib/api";
@@ -54,6 +55,7 @@ export default function App() {
   const [kernelInfo, setKernelInfo] = useState<any>(null);
   const [stations, setStations] = useState<Station[]>([]);
   const [calfireIncidents, setCalfireIncidents] = useState<CalFireIncident[]>([]);
+  const [monitoredAddresses, setMonitoredAddresses] = useState<MonitoredAddress[]>([]);
   const [snapshot, setSnapshot] = useState<SnapshotPoint[]>([]);
   const [diag, setDiag] = useState<any>(null);
   const [fwi, setFwi] = useState<any>(null);
@@ -91,10 +93,11 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Load NOAA stations & Rust kernel telemetry once
+  // Load NOAA stations, monitored addresses & Rust kernel telemetry once
   useEffect(() => {
     api.stations().then((r) => setStations(r.stations)).catch(() => {});
     api.status().then((s) => setKernelInfo(s.physics_kernel)).catch(() => {});
+    api.monitors().then((m) => setMonitoredAddresses(m.monitors || [])).catch(() => {});
   }, []);
 
   // Load live CAL FIRE incidents when Live Mode is active
@@ -644,6 +647,7 @@ export default function App() {
                   fireGeoJsonLayers={fireGeoJsonLayers}
                   spotFires={spreadMode === "2d" ? spreadData?.spot_fires || [] : []}
                   calfireIncidents={calfireIncidents}
+                  monitoredAddresses={monitoredAddresses}
                   onMapClick={(newLat, newLon) => {
                     setReplayId("");
                     setReplayData(null);
@@ -781,7 +785,19 @@ export default function App() {
           />
         )}
 
-        {activeTab === "cluster" && <ClusterView />}
+        {activeTab === "cluster" && (
+          <ClusterView
+            onMonitorsChanged={setMonitoredAddresses}
+            onJumpToMonitor={(m) => {
+              setActiveTab("observatory");
+              setReplayId("");
+              setReplayData(null);
+              setLat(m.latitude);
+              setLon(m.longitude);
+              setMapZoom(9.2);
+            }}
+          />
+        )}
       </main>
 
       <CommandPalette

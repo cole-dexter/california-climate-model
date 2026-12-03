@@ -240,3 +240,56 @@ def test_rust_python_numerical_parity():
     assert rs_mc["engine"] == "rust_pyo3_rayon"
     assert abs(rs_mc["burned_area_acres_stats"]["p50_median"] - py_mc["burned_area_acres_stats"]["p50_median"]) < 0.1
     assert abs(rs_mc["burned_area_acres_stats"]["mean"] - py_mc["burned_area_acres_stats"]["mean"]) < 0.1
+
+
+def test_monitored_address_crud_and_proximity_alerts():
+    """Verify monitored address CRUD, smart incident-specific defaults, custom radii, and proximity triggers."""
+    from src.utils.address_monitor import evaluate_monitored_address
+
+    r_def = client.get("/api/v1/monitors/defaults")
+    assert r_def.status_code == 200
+    assert r_def.json()["defaults"]["wildfire"]["default_miles"] == 25.0
+    assert r_def.json()["defaults"]["smoke_aqi"]["default_miles"] == 50.0
+
+    # Create a monitored address with explicit coordinates + default radii
+    r_create = client.post(
+        "/api/v1/monitors",
+        json={
+            "label": "Malibu Home",
+            "address": "Malibu, CA",
+            "latitude": 34.0259,
+            "longitude": -118.7798,
+        },
+    )
+    assert r_create.status_code == 200
+    mon = r_create.json()["monitor"]
+    assert mon["wildfire_radius_miles"] == 25.0
+    assert mon["red_flag_radius_miles"] == 35.0
+    assert mon["smoke_radius_miles"] == 50.0
+
+    # Update user radius preference
+    r_patch = client.patch(
+        f"/api/v1/monitors/{mon['id']}",
+        json={"wildfire_radius_miles": 15.0, "aqi_threshold": 80.0},
+    )
+    assert r_patch.status_code == 200
+    updated = r_patch.json()["monitor"]
+    assert updated["wildfire_radius_miles"] == 15.0
+    assert updated["aqi_threshold"] == 80.0
+
+    # Evaluate with synthetic nearby fire (8 miles away -> triggers) vs far fire (40 miles -> ignored)
+    ev = evaluate_monitored_address(
+        updated,
+        wildfires=[
+            {"name": "Close Canyon Fire", "county": "Los Angeles", "acres": 1200, "latitude": 34.12, "longitude": -118.75},
+            {"name": "Distant Fire", "county": "Ventura", "acres": 5000, "latitude": 34.60, "longitude": -119.10},
+        ],
+        send_notifications=False,
+    )
+    assert len(ev["nearby_wildfires"]) == 1
+    assert ev["nearby_wildfires"][0]["name"] == "Close Canyon Fire"
+    assert any(a["type"] == "wildfire_proximity" for a in ev["triggered_alerts"])
+
+    # Clean up
+    r_del = client.delete(f"/api/v1/monitors/{mon['id']}")
+    assert r_del.status_code == 200 and r_del.json()["deleted"] is True

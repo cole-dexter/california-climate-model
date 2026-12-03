@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from ..utils.config import config
 from ..utils.logging import configure_logging, ClimateModelLogger
 from ..db.database import init_db
-from .routes import climate, fire_risk, health, live, metrics, tasks
+from .routes import climate, fire_risk, health, live, metrics, monitors, tasks
 from .middleware import LoggingMiddleware, MetricsMiddleware
 
 
@@ -57,6 +57,7 @@ app.include_router(metrics.router, prefix="/metrics", tags=["metrics"])
 app.include_router(climate.router, prefix="/api/v1/climate", tags=["climate"])
 app.include_router(fire_risk.router, prefix="/api/v1/fire-risk", tags=["fire-risk"])
 app.include_router(live.router, prefix="/api/v1/live", tags=["live-feeds"])
+app.include_router(monitors.router, prefix="/api/v1/monitors", tags=["monitored-addresses"])
 app.include_router(tasks.router, prefix="/api/v1/tasks", tags=["tasks"])
 
 

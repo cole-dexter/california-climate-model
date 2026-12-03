@@ -21,7 +21,7 @@ from ..fire_risk.fire_indices import (
     calculate_fosberg_ffwi,
     calculate_hdw_index,
 )
-from .models import Base, StationObservation, DailyFWIState, SimulationRun, AlertEvent
+from .models import Base, StationObservation, DailyFWIState, SimulationRun, AlertEvent, MonitoredAddress
 
 
 def _build_engine(db_url: Optional[str] = None):
@@ -269,3 +269,107 @@ def record_simulation_run(
     )
     session.add(run)
     return run
+
+
+def _serialize_monitor(r: MonitoredAddress) -> Dict[str, Any]:
+    return {
+        "id": r.id,
+        "label": r.label,
+        "address": r.address,
+        "latitude": r.latitude,
+        "longitude": r.longitude,
+        "wildfire_radius_miles": r.wildfire_radius_miles,
+        "red_flag_radius_miles": r.red_flag_radius_miles,
+        "smoke_radius_miles": r.smoke_radius_miles,
+        "heat_flood_radius_miles": r.heat_flood_radius_miles,
+        "aqi_threshold": r.aqi_threshold,
+        "min_fire_risk": r.min_fire_risk,
+        "enabled": r.enabled,
+        "created_at": r.created_at.isoformat(),
+        "updated_at": r.updated_at.isoformat(),
+    }
+
+
+def create_monitored_address(
+    session: Session,
+    *,
+    label: str,
+    address: str,
+    latitude: float,
+    longitude: float,
+    wildfire_radius_miles: float = 25.0,
+    red_flag_radius_miles: float = 35.0,
+    smoke_radius_miles: float = 50.0,
+    heat_flood_radius_miles: float = 30.0,
+    aqi_threshold: float = 100.0,
+    min_fire_risk: str = "very_high",
+    enabled: bool = True,
+) -> Dict[str, Any]:
+    """Create and persist a new monitored alert address."""
+    rec = MonitoredAddress(
+        label=label,
+        address=address,
+        latitude=latitude,
+        longitude=longitude,
+        wildfire_radius_miles=wildfire_radius_miles,
+        red_flag_radius_miles=red_flag_radius_miles,
+        smoke_radius_miles=smoke_radius_miles,
+        heat_flood_radius_miles=heat_flood_radius_miles,
+        aqi_threshold=aqi_threshold,
+        min_fire_risk=min_fire_risk,
+        enabled=enabled,
+    )
+    session.add(rec)
+    session.flush()
+    return _serialize_monitor(rec)
+
+
+def list_monitored_addresses(session: Session) -> List[Dict[str, Any]]:
+    """Return all saved monitored addresses ordered by creation time."""
+    stmt = select(MonitoredAddress).order_by(MonitoredAddress.id)
+    rows = session.execute(stmt).scalars().all()
+    return [_serialize_monitor(r) for r in rows]
+
+
+def get_monitored_address(session: Session, monitor_id: int) -> Optional[Dict[str, Any]]:
+    """Fetch a single monitored address by ID."""
+    rec = session.get(MonitoredAddress, monitor_id)
+    return _serialize_monitor(rec) if rec is not None else None
+
+
+def update_monitored_address(
+    session: Session, monitor_id: int, updates: Dict[str, Any]
+) -> Optional[Dict[str, Any]]:
+    """Update user preferences (radii, thresholds, label, enabled) for a monitored address."""
+    rec = session.get(MonitoredAddress, monitor_id)
+    if rec is None:
+        return None
+    allowed = {
+        "label",
+        "address",
+        "latitude",
+        "longitude",
+        "wildfire_radius_miles",
+        "red_flag_radius_miles",
+        "smoke_radius_miles",
+        "heat_flood_radius_miles",
+        "aqi_threshold",
+        "min_fire_risk",
+        "enabled",
+    }
+    for key, val in updates.items():
+        if key in allowed and val is not None:
+            setattr(rec, key, val)
+    rec.updated_at = datetime.utcnow()
+    session.flush()
+    return _serialize_monitor(rec)
+
+
+def delete_monitored_address(session: Session, monitor_id: int) -> bool:
+    """Delete a monitored address by ID."""
+    rec = session.get(MonitoredAddress, monitor_id)
+    if rec is None:
+        return False
+    session.delete(rec)
+    session.flush()
+    return True

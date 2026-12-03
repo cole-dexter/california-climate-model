@@ -103,6 +103,39 @@ export interface CalFireIncident {
   url: string;
 }
 
+export interface MonitoredAddress {
+  id: number;
+  label: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  wildfire_radius_miles: number;
+  red_flag_radius_miles: number;
+  smoke_radius_miles: number;
+  heat_flood_radius_miles: number;
+  aqi_threshold: number;
+  min_fire_risk: string;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+async function patchJson<T>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${url}`);
+  return res.json();
+}
+
+async function deleteJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, { method: "DELETE" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${url}`);
+  return res.json();
+}
+
 export const api = {
   status: () => getJson<any>("/api/v1/status"),
   stations: () => getJson<{ stations: Station[] }>("/api/v1/climate/stations"),
@@ -142,4 +175,14 @@ export const api = {
   liveCalfireIncidents: () => getJson<{ incidents: CalFireIncident[]; status: string }>("/api/v1/live/calfire-incidents"),
   alertHistory: () => getJson<any>("/api/v1/live/alerts/history"),
   sendTestAlert: () => postJson<any>("/api/v1/live/alerts/test", { severity: "high" }),
+  monitors: () => getJson<{ total: number; monitors: MonitoredAddress[] }>("/api/v1/monitors"),
+  createMonitor: (payload: Record<string, unknown>) =>
+    postJson<{ monitor: MonitoredAddress; geocode_source: string }>("/api/v1/monitors", payload),
+  updateMonitor: (id: number, payload: Record<string, unknown>) =>
+    patchJson<{ monitor: MonitoredAddress }>(`/api/v1/monitors/${id}`, payload),
+  deleteMonitor: (id: number) => deleteJson<{ deleted: boolean }>(`/api/v1/monitors/${id}`),
+  evaluateMonitor: (id: number, sendNotifications = false) =>
+    postJson<any>(`/api/v1/monitors/${id}/evaluate?send_notifications=${sendNotifications}`, {}),
+  evaluateAllMonitors: (sendNotifications = false) =>
+    postJson<any>(`/api/v1/monitors/evaluate-all?send_notifications=${sendNotifications}`, {}),
 };
