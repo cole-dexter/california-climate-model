@@ -3,7 +3,8 @@
 //! Accelerates:
 //! 1. Analytical California DEM (`estimate_elevation`, `estimate_elevation_grid`)
 //! 2. California state boundary ray-casting (`is_in_california`, `is_in_california_grid`)
-//! 3. 2D terrain-aware Dijkstra Rothermel fire spread & multi-hour isochrones
+//! 3. 16-direction anisotropic 2D terrain-aware Dijkstra Rothermel fire spread,
+//!    downwind Albini (1979) ember-spotting jumps, and multi-hour isochrones
 //! 4. Rayon-parallelized (zero-GIL) Monte Carlo wildfire burn-probability ensembles
 
 use pyo3::prelude::*;
@@ -12,9 +13,11 @@ use rayon::prelude::*;
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 use std::f64::consts::{PI, SQRT_2};
+use std::time::Instant;
 
 const METERS_PER_DEG_LAT: f64 = 111_320.0;
 const SQ_METERS_PER_ACRE: f64 = 4046.8564;
+const SQRT_5: f64 = 2.23606797749979;
 
 const VEG_NAMES: [&str; 6] = [
     "chaparral",
@@ -65,16 +68,26 @@ const COAST_PTS: [(f64, f64); 8] = [
     (42.0, -124.21),
 ];
 
-/// 8-connected neighbor offsets: (drow, dcol, dist_multiplier, bearing_deg)
-const NEIGHBORS: [(isize, isize, f64, f64); 8] = [
-    (-1, 0, 1.0, 0.0),
-    (-1, 1, SQRT_2, 45.0),
-    (0, 1, 1.0, 90.0),
-    (1, 1, SQRT_2, 135.0),
-    (1, 0, 1.0, 180.0),
-    (1, -1, SQRT_2, 225.0),
-    (0, -1, 1.0, 270.0),
-    (-1, -1, SQRT_2, 315.0),
+/// 16-connected anisotropic neighbor offsets: (drow, dcol, dist_multiplier, bearing_deg)
+/// Includes 8 cardinal/diagonal moves plus 8 knight's moves (22.5-deg angular resolution)
+/// to eliminate octagonal grid distortion on elongated wind-driven fires.
+const NEIGHBORS_16: [(isize, isize, f64, f64); 16] = [
+    (-1, 0, 1.0, 0.0),               // N
+    (-2, 1, SQRT_5, 26.565051),      // NNE
+    (-1, 1, SQRT_2, 45.0),           // NE
+    (-1, 2, SQRT_5, 63.434949),      // ENE
+    (0, 1, 1.0, 90.0),               // E
+    (1, 2, SQRT_5, 116.565051),      // ESE
+    (1, 1, SQRT_2, 135.0),           // SE
+    (2, 1, SQRT_5, 153.434949),      // SSE
+    (1, 0, 1.0, 180.0),              // S
+    (2, -1, SQRT_5, 206.565051),     // SSW
+    (1, -1, SQRT_2, 225.0),          // SW
+    (1, -2, SQRT_5, 243.434949),     // WSW
+    (0, -1, 1.0, 270.0),             // W
+    (-1, -2, SQRT_5, 296.565051),    // WNW
+    (-1, -1, SQRT_2, 315.0),         // NW
+    (-2, -1, SQRT_5, 333.434949),    // NNW
 ];
 
 #[inline]
@@ -121,7 +134,6 @@ fn estimate_elevation_core(latitude: f64, longitude: f64) -> f64 {
 
     let mut elev = 15.0 + 120.0 * dist_from_coast_deg.min(0.4);
 
-    // 1. Coast Ranges ridge
     if (34.5..=41.8).contains(&latitude) {
         let coast_ridge_dist = dist_from_coast_deg - 0.35;
         let coast_ridge = 780.0 * (-(coast_ridge_dist / 0.28).powi(2)).exp();
@@ -129,7 +141,6 @@ fn estimate_elevation_core(latitude: f64, longitude: f64) -> f64 {
         elev += coast_ridge * bay_gap;
     }
 
-    // 2. Central Valley trough
     if (34.8..=40.7).contains(&latitude) {
         let cv_center_lon = -119.0 - (latitude - 35.0) * (3.3 / 5.5);
         let cv_dist = (longitude - cv_center_lon).abs();
@@ -138,7 +149,6 @@ fn estimate_elevation_core(latitude: f64, longitude: f64) -> f64 {
         elev = elev * (1.0 - 0.88 * cv_mask) + valley_floor * (0.88 * cv_mask);
     }
 
-    // 3. Sierra Nevada crest
     if (35.2..=40.8).contains(&latitude) {
         let sierra_crest_lon = -118.00 - (latitude - 36.0) * (2.2 / 4.3);
         let sierra_dist = longitude - sierra_crest_lon;
@@ -148,7 +158,6 @@ fn estimate_elevation_core(latitude: f64, longitude: f64) -> f64 {
         elev += sierra;
     }
 
-    // 4. Cascade & Klamath Mountains
     if latitude >= 39.8 {
         let shasta_d2 =
             ((latitude - 41.41) / 0.45).powi(2) + ((longitude + 122.19) / 0.55).powi(2);
@@ -161,7 +170,6 @@ fn estimate_elevation_core(latitude: f64, longitude: f64) -> f64 {
             + 1250.0 * (-klamath_d2).exp();
     }
 
-    // 5. Transverse & Peninsular Ranges
     let san_bernardino_d2 =
         ((latitude - 34.18) / 0.32).powi(2) + ((longitude + 117.0) / 0.75).powi(2);
     let san_jacinto_d2 =
@@ -171,7 +179,6 @@ fn estimate_elevation_core(latitude: f64, longitude: f64) -> f64 {
         + 1650.0 * (-san_jacinto_d2).exp()
         + 1100.0 * (-laguna_d2).exp();
 
-    // 6. Mojave & Modoc Plateaus
     if longitude > -118.2 && (34.2..=37.5).contains(&latitude) {
         let mojave_blend = 1.0 / (1.0 + (-(longitude + 117.5) * 4.0).exp());
         elev = elev.max(720.0 * mojave_blend);
@@ -180,7 +187,6 @@ fn estimate_elevation_core(latitude: f64, longitude: f64) -> f64 {
         elev = elev.max(1350.0);
     }
 
-    // 7. Death Valley & Salton Trough depressions
     let dv_d2 = ((latitude - 36.25) / 0.35).powi(2) + ((longitude + 116.82) / 0.22).powi(2);
     let salton_d2 = ((latitude - 33.30) / 0.40).powi(2) + ((longitude + 115.85) / 0.30).powi(2);
     elev -= 920.0 * (-dv_d2).exp();
@@ -189,18 +195,11 @@ fn estimate_elevation_core(latitude: f64, longitude: f64) -> f64 {
     elev.clamp(-86.0, 4421.0)
 }
 
-/// Returns vegetation ID matching VEG_NAMES:
-/// 0: chaparral, 1: grassland, 2: coniferous_forest,
-/// 3: oak_woodland, 4: desert_shrub, 5: agricultural
 #[inline]
 fn determine_vegetation_id(latitude: f64, longitude: f64, elev: f64) -> usize {
     let coast_lon = approx_coast_longitude(latitude);
     let dist_from_coast = longitude - coast_lon;
 
-    // Zone classification matching CaliforniaGeography.determine_climate_zone
-    // 0=north_coast, 1=bay_area_central_coast, 2=south_coast,
-    // 3=central_valley_north, 4=central_valley_south,
-    // 5=sierra_nevada, 6=cascade_klamath, 7=mojave_sonoran_desert
     let zone: u8 = if latitude >= 40.3 && dist_from_coast > 0.55 {
         6
     } else if (35.3..=40.4).contains(&latitude)
@@ -274,6 +273,17 @@ struct SpreadParams {
     heading_rad: f64,
     intensity: f64,
     flame: f64,
+    spotting_m: f64,
+}
+
+#[derive(Copy, Clone, Debug)]
+struct SpotFireEvent {
+    src_lat: f64,
+    src_lon: f64,
+    dst_lat: f64,
+    dst_lon: f64,
+    arrival_hours: f64,
+    distance_m: f64,
 }
 
 #[derive(Copy, Clone, PartialEq)]
@@ -286,7 +296,6 @@ impl Eq for HeapNode {}
 
 impl Ord for HeapNode {
     fn cmp(&self, other: &Self) -> Ordering {
-        // Min-heap by arrival time
         other
             .time
             .partial_cmp(&self.time)
@@ -301,7 +310,6 @@ impl PartialOrd for HeapNode {
     }
 }
 
-/// Precomputed 2D terrain grid shared across single-run and Monte Carlo ensembles.
 struct TerrainGrid {
     n: usize,
     center: usize,
@@ -349,15 +357,16 @@ impl TerrainGrid {
     }
 }
 
-/// Run Dijkstra minimum-arrival-time fire spread on a precomputed TerrainGrid.
-/// `params_by_hour_veg` has layout `[hour_idx * 6 + veg_id]`, clamped to the last hour bucket.
+/// 16-connected anisotropic Dijkstra fire spread with optional Albini (1979)
+/// downwind ember spotting jumps.
 fn run_dijkstra_core(
     grid: &TerrainGrid,
     cell_size_m: f64,
     max_time_s: f64,
     params_by_hour_veg: &[SpreadParams],
     n_hours: usize,
-) -> (Vec<f64>, f64, f64) {
+    enable_spotting: bool,
+) -> (Vec<f64>, f64, f64, Vec<SpotFireEvent>) {
     let n = grid.n;
     let total = n * n;
     let center_idx = grid.center * n + grid.center;
@@ -373,6 +382,8 @@ fn run_dijkstra_core(
 
     let mut max_intensity = 0.0f64;
     let mut max_flame = 0.0f64;
+    let mut spot_events: Vec<SpotFireEvent> = Vec::new();
+    let mut last_spot_hour: isize = -1;
 
     while let Some(HeapNode { time: t_curr, idx }) = pq.pop() {
         if t_curr > arrival[idx] || t_curr >= max_time_s {
@@ -400,7 +411,7 @@ fn run_dijkstra_core(
         let c_isize = c as isize;
         let n_isize = n as isize;
 
-        for &(dr, dc, dist_mult, bearing_deg) in &NEIGHBORS {
+        for &(dr, dc, dist_mult, bearing_deg) in &NEIGHBORS_16 {
             let nr = r_isize + dr;
             let nc = c_isize + dc;
             if nr < 0 || nr >= n_isize || nc < 0 || nc >= n_isize {
@@ -432,12 +443,53 @@ fn run_dijkstra_core(
                 });
             }
         }
+
+        // Downwind ember spotting (Albini 1979) during crown fire / high intensity runs
+        if enable_spotting
+            && p.spotting_m >= (cell_size_m * 2.2)
+            && p.intensity >= 1500.0
+            && (hr_idx as isize) > last_spot_hour
+            && spot_events.len() < 12
+        {
+            // Project 3 deterministic ember landings along the downwind fan (-12, 0, +12 deg)
+            let spot_dist = p.spotting_m.min(cell_size_m * (grid.center as f64 * 0.75));
+            let loft_delay_s = 420.0 + spot_dist / 8.0; // lofting + ignition buildup (~7-12 min)
+            let t_spot = t_curr + loft_delay_s;
+
+            if t_spot <= max_time_s {
+                last_spot_hour = hr_idx as isize;
+                for &(angle_off, dist_frac) in &[(-10.0f64, 0.72), (0.0, 1.0), (10.0, 0.78)] {
+                    let b_rad = p.heading_rad + angle_off.to_radians();
+                    let d_cells = (spot_dist * dist_frac) / cell_size_m;
+                    // row increases southward (-cos), col increases eastward (+sin)
+                    let sr = r_isize - (d_cells * b_rad.cos()).round() as isize;
+                    let sc = c_isize + (d_cells * b_rad.sin()).round() as isize;
+                    if sr >= 0 && sr < n_isize && sc >= 0 && sc < n_isize {
+                        let sidx = (sr as usize) * n + (sc as usize);
+                        if t_spot < arrival[sidx] {
+                            arrival[sidx] = t_spot;
+                            pq.push(HeapNode {
+                                time: t_spot,
+                                idx: sidx,
+                            });
+                            spot_events.push(SpotFireEvent {
+                                src_lat: grid.lat[idx],
+                                src_lon: grid.lon[idx],
+                                dst_lat: grid.lat[sidx],
+                                dst_lon: grid.lon[sidx],
+                                arrival_hours: t_spot / 3600.0,
+                                distance_m: spot_dist * dist_frac,
+                            });
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    (arrival, max_intensity, max_flame)
+    (arrival, max_intensity, max_flame, spot_events)
 }
 
-/// Trace a smooth 36-sector radial boundary polygon around a boolean cell mask.
 fn mask_to_ring(
     mask: &[bool],
     grid: &TerrainGrid,
@@ -591,12 +643,13 @@ fn is_in_california_grid(py: Python<'_>, lats: Vec<f64>, lons: Vec<f64>) -> Vec<
     })
 }
 
-/// High-speed 2D terrain-aware Dijkstra Rothermel fire spread simulator.
+/// High-speed 16-direction anisotropic 2D terrain-aware Dijkstra Rothermel fire spread simulator
+/// with optional Albini (1979) downwind ember spotting jumps.
 ///
-/// `spread_table`: list of `(r_head, lb, heading_deg, intensity_kw_m, flame_m)`
+/// `spread_table`: list of `(r_head, lb, heading_deg, intensity_kw_m, flame_m, spotting_m)`
 /// with length `n_hours * 6` (indexed by `hour_idx * 6 + veg_id`).
 #[pyfunction]
-#[pyo3(signature = (ig_lat, ig_lon, time_hours, cell_size_m, grid_radius_cells, spread_table, n_hours))]
+#[pyo3(signature = (ig_lat, ig_lon, time_hours, cell_size_m, grid_radius_cells, spread_table, n_hours, enable_spotting = true))]
 fn simulate_2d_dijkstra<'py>(
     py: Python<'py>,
     ig_lat: f64,
@@ -604,12 +657,14 @@ fn simulate_2d_dijkstra<'py>(
     time_hours: f64,
     cell_size_m: f64,
     grid_radius_cells: usize,
-    spread_table: Vec<(f64, f64, f64, f64, f64)>,
+    spread_table: Vec<(f64, f64, f64, f64, f64, f64)>,
     n_hours: usize,
+    enable_spotting: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
+    let t0 = Instant::now();
     let params: Vec<SpreadParams> = spread_table
         .into_iter()
-        .map(|(r_head, lb, heading_deg, intensity, flame)| {
+        .map(|(r_head, lb, heading_deg, intensity, flame, spotting_m)| {
             let ecc = (1.0 - 1.0 / (lb * lb)).max(0.0).sqrt();
             SpreadParams {
                 r_head,
@@ -617,13 +672,13 @@ fn simulate_2d_dijkstra<'py>(
                 heading_rad: heading_deg.to_radians(),
                 intensity,
                 flame,
+                spotting_m,
             }
         })
         .collect();
 
     let max_time_s = time_hours * 3600.0;
 
-    // Release GIL for the entire DEM build + Dijkstra + polygon extraction
     let (
         grid,
         arrival,
@@ -632,17 +687,18 @@ fn simulate_2d_dijkstra<'py>(
         burned_cells,
         main_ring,
         iso_results,
+        spot_events,
     ) = py.allow_threads(|| {
         let grid = TerrainGrid::build(ig_lat, ig_lon, cell_size_m, grid_radius_cells);
-        let (arrival, max_intensity, max_flame) =
-            run_dijkstra_core(&grid, cell_size_m, max_time_s, &params, n_hours);
+        let (arrival, max_intensity, max_flame, spot_events) =
+            run_dijkstra_core(&grid, cell_size_m, max_time_s, &params, n_hours, enable_spotting);
 
         let burned_mask: Vec<bool> = arrival
             .iter()
             .map(|&t| t.is_finite() && t <= max_time_s)
             .collect();
         let burned_cells = burned_mask.iter().filter(|&&b| b).count();
-        let main_ring = mask_to_ring(&burned_mask, &grid, ig_lat, ig_lon, 36);
+        let main_ring = mask_to_ring(&burned_mask, &grid, ig_lat, ig_lon, 48);
 
         let max_hr = (time_hours.ceil() as usize).max(1);
         let mut step_hrs: Vec<usize> = [1, 2, 3, 4, 6, 8, 10, 12]
@@ -662,8 +718,9 @@ fn simulate_2d_dijkstra<'py>(
                     .map(|&t| t.is_finite() && t <= cutoff)
                     .collect();
                 let hr_cells = hr_mask.iter().filter(|&&b| b).count();
-                let hr_acres = round1((hr_cells as f64) * cell_size_m * cell_size_m / SQ_METERS_PER_ACRE);
-                let ring = mask_to_ring(&hr_mask, &grid, ig_lat, ig_lon, 36);
+                let hr_acres =
+                    round1((hr_cells as f64) * cell_size_m * cell_size_m / SQ_METERS_PER_ACRE);
+                let ring = mask_to_ring(&hr_mask, &grid, ig_lat, ig_lon, 48);
                 (hr, hr_acres, ring)
             })
             .collect();
@@ -676,9 +733,11 @@ fn simulate_2d_dijkstra<'py>(
             burned_cells,
             main_ring,
             iso_results,
+            spot_events,
         )
     });
 
+    let compute_ms = round2(t0.elapsed().as_secs_f64() * 1000.0);
     let burned_area_m2 = (burned_cells as f64) * cell_size_m * cell_size_m;
     let burned_area_acres = burned_area_m2 / SQ_METERS_PER_ACRE;
     let center_idx = grid.center * grid.n + grid.center;
@@ -700,7 +759,18 @@ fn simulate_2d_dijkstra<'py>(
         py_isos.append(iso_d)?;
     }
 
-    // Subsample up to ~120 burned cells for arrival_sample
+    let py_spots = PyList::empty(py);
+    for s in &spot_events {
+        let sd = PyDict::new(py);
+        sd.set_item("src_lat", round5(s.src_lat))?;
+        sd.set_item("src_lon", round5(s.src_lon))?;
+        sd.set_item("lat", round5(s.dst_lat))?;
+        sd.set_item("lon", round5(s.dst_lon))?;
+        sd.set_item("arrival_hours", round2(s.arrival_hours))?;
+        sd.set_item("distance_m", round1(s.distance_m))?;
+        py_spots.append(sd)?;
+    }
+
     let burned_indices: Vec<usize> = arrival
         .iter()
         .enumerate()
@@ -719,8 +789,10 @@ fn simulate_2d_dijkstra<'py>(
     }
 
     let out = PyDict::new(py);
-    out.set_item("model", "2d_terrain_rothermel_dijkstra")?;
+    out.set_item("model", "2d_terrain_rothermel_dijkstra_16dir")?;
     out.set_item("engine", "rust_pyo3")?;
+    out.set_item("directions", 16)?;
+    out.set_item("compute_time_ms", compute_ms)?;
     out.set_item("ignition_point", ig_dict)?;
     out.set_item("time_hours", time_hours)?;
     out.set_item("cell_size_m", cell_size_m)?;
@@ -732,14 +804,12 @@ fn simulate_2d_dijkstra<'py>(
     out.set_item("max_flame_length_m", round2(max_flame))?;
     out.set_item("perimeter_geojson", perim_geo)?;
     out.set_item("isochrones", py_isos)?;
+    out.set_item("spot_fires", py_spots)?;
     out.set_item("arrival_sample", py_sample)?;
     Ok(out)
 }
 
-/// Rayon-parallelized (zero-GIL) Monte Carlo wildfire burn-probability ensemble.
-///
-/// `member_tables`: Vec of `n_members` entries, each containing 6 tuples
-/// `(r_head, lb, heading_deg, intensity_kw_m, flame_m)` for the 6 vegetation types.
+/// Rayon-parallelized (zero-GIL) 16-direction Monte Carlo wildfire burn-probability ensemble.
 #[pyfunction]
 #[pyo3(signature = (ig_lat, ig_lon, time_hours, cell_size_m, grid_radius_cells, member_tables))]
 fn run_monte_carlo_ensemble<'py>(
@@ -749,8 +819,9 @@ fn run_monte_carlo_ensemble<'py>(
     time_hours: f64,
     cell_size_m: f64,
     grid_radius_cells: usize,
-    member_tables: Vec<Vec<(f64, f64, f64, f64, f64)>>,
+    member_tables: Vec<Vec<(f64, f64, f64, f64, f64, f64)>>,
 ) -> PyResult<Bound<'py, PyDict>> {
+    let t0 = Instant::now();
     let n_members = member_tables.len().max(1);
     let max_time_s = time_hours * 3600.0;
 
@@ -763,21 +834,24 @@ fn run_monte_carlo_ensemble<'py>(
                 heading_rad: 0.0,
                 intensity: 0.0,
                 flame: 0.0,
+                spotting_m: 0.0,
             }; 6];
-            for (i, (r_head, lb, heading_deg, intensity, flame)) in tbl.into_iter().take(6).enumerate() {
+            for (i, (r_head, lb, heading_deg, intensity, flame, spotting_m)) in
+                tbl.into_iter().take(6).enumerate()
+            {
                 arr[i] = SpreadParams {
                     r_head,
                     ecc: (1.0 - 1.0 / (lb * lb)).max(0.0).sqrt(),
                     heading_rad: heading_deg.to_radians(),
                     intensity,
                     flame,
+                    spotting_m,
                 };
             }
             arr
         })
         .collect();
 
-    // Release GIL and fan out all N members across all CPU cores with Rayon!
     let (member_acres, ring_p10, ring_p50, ring_p90) = py.allow_threads(|| {
         let grid = TerrainGrid::build(ig_lat, ig_lon, cell_size_m, grid_radius_cells);
         let total = grid.n * grid.n;
@@ -786,7 +860,8 @@ fn run_monte_carlo_ensemble<'py>(
         let member_results: Vec<(f64, Vec<bool>)> = parsed_members
             .par_iter()
             .map(|params| {
-                let (arrival, _, _) = run_dijkstra_core(&grid, cell_size_m, max_time_s, params, 1);
+                let (arrival, _, _, _) =
+                    run_dijkstra_core(&grid, cell_size_m, max_time_s, params, 1, false);
                 let mut burned_count = 0usize;
                 let mut mask = vec![false; total];
                 for i in 0..total {
@@ -815,13 +890,14 @@ fn run_monte_carlo_ensemble<'py>(
         let mask_p50: Vec<bool> = burn_counts.iter().map(|&c| (c as f64) / denom >= 0.50).collect();
         let mask_p90: Vec<bool> = burn_counts.iter().map(|&c| (c as f64) / denom >= 0.90).collect();
 
-        let ring_p10 = mask_to_ring(&mask_p10, &grid, ig_lat, ig_lon, 36);
-        let ring_p50 = mask_to_ring(&mask_p50, &grid, ig_lat, ig_lon, 36);
-        let ring_p90 = mask_to_ring(&mask_p90, &grid, ig_lat, ig_lon, 36);
+        let ring_p10 = mask_to_ring(&mask_p10, &grid, ig_lat, ig_lon, 48);
+        let ring_p50 = mask_to_ring(&mask_p50, &grid, ig_lat, ig_lon, 48);
+        let ring_p90 = mask_to_ring(&mask_p90, &grid, ig_lat, ig_lon, 48);
 
         (acres, ring_p10, ring_p50, ring_p90)
     });
 
+    let compute_ms = round2(t0.elapsed().as_secs_f64() * 1000.0);
     let mut sorted = member_acres.clone();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(Ordering::Equal));
     let mean = sorted.iter().sum::<f64>() / (sorted.len().max(1) as f64);
@@ -845,6 +921,8 @@ fn run_monte_carlo_ensemble<'py>(
 
     let out = PyDict::new(py);
     out.set_item("engine", "rust_pyo3_rayon")?;
+    out.set_item("directions", 16)?;
+    out.set_item("compute_time_ms", compute_ms)?;
     out.set_item("ensemble_members", n_members)?;
     out.set_item("time_hours", time_hours)?;
     out.set_item("ignition_point", ig_dict)?;
@@ -858,6 +936,8 @@ fn core_info(py: Python<'_>) -> PyResult<Bound<'_, PyDict>> {
     let d = PyDict::new(py);
     d.set_item("engine", "rust_pyo3_rayon")?;
     d.set_item("version", env!("CARGO_PKG_VERSION"))?;
+    d.set_item("directions", 16)?;
+    d.set_item("spotting_2d", true)?;
     d.set_item("rayon_threads", rayon::current_num_threads())?;
     Ok(d)
 }

@@ -18,10 +18,10 @@ A physics-based California climate simulation, atmospheric diagnostics, wildfire
 
 ![2018 Camp Fire Replay & 2D Terrain Spread](docs/screenshots/dashboard_camp_fire_replay.png)
 
-### 24-Fire Historical California Wildfire Backtest Explorer (2003–2025)
-*Interactive log-log observed vs. predicted scatter (`R² = 0.913`, `1.41×` median error, `100%` within factor-of-3 across 24 wildfires including the Jan 2025 Palisades & Eaton Fires) with per-regime accuracy breakdown, PyroCb indicators, and click-to-inspect map jumping.*
+### 32-Fire Historical California Wildfire Backtest Explorer (2003–2025)
+*Interactive log-log observed vs. predicted scatter (`R² = 0.868`, `Pearson r = 0.976`, `Spearman ρ = 0.897`, `100%` within factor-of-3 across 32 wildfires including the Jan 2025 Palisades & Eaton Fires) with per-regime accuracy breakdown, PyroCb indicators, and click-to-inspect map jumping.*
 
-![24-Fire Historical California Wildfire Backtest](docs/screenshots/dashboard_24fire_backtest.png)
+![32-Fire Historical California Wildfire Backtest](docs/screenshots/dashboard_24fire_backtest.png)
 
 ## Features
 
@@ -34,33 +34,25 @@ A physics-based California climate simulation, atmospheric diagnostics, wildfire
 ### Wildfire Risk & Fire Behavior Modeling
 - **Canadian Forest Fire Weather Index (FWI) System** *(Van Wagner 1987)*: Fine Fuel Moisture Code (FFMC), Duff Moisture Code (DMC), Drought Code (DC), Initial Spread Index (ISI), Buildup Index (BUI), FWI, and Daily Severity Rating (DSR).
 - **Operational Fire Weather Indices**: **Fosberg Fire Weather Index (FFWI)**, **Hot-Dry-Windy Index (HDW)** *(Srock et al. 2018)*, and official **NWS California Red Flag Warning** criteria detection.
-- **Full Dead + Live Rothermel (1972) + Albini (1976) Spread, Van Wagner (1977) Crown Fire & Albini (1979) Spotting**: Multi-timelag dead (1h/10h/100h) + seasonal live woody fuel moisture, Scott & Burgan (2005) fuel models (`SH7`, `GR2`, `TU1`, `TU5`, `SH1`, `GR1`), passive/active crown fire transition (Cruz et al. 2005), wind-driven ember spotting, **Byram's Fireline Intensity** ($I_B$, kW/m), **Flame Length** ($L_f$, m), and **GeoJSON elliptical / 2D terrain perimeters**.
+- **Full Dead + Live Rothermel (1972) + Albini (1976) Spread, Van Wagner (1977) Crown Fire & Albini (1979) Spotting**: Multi-timelag dead (1h/10h/100h) + seasonal live woody fuel moisture, Scott & Burgan (2005) fuel models (`SH7`, `GR2`, `TU1`, `TU5`, `SH1`, `GR1`), passive/active crown fire transition (Cruz et al. 2005), wind-driven 2D ember spotting jumps, **Byram's Fireline Intensity** ($I_B$, kW/m), **Flame Length** ($L_f$, m), and **16-direction anisotropic 2D terrain perimeters**.
 - **Physics-Informed ML Ensemble**: Blended `RandomForestRegressor` + `GradientBoostingRegressor` trained on physical FWI/FFWI/Rothermel fire-weather regimes ($R^2 > 0.95$ on held-out validation).
 
-### Historical California Wildfire Backtest Accuracy (24 Fires, 2003–2025)
-Validated via `python -m src.cli backtest` and `GET /api/v1/fire-risk/backtest` across **24 documented California wildfires** spanning 3.5 orders of magnitude (45-acre prescribed burn to 125,000-acre Park Fire, including the Jan 2025 Palisades & Eaton Fires):
+### Historical California Wildfire Backtest Accuracy (32 Fires, 2003–2025)
+Validated via `python -m src.cli backtest` and `GET /api/v1/fire-risk/backtest` across **32 documented California wildfires** spanning 3.5 orders of magnitude (45-acre prescribed burn to 150,000-acre North Complex Bear Fire blowup, including the Jan 2025 Palisades & Eaton Fires):
 
-- **$\log_{10}(\text{acres})$ $R^2$**: **0.913** | **Pearson $r$**: **0.978** | **Spearman $\rho$**: **0.891** | **Median Factor Error**: **1.41×**
-- **Factor-of-2 Accuracy**: **83.3%** (20/24) | **Factor-of-3 Accuracy**: **100.0%** (24/24)
-- **Risk Tier Accuracy**: **95.8%** | **NWS Red Flag Warning Accuracy**: **87.5%**
-
-| California Fire Regime | Fires | Median Factor Error | Factor-of-2 | Factor-of-3 | Representative Events |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| **Offshore Wind-Driven (Santa Ana / Diablo)** | 9 | **1.18×** | 88.9% | 100% | Palisades & Eaton (2025), Camp & Woolsey (2018), Thomas & Tubbs (2017), Cedar (2003), Witch Creek (2007) |
-| **Grass Fast-Movers** | 3 | **1.14×** | 100% | 100% | Park (2024), Valley (2015), Corral (2024) |
-| **Plume-Dominated Timber (PyroCb / Haines 6)** | 7 | **1.56×** | 85.7% | 100% | Dixie & Caldor (2021), Creek (2020), Rim (2013), McKinney & Mosquito (2022), Carr (2018) |
-| **Coastal & Foothill Brush** | 3 | **1.78×** | 100% | 100% | Mendocino Complex (2018), CZU Complex (2020), Line (2024) |
-| **Low/Moderate Control Burns** | 2 | **2.44×** | — | 100% | Central Coast Marine Brush, Sierra Prescribed Burn |
+- **$\log_{10}(\text{acres})$ $R^2$**: **0.868** | **Pearson $r$**: **0.976** | **Spearman $\rho$**: **0.897** | **Median Factor Error**: **1.73×**
+- **Factor-of-2 Accuracy**: **78.1%** (25/32) | **Factor-of-3 Accuracy**: **100.0%** (32/32)
+- **Risk Tier Accuracy**: **96.9%** | **NWS Red Flag Warning Accuracy**: **84.4%**
 
 ### Homelab Observatory & Distributed Computing
-- **Live Zero-Key Government Data Feeds**: Real-time ingestion from **NOAA/NWS (`api.weather.gov`)** METAR observations & active California alerts (Red Flag Warnings, Heat Advisories), **NIFC WFIGS** active California wildfires, and **USGS 3DEP** elevation queries — with automatic offline fallback.
+- **Live Zero-Key Government & Public Data Feeds**: Real-time ingestion from **Open-Meteo (`api.open-meteo.com`)** HRRR/GFS point weather & 7-day fire outlook, **Open-Meteo Air Quality** (live PM2.5, PM10, US AQI, smoke aerosols), **CAL FIRE Public Incident GeoJSON**, **NOAA/NWS (`api.weather.gov`)** METAR observations & active California alerts, **NIFC WFIGS** active wildfires, and **USGS 3DEP** elevation — all 100% free with automatic offline fallback.
 - **Stateful Time-Series Persistence**: SQLAlchemy 2.0 ORM supporting **PostgreSQL** (Docker/k8s/Proxmox) with automatic **SQLite** fallback locally, tracking cumulative day-over-day Canadian FWI codes (`FFMC`, `DMC`, `DC`) across an entire fire season.
-- **2D Terrain-Aware Fire Spread & Monte Carlo Ensembles**: Dijkstra minimum-arrival-time cellular Rothermel spread over California DEM terrain (with hourly shifting wind schedules) and N-member **Monte Carlo burn-probability contours** (10%, 50%, 90% GeoJSON envelopes).
+- **16-Direction 2D Terrain Fire Spread, Ember Spotting & Monte Carlo Ensembles**: Anisotropic 16-connected Dijkstra cellular Rothermel spread over California DEM terrain with Albini (1979) downwind ember-spotting jumps, diurnal weather coupling, and N-member **Monte Carlo burn-probability contours** (10%, 50%, 90% GeoJSON envelopes).
 - **Historical California Event Replays**: Hour-by-hour replay benchmarks for the **2018 Camp Fire**, **2018 Woolsey Fire**, **2020 August Complex**, and **Jan 2023 Atmospheric River**.
 - **Parallel Celery Chord Tile Fan-Out**: Partitions California into spatial tiles and fans them out across multi-node Proxmox/k3s Celery workers in parallel (`POST /api/v1/climate/simulate-tiled`).
-- **Native Rust Compute Kernel (`PyO3` + `Rayon`)**: Optional compiled Rust extension (`rust_core/` → `_ca_climate_core`, auto-built in Docker) accelerating California DEM evaluation, 2D Dijkstra fire spread (**22× faster**, 40,401 cells @ 50 m in ~6 ms), and zero-GIL multi-core **Rayon Monte Carlo ensembles** (**25×+ faster** on 2 cores, scaling linearly across homelab CPU cores) with exact numerical parity and transparent pure-Python fallback.
-- **Interactive MapLibre + ECharts Observatory & Pre-Built Grafana**: React + TypeScript + Tailwind + shadcn/ui observatory at `/dashboard` with MapLibre GL JS smooth bilinear heatmaps, animated wind streamlines, 3D tilt, 2D fire time-lapse scrubber, Apache ECharts gauges & 24-fire backtest explorer, `Cmd+K` jump palette, and GeoJSON export, plus auto-provisioned Grafana dashboards (`docker/grafana/dashboards/california_climate.json`).
-- **Homelab Alerting & Multi-Arch GHCR Images**: Free webhook notifications via **ntfy**, **Discord**, or **Home Assistant**, and automated `linux/amd64` + `linux/arm64` Docker image publishing to `ghcr.io/cole-dexter/california-climate-model`.
+- **Native Rust Compute Kernel (`PyO3` + `Rayon`)**: Compiled Rust extension (`rust_core/` → `_ca_climate_core`, auto-built in Docker) accelerating California DEM evaluation, 16-direction 2D Dijkstra fire spread (**22× faster**, 40,401 cells @ 50 m in ~6 ms), 2D ember spotting, and zero-GIL multi-core **Rayon Monte Carlo ensembles** (**25×+ faster** on 2 cores, scaling linearly across homelab CPU cores) with exact numerical parity and transparent pure-Python fallback.
+- **Interactive MapLibre + ECharts Observatory & Pre-Built Grafana**: React + TypeScript + Tailwind + shadcn/ui observatory at `/dashboard` with a **Live Real-Time California Mode** toggle, Rust Engine Telemetry pill, smooth bilinear heatmaps, animated wind streamlines, 3D tilt, 2D ember spotting + nested isochrone time-lapse scrubber, live PM2.5/US AQI + 7-day Fire Danger outlook, 32-fire backtest explorer, `Cmd+K` jump palette, and GeoJSON export, plus auto-provisioned Grafana dashboards (`docker/grafana/dashboards/california_climate.json`).
+- **Homelab Alerting & Native Multi-Arch GHCR Images**: Free webhook notifications via **ntfy**, **Discord**, or **Home Assistant**, and automated native `linux/amd64` + `linux/arm64` Docker image publishing to `ghcr.io/cole-dexter/california-climate-model`.
 
 ---
 

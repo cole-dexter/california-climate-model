@@ -3,15 +3,25 @@ import {
   Activity,
   AlertTriangle,
   BarChart3,
+  Cpu,
   Download,
   Flame,
   Map as MapIcon,
   Pause,
   Play,
+  Radio,
   Search,
   Server,
+  Wind,
 } from "lucide-react";
-import { api, BacktestFire, BacktestResponse, SnapshotPoint, Station } from "@/lib/api";
+import {
+  api,
+  BacktestFire,
+  BacktestResponse,
+  CalFireIncident,
+  SnapshotPoint,
+  Station,
+} from "@/lib/api";
 import { downloadJson, riskBadgeClass } from "@/lib/utils";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Select } from "@/components/ui/primitives";
 import { EChart } from "@/components/observatory/EChart";
@@ -27,6 +37,7 @@ export default function App() {
   // Initialize state from URL query params for bookmarkable homelab views
   const initialParams = new URLSearchParams(window.location.search);
   const [activeTab, setActiveTab] = useState<ActiveTab>("observatory");
+  const [liveMode, setLiveMode] = useState<boolean>(initialParams.get("live") === "1");
   const [lat, setLat] = useState<number>(Number(initialParams.get("lat")) || 34.1408);
   const [lon, setLon] = useState<number>(Number(initialParams.get("lon")) || -118.8062);
   const [mapZoom, setMapZoom] = useState<number | undefined>(undefined);
@@ -40,11 +51,15 @@ export default function App() {
   const [paletteOpen, setPaletteOpen] = useState<boolean>(false);
   const [replayId, setReplayId] = useState<string>("");
 
+  const [kernelInfo, setKernelInfo] = useState<any>(null);
   const [stations, setStations] = useState<Station[]>([]);
+  const [calfireIncidents, setCalfireIncidents] = useState<CalFireIncident[]>([]);
   const [snapshot, setSnapshot] = useState<SnapshotPoint[]>([]);
   const [diag, setDiag] = useState<any>(null);
   const [fwi, setFwi] = useState<any>(null);
   const [forecast, setForecast] = useState<any>(null);
+  const [liveWeather, setLiveWeather] = useState<any>(null);
+  const [airQuality, setAirQuality] = useState<any>(null);
   const [comparisons, setComparisons] = useState<any[]>([]);
   const [elevProfile, setElevProfile] = useState<any[]>([]);
   const [spreadData, setSpreadData] = useState<any>(null);
@@ -60,8 +75,9 @@ export default function App() {
     p.set("scenario", scenario);
     p.set("month", String(month));
     p.set("mode", spreadMode);
+    if (liveMode) p.set("live", "1");
     window.history.replaceState(null, "", `?${p.toString()}`);
-  }, [lat, lon, scenario, month, spreadMode]);
+  }, [lat, lon, scenario, month, spreadMode, liveMode]);
 
   // Global Cmd+K shortcut
   useEffect(() => {
@@ -75,17 +91,27 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Load NOAA stations once
+  // Load NOAA stations & Rust kernel telemetry once
   useEffect(() => {
     api.stations().then((r) => setStations(r.stations)).catch(() => {});
+    api.status().then((s) => setKernelInfo(s.physics_kernel)).catch(() => {});
   }, []);
+
+  // Load live CAL FIRE incidents when Live Mode is active
+  useEffect(() => {
+    if (!liveMode) {
+      setCalfireIncidents([]);
+      return;
+    }
+    api.liveCalfireIncidents().then((r) => setCalfireIncidents(r.incidents || [])).catch(() => {});
+  }, [liveMode]);
 
   // Load statewide heatmap snapshot when scenario/month changes
   useEffect(() => {
     api.statewideSnapshot(scenario, month).then((r) => setSnapshot(r.points)).catch(() => {});
   }, [scenario, month]);
 
-  // Load 24-fire backtest lazily when tab is opened
+  // Load 32-fire backtest lazily when tab is opened
   useEffect(() => {
     if (activeTab === "backtest" && !backtestData && !backtestLoading) {
       setBacktestLoading(true);
@@ -98,42 +124,77 @@ export default function App() {
 
   // Core point analysis fetch
   const analyzePoint = useCallback(async () => {
-    const [d, f, fc, cmp] = await Promise.all([
+    const [d, f, fc, cmp, aq] = await Promise.all([
       api.currentDiagnostics(lat, lon, scenario, month),
       api.fwi(lat, lon, scenario, month),
       api.forecast(lat, lon, scenario),
       api.compareScenarios(lat, lon, month),
+      api.liveAirQuality(lat, lon).catch(() => null),
     ]);
     setDiag(d);
     setFwi(f);
     setForecast(fc);
     setComparisons(cmp.comparisons || []);
+    setAirQuality(aq);
 
-    const bearing = ((f.simulated_weather.wind_direction_deg + 180) % 360);
+    let activeWeather = {
+      temperature_c: f.simulated_weather.temperature_c,
+      humidity_pct: f.simulated_weather.humidity_pct,
+      wind_speed_ms: f.simulated_weather.wind_speed_ms,
+      wind_direction_deg: f.simulated_weather.wind_direction_deg,
+    };
+
+    if (liveMode) {
+      const lw = await api.livePointWeather(lat, lon).catch(() => null);
+      setLiveWeather(lw);
+      if (lw?.current) {
+        activeWeather = {
+          temperature_c: lw.current.temperature,
+          humidity_pct: lw.current.humidity,
+          wind_speed_ms: lw.current.wind_speed,
+          wind_direction_deg: lw.current.wind_direction,
+        };
+      }
+    } else {
+      setLiveWeather(null);
+    }
+
+    const bearing = (activeWeather.wind_direction_deg + 180) % 360;
     api.elevationProfile(lat, lon, bearing).then((ep) => setElevProfile(ep.profile || [])).catch(() => {});
 
     const commonPayload = {
       ignition_latitude: lat,
       ignition_longitude: lon,
-      temperature: f.simulated_weather.temperature_c,
-      humidity: f.simulated_weather.humidity_pct,
-      wind_speed: f.simulated_weather.wind_speed_ms,
-      wind_direction: f.simulated_weather.wind_direction_deg,
+      temperature: activeWeather.temperature_c,
+      humidity: activeWeather.humidity_pct,
+      wind_speed: activeWeather.wind_speed_ms,
+      wind_direction: activeWeather.wind_direction_deg,
       time_hours: hours,
     };
 
     if (spreadMode === "2d") {
-      const sp = await api.spread2D(commonPayload);
+      const sp = await api.spread2D({
+        ...commonPayload,
+        cell_size_m: 120,
+        grid_radius_cells: 32,
+        enable_spotting: true,
+        diurnal_coupling: true,
+      });
       setSpreadData(sp);
       setTimelapseIdx((sp.isochrones?.length || 1) - 1);
     } else if (spreadMode === "mc") {
-      const mc = await api.spreadMonteCarlo({ ...commonPayload, n_members: 16 });
+      const mc = await api.spreadMonteCarlo({
+        ...commonPayload,
+        n_members: 48,
+        cell_size_m: 150,
+        grid_radius_cells: 28,
+      });
       setSpreadData(mc);
     } else {
       const el = await api.spreadElliptical(commonPayload);
       setSpreadData(el);
     }
-  }, [lat, lon, scenario, month, spreadMode, hours]);
+  }, [lat, lon, scenario, month, spreadMode, hours, liveMode]);
 
   useEffect(() => {
     analyzePoint().catch(() => {});
@@ -155,6 +216,7 @@ export default function App() {
       setReplayData(null);
       return;
     }
+    setLiveMode(false);
     const r = await api.replay(id);
     setReplayData(r);
     setLat(r.location.latitude);
@@ -163,7 +225,7 @@ export default function App() {
     setSpreadMode("2d");
   };
 
-  // Build MapLibre GeoJSON layers from active spread mode
+  // Build MapLibre GeoJSON layers from active spread mode (including nested isochrone rings)
   const fireGeoJsonLayers = useMemo(() => {
     if (!spreadData) return [];
     if (spreadMode === "mc" && spreadData.probability_contours_geojson) {
@@ -174,8 +236,21 @@ export default function App() {
       ];
     }
     if (spreadMode === "2d" && spreadData.isochrones?.length) {
-      const active = spreadData.isochrones[Math.min(timelapseIdx, spreadData.isochrones.length - 1)];
-      return [{ id: "2d-iso", data: active.geojson, fill: "#ef4444", stroke: "#fb923c", opacity: 0.44 }];
+      const idx = Math.min(timelapseIdx, spreadData.isochrones.length - 1);
+      const layers: Array<{ id: string; data: any; fill: string; stroke: string; opacity: number }> = [];
+      // Render nested inner isochrones as subtle contour rings up to active hour
+      for (let i = idx; i >= 0; i--) {
+        const iso = spreadData.isochrones[i];
+        const isActive = i === idx;
+        layers.push({
+          id: `2d-iso-${iso.hour}`,
+          data: iso.geojson,
+          fill: isActive ? "#ef4444" : "#f97316",
+          stroke: isActive ? "#fb923c" : "rgba(253, 186, 116, 0.55)",
+          opacity: isActive ? 0.42 : 0.12,
+        });
+      }
+      return layers;
     }
     if (spreadData.perimeter_geojson) {
       return [{ id: "ell", data: spreadData.perimeter_geojson, fill: "#ef4444", stroke: "#fb923c", opacity: 0.42 }];
@@ -254,6 +329,24 @@ export default function App() {
         ],
       };
     }
+    if (liveMode && liveWeather?.outlook_7d?.length) {
+      const days = liveWeather.outlook_7d;
+      return {
+        backgroundColor: "transparent",
+        tooltip: { trigger: "axis", backgroundColor: "#0f172a", borderColor: "#24324a", textStyle: { color: "#f1f5f9", fontSize: 11 } },
+        legend: { top: 0, textStyle: { color: "#94a3b8", fontSize: 10 } },
+        grid: { left: 34, right: 34, top: 28, bottom: 22 },
+        xAxis: { type: "category", data: days.map((d: any) => String(d.date).slice(5)), axisLabel: { color: "#64748b", fontSize: 10 } },
+        yAxis: [
+          { type: "value", axisLabel: { color: "#f97316", fontSize: 10 }, splitLine: { lineStyle: { color: "rgba(36,50,74,0.4)" } } },
+          { type: "value", axisLabel: { color: "#ef4444", fontSize: 10 }, splitLine: { show: false } },
+        ],
+        series: [
+          { name: "Max °C", type: "line", smooth: true, data: days.map((d: any) => d.temp_max_c), itemStyle: { color: "#f97316" } },
+          { name: "FWI", type: "bar", yAxisIndex: 1, barMaxWidth: 18, data: days.map((d: any) => d.fwi), itemStyle: { color: "rgba(239,68,68,0.65)", borderRadius: [3, 3, 0, 0] } },
+        ],
+      };
+    }
     const conds = forecast?.conditions || [];
     return {
       backgroundColor: "transparent",
@@ -271,7 +364,7 @@ export default function App() {
         { name: "VPD kPa", type: "line", smooth: true, showSymbol: false, data: conds.map((c: any) => c.vpd_kpa), lineStyle: { type: "dashed" }, itemStyle: { color: "#ef4444" } },
       ],
     };
-  }, [forecast, replayData]);
+  }, [forecast, replayData, liveMode, liveWeather]);
 
   // ECharts Option 3: Downwind Terrain Elevation Cross-Section
   const terrainOption = useMemo(() => ({
@@ -319,8 +412,6 @@ export default function App() {
     setReplayId("");
     setReplayData(null);
     setMapZoom(9.5);
-    // Approximate coordinates for quick fly-to from backtest
-    api.stations().then(() => {});
     if (fire.id === "camp_fire_2018") { handleReplayChange("camp_fire_2018"); return; }
     if (fire.id === "woolsey_fire_2018") { handleReplayChange("woolsey_fire_2018"); return; }
   };
@@ -330,7 +421,7 @@ export default function App() {
       type: "FeatureCollection",
       features: fireGeoJsonLayers.map((l) => l.data).filter(Boolean),
     };
-    downloadJson(fc, `california-fire-perimeter-${scenario}-${lat.toFixed(2)}_${lon.toFixed(2)}.geojson`);
+    downloadJson(fc, `california-fire-perimeter-${liveMode ? "live" : scenario}-${lat.toFixed(2)}_${lon.toFixed(2)}.geojson`);
   };
 
   const predictedAcresDisplay = useMemo(() => {
@@ -343,6 +434,12 @@ export default function App() {
     return `${spreadData.spread_area_acres?.toLocaleString() ?? "—"} ac`;
   }, [spreadData, spreadMode, timelapseIdx]);
 
+  const displayedTemp = liveMode && liveWeather?.current ? liveWeather.current.temperature : fwi?.simulated_weather?.temperature_c;
+  const displayedRh = liveMode && liveWeather?.current ? liveWeather.current.humidity : fwi?.simulated_weather?.humidity_pct;
+  const displayedWind = liveMode && liveWeather?.current ? liveWeather.current.wind_speed : fwi?.simulated_weather?.wind_speed_ms;
+  const displayedWindDir = liveMode && liveWeather?.current ? liveWeather.current.wind_direction : fwi?.simulated_weather?.wind_direction_deg;
+  const displayedRedFlag = liveMode && liveWeather?.current ? liveWeather.current.red_flag_warning : fwi?.fire_indices?.red_flag_warning;
+
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* Top Navigation Bar */}
@@ -352,11 +449,23 @@ export default function App() {
             <Flame className="h-4 w-4" />
           </div>
           <div>
-            <h1 className="text-sm font-bold tracking-tight text-foreground">
-              California Climate &amp; Wildfire Observatory
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-sm font-bold tracking-tight text-foreground">
+                California Climate &amp; Wildfire Observatory
+              </h1>
+              {kernelInfo && (
+                <span
+                  className="hidden sm:inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300"
+                  title={`Physics kernel: ${kernelInfo.engine} (${kernelInfo.rayon_threads} threads)`}
+                >
+                  <Cpu className="h-2.5 w-2.5" />
+                  {kernelInfo.engine?.startsWith("rust") ? "Rust PyO3" : "Python"} · 16-dir
+                  {spreadData?.compute_time_ms != null ? ` · ${spreadData.compute_time_ms}ms` : ""}
+                </span>
+              )}
+            </div>
             <p className="text-[11px] text-muted-foreground">
-              Rothermel Dead+Live • Van Wagner Crown Fire • 24-Fire Backtest (R² 0.913)
+              Rothermel Dead+Live • Van Wagner Crown Fire + 2D Spotting • 32-Fire Backtest
             </p>
           </div>
         </div>
@@ -365,7 +474,7 @@ export default function App() {
         <nav className="flex items-center gap-1 rounded-lg border border-border bg-background/70 p-1">
           {[
             { id: "observatory", label: "Live Observatory", icon: MapIcon },
-            { id: "backtest", label: "24-Fire Backtest", icon: BarChart3 },
+            { id: "backtest", label: "32-Fire Backtest", icon: BarChart3 },
             { id: "cluster", label: "Homelab & Live Feeds", icon: Server },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -386,6 +495,18 @@ export default function App() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <Button
+            variant={liveMode ? "default" : "outline"}
+            onClick={() => {
+              setReplayId("");
+              setReplayData(null);
+              setLiveMode((v) => !v);
+            }}
+            title="Toggle Live Real-Time California Mode (Open-Meteo + CAL FIRE + Air Quality)"
+          >
+            <Radio className={`h-3.5 w-3.5 ${liveMode ? "animate-pulse" : ""}`} />
+            {liveMode ? "Live CA: ON" : "Live CA"}
+          </Button>
           <Button variant="secondary" onClick={() => setPaletteOpen(true)}>
             <Search className="h-3.5 w-3.5" /> Jump <kbd className="ml-1 rounded bg-background px-1 font-mono text-[10px]">⌘K</kbd>
           </Button>
@@ -403,7 +524,11 @@ export default function App() {
             <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-border bg-card px-3.5 py-2">
               <div className="flex items-center gap-1.5">
                 <span className="text-[10px] font-semibold uppercase text-muted-foreground">Scenario</span>
-                <Select value={scenario} onChange={(e) => setScenario(e.target.value)}>
+                <Select
+                  value={scenario}
+                  disabled={liveMode}
+                  onChange={(e) => setScenario(e.target.value)}
+                >
                   <option value="baseline">Baseline (1991–2020)</option>
                   <option value="santa_ana">Santa Ana Wind Event</option>
                   <option value="diablo_wind">Diablo Wind Event</option>
@@ -417,7 +542,7 @@ export default function App() {
 
               <div className="flex items-center gap-1.5">
                 <span className="text-[10px] font-semibold uppercase text-muted-foreground">Month</span>
-                <Select value={month} onChange={(e) => setMonth(Number(e.target.value))}>
+                <Select value={month} disabled={liveMode} onChange={(e) => setMonth(Number(e.target.value))}>
                   <option value={1}>Jan</option>
                   <option value={4}>Apr</option>
                   <option value={7}>Jul</option>
@@ -438,8 +563,8 @@ export default function App() {
               <div className="flex items-center gap-1.5">
                 <span className="text-[10px] font-semibold uppercase text-muted-foreground">Fire Model</span>
                 <Select value={spreadMode} onChange={(e) => { setPlaying(false); setSpreadMode(e.target.value as SpreadMode); }}>
-                  <option value="mc">Monte Carlo (10/50/90%)</option>
-                  <option value="2d">2D Terrain Time-Lapse</option>
+                  <option value="mc">Monte Carlo (48× Rayon)</option>
+                  <option value="2d">2D Terrain + Spotting</option>
                   <option value="elliptical">Elliptical Rothermel</option>
                 </Select>
               </div>
@@ -492,21 +617,21 @@ export default function App() {
             </div>
 
             {/* Red Flag Banner */}
-            {fwi?.fire_indices?.red_flag_warning && (
+            {displayedRedFlag && (
               <div className="flex items-center justify-between rounded-lg border border-red-500/60 bg-red-950/90 px-4 py-2 text-xs font-semibold text-red-100">
                 <span className="flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4 text-red-400" />
                   RED FLAG WARNING ACTIVE — Critical NWS California Fire Weather Thresholds Exceeded
                 </span>
                 <span className="font-mono text-[11px] text-red-200">
-                  RH {fwi.simulated_weather.humidity_pct}% • Wind {fwi.simulated_weather.wind_speed_ms} m/s • VPD {fwi.simulated_weather.vpd_kpa} kPa
+                  RH {displayedRh}% • Wind {displayedWind} m/s • VPD {fwi?.simulated_weather?.vpd_kpa ?? "—"} kPa
                 </span>
               </div>
             )}
 
             {/* Map-First Workspace + Right Inspector Drawer */}
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-              <div className="h-[640px] lg:col-span-7 xl:col-span-8">
+              <div className="h-[660px] lg:col-span-7 xl:col-span-8">
                 <ObservatoryMap
                   lat={lat}
                   lon={lon}
@@ -514,9 +639,11 @@ export default function App() {
                   stations={stations}
                   snapshotPoints={snapshot}
                   heatmapMetric={heatmapMetric}
-                  windSpeedMs={fwi?.simulated_weather?.wind_speed_ms || 5}
-                  windDirDeg={fwi?.simulated_weather?.wind_direction_deg || 270}
+                  windSpeedMs={displayedWind || 5}
+                  windDirDeg={displayedWindDir || 270}
                   fireGeoJsonLayers={fireGeoJsonLayers}
+                  spotFires={spreadMode === "2d" ? spreadData?.spot_fires || [] : []}
+                  calfireIncidents={calfireIncidents}
                   onMapClick={(newLat, newLon) => {
                     setReplayId("");
                     setReplayData(null);
@@ -529,7 +656,7 @@ export default function App() {
 
               {/* Right Inspector */}
               <div className="flex flex-col gap-3 lg:col-span-5 xl:col-span-4">
-                {/* Summary KPI + ECharts Radial Gauges */}
+                {/* Summary KPI + ECharts Radial Gauges + Live Air Quality */}
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-1.5">
@@ -548,7 +675,7 @@ export default function App() {
                       <div className="rounded bg-background/70 p-2">
                         <div className="text-[9px] uppercase text-muted-foreground">Temp / RH</div>
                         <div className="font-semibold text-foreground">
-                          {fwi?.simulated_weather?.temperature_c ?? "—"}° / {fwi?.simulated_weather?.humidity_pct ?? "—"}%
+                          {displayedTemp ?? "—"}° / {displayedRh ?? "—"}%
                         </div>
                       </div>
                       <div className="rounded bg-background/70 p-2">
@@ -562,14 +689,35 @@ export default function App() {
                         </div>
                       </div>
                     </div>
+
+                    {/* Live Smoke & Air Quality + Spotting Strip */}
+                    <div className="mt-1.5 flex items-center justify-between rounded bg-background/70 px-2.5 py-1.5 font-mono text-[10px] text-muted-foreground">
+                      <span className="flex items-center gap-1.5">
+                        <Wind className="h-3 w-3 text-sky-400" />
+                        US AQI <b className="text-foreground">{airQuality?.us_aqi ?? "—"}</b> ({airQuality?.category ?? "Good"}) • PM2.5 <b className="text-foreground">{airQuality?.pm2_5_ug_m3 ?? "—"}</b> µg/m³
+                      </span>
+                      {spreadMode === "2d" && (spreadData?.spot_fires?.length ?? 0) > 0 && (
+                        <span className="text-amber-400 font-semibold">
+                          {spreadData.spot_fires.length} spot jumps
+                        </span>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
 
-                {/* Forecast / Replay Chart */}
+                {/* Forecast / Replay / Live 7-Day Fire Outlook Chart */}
                 <Card>
                   <CardHeader>
-                    <CardTitle>{replayData ? `Replay: ${replayData.name}` : "24-Hour Atmospheric Forecast"}</CardTitle>
-                    <Badge variant="default">{replayData ? "Historical" : scenario}</Badge>
+                    <CardTitle>
+                      {replayData
+                        ? `Replay: ${replayData.name}`
+                        : liveMode
+                        ? "7-Day Live Fire Danger Outlook"
+                        : "24-Hour Atmospheric Forecast"}
+                    </CardTitle>
+                    <Badge variant={liveMode ? "default" : "secondary"}>
+                      {replayData ? "Historical" : liveMode ? liveWeather?.status || "Live" : scenario}
+                    </Badge>
                   </CardHeader>
                   <CardContent className="p-2.5">
                     <EChart option={mainChartOption} className="h-40 w-full" />
@@ -581,7 +729,7 @@ export default function App() {
                   <CardHeader>
                     <CardTitle>Downwind Terrain Profile (12 km)</CardTitle>
                     <span className="font-mono text-[10px] text-muted-foreground">
-                      Bearing {fwi ? `${((fwi.simulated_weather.wind_direction_deg + 180) % 360).toFixed(0)}°` : "—"}
+                      Bearing {displayedWindDir != null ? `${((displayedWindDir + 180) % 360).toFixed(0)}°` : "—"}
                     </span>
                   </CardHeader>
                   <CardContent className="p-2.5">
@@ -608,7 +756,7 @@ export default function App() {
                         {comparisons.map((c) => (
                           <tr
                             key={c.scenario}
-                            className={c.scenario === scenario ? "bg-sky-500/10 font-semibold text-foreground" : "text-muted-foreground"}
+                            className={c.scenario === scenario && !liveMode ? "bg-sky-500/10 font-semibold text-foreground" : "text-muted-foreground"}
                           >
                             <td className="px-3 py-1 font-sans">{c.label}</td>
                             <td className="px-2 py-1">{c.temperature_c}°C</td>

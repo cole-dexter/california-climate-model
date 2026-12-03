@@ -285,3 +285,298 @@ def _val(measurement: Optional[Dict[str, Any]]) -> Optional[float]:
         return None
     v = measurement.get("value")
     return float(v) if v is not None else None
+
+
+OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+OPEN_METEO_AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+CALFIRE_INCIDENTS_URL = "https://incidents.fire.ca.gov/umbraco/api/IncidentApi/GeoJsonList"
+
+
+def _aqi_category(aqi: float) -> str:
+    if aqi <= 50:
+        return "Good"
+    if aqi <= 100:
+        return "Moderate"
+    if aqi <= 150:
+        return "Unhealthy for Sensitive"
+    if aqi <= 200:
+        return "Unhealthy"
+    if aqi <= 300:
+        return "Very Unhealthy"
+    return "Hazardous"
+
+
+def fetch_open_meteo_point_weather(
+    latitude: float,
+    longitude: float,
+    timeout: Optional[float] = None,
+) -> Dict[str, Any]:
+    """
+    Fetch free, zero-key real-time weather (HRRR/GFS blend) and 7-day daily
+    fire-weather outlook for any California coordinate from Open-Meteo,
+    falling back to CaliforniaWeatherSimulationEngine when offline.
+    """
+    from ..climate.models import GeographicPoint
+    from ..climate.weather_engine import WeatherSimulationEngine
+    from ..fire_risk.fire_indices import evaluate_fire_weather_indices
+
+    now = datetime.utcnow()
+    params = {
+        "latitude": round(latitude, 4),
+        "longitude": round(longitude, 4),
+        "current": (
+            "temperature_2m,relative_humidity_2m,surface_pressure,"
+            "wind_speed_10m,wind_direction_10m,precipitation,cloud_cover"
+        ),
+        "daily": (
+            "temperature_2m_max,relative_humidity_2m_min,"
+            "wind_speed_10m_max,precipitation_sum"
+        ),
+        "wind_speed_unit": "ms",
+        "forecast_days": 7,
+        "timezone": "America/Los_Angeles",
+    }
+
+    try:
+        resp = httpx.get(
+            OPEN_METEO_FORECAST_URL,
+            params=params,
+            timeout=timeout or min(config.live_data_timeout_seconds, 6.0),
+            follow_redirects=True,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        cur = payload.get("current") or {}
+        daily = payload.get("daily") or {}
+
+        temp = float(cur.get("temperature_2m", 22.0))
+        rh = max(4.0, min(100.0, float(cur.get("relative_humidity_2m", 45.0))))
+        pres = float(cur.get("surface_pressure", 1013.25))
+        ws = float(cur.get("wind_speed_10m", 4.0))
+        wd = float(cur.get("wind_direction_10m", 270.0))
+        precip = float(cur.get("precipitation", 0.0))
+        cloud = float(cur.get("cloud_cover", 15.0))
+
+        cond = AtmosphericConditions(
+            temperature=round(temp, 2),
+            humidity=round(rh, 1),
+            pressure=round(pres, 2),
+            wind_speed=round(ws, 2),
+            wind_direction=round(wd, 1),
+            precipitation=round(precip, 2),
+            cloud_cover=round(cloud, 1),
+            visibility=18.0,
+            uv_index=6.0,
+        )
+        cur_fwi = evaluate_fire_weather_indices(cond, month=now.month, days_since_rain=18)
+
+        dates = daily.get("time") or []
+        t_maxs = daily.get("temperature_2m_max") or []
+        rh_mins = daily.get("relative_humidity_2m_min") or []
+        w_maxs = daily.get("wind_speed_10m_max") or []
+        p_sums = daily.get("precipitation_sum") or []
+
+        outlook: List[Dict[str, Any]] = []
+        for i, d_str in enumerate(dates[:7]):
+            dt = float(t_maxs[i]) if i < len(t_maxs) and t_maxs[i] is not None else temp
+            drh = float(rh_mins[i]) if i < len(rh_mins) and rh_mins[i] is not None else rh
+            dw = float(w_maxs[i]) if i < len(w_maxs) and w_maxs[i] is not None else ws
+            dp = float(p_sums[i]) if i < len(p_sums) and p_sums[i] is not None else 0.0
+            d_cond = AtmosphericConditions(
+                temperature=dt, humidity=max(5.0, drh), pressure=pres,
+                wind_speed=dw, wind_direction=wd, precipitation=dp / 24.0,
+                cloud_cover=cloud, visibility=18.0, uv_index=6.0,
+            )
+            idx = evaluate_fire_weather_indices(d_cond, month=now.month, days_since_rain=18 + i)
+            outlook.append({
+                "date": d_str,
+                "temp_max_c": round(dt, 1),
+                "rh_min_pct": round(drh, 1),
+                "wind_max_ms": round(dw, 1),
+                "precip_mm": round(dp, 1),
+                "fwi": round(idx.fwi, 1),
+                "ffwi": round(idx.fosberg_ffwi, 1),
+                "red_flag": idx.red_flag_warning,
+            })
+
+        return {
+            "status": "live",
+            "source": "Open-Meteo HRRR/GFS (zero-key)",
+            "latitude": latitude,
+            "longitude": longitude,
+            "fetched_at": now.isoformat(),
+            "current": {
+                "temperature": cond.temperature,
+                "humidity": cond.humidity,
+                "pressure": cond.pressure,
+                "wind_speed": cond.wind_speed,
+                "wind_direction": cond.wind_direction,
+                "precipitation": cond.precipitation,
+                "cloud_cover": cond.cloud_cover,
+                "vpd_kpa": round(cond.vpd_kpa, 3),
+                "fwi": cur_fwi.fwi,
+                "fosberg_ffwi": cur_fwi.fosberg_ffwi,
+                "red_flag_warning": cur_fwi.red_flag_warning,
+            },
+            "outlook_7d": outlook,
+        }
+    except Exception as exc:
+        logger.logger.warning("Open-Meteo unavailable, using local physics fallback", error=str(exc))
+        engine = WeatherSimulationEngine()
+        pt = GeographicPoint(latitude, longitude, CaliforniaGeography.estimate_elevation(latitude, longitude))
+        cond = engine.generate_atmospheric_conditions(pt, now, scenario="baseline")
+        cur_fwi = evaluate_fire_weather_indices(cond, month=now.month, days_since_rain=18)
+        outlook = []
+        for i in range(7):
+            d_dt = now.replace(hour=14, minute=0, second=0, microsecond=0)
+            c_i = engine.generate_atmospheric_conditions(pt, d_dt, scenario="baseline")
+            idx = evaluate_fire_weather_indices(c_i, month=now.month, days_since_rain=18 + i)
+            outlook.append({
+                "date": f"Day +{i + 1}",
+                "temp_max_c": round(c_i.temperature, 1),
+                "rh_min_pct": round(c_i.humidity, 1),
+                "wind_max_ms": round(c_i.wind_speed, 1),
+                "precip_mm": round(c_i.precipitation * 24.0, 1),
+                "fwi": round(idx.fwi, 1),
+                "ffwi": round(idx.fosberg_ffwi, 1),
+                "red_flag": idx.red_flag_warning,
+            })
+        return {
+            "status": "fallback",
+            "source": "CaliforniaWeatherEngine (offline fallback)",
+            "latitude": latitude,
+            "longitude": longitude,
+            "fetched_at": now.isoformat(),
+            "current": {
+                "temperature": round(cond.temperature, 2),
+                "humidity": round(cond.humidity, 1),
+                "pressure": round(cond.pressure, 2),
+                "wind_speed": round(cond.wind_speed, 2),
+                "wind_direction": round(cond.wind_direction, 1),
+                "precipitation": round(cond.precipitation, 2),
+                "cloud_cover": round(cond.cloud_cover, 1),
+                "vpd_kpa": round(cond.vpd_kpa, 3),
+                "fwi": cur_fwi.fwi,
+                "fosberg_ffwi": cur_fwi.fosberg_ffwi,
+                "red_flag_warning": cur_fwi.red_flag_warning,
+            },
+            "outlook_7d": outlook,
+        }
+
+
+def fetch_open_meteo_air_quality(
+    latitude: float,
+    longitude: float,
+    timeout: Optional[float] = None,
+) -> Dict[str, Any]:
+    """
+    Fetch free, zero-key real-time PM2.5, PM10, US AQI, and wildfire smoke/dust
+    aerosols from Open-Meteo Air Quality API, with graceful offline fallback.
+    """
+    now = datetime.utcnow()
+    params = {
+        "latitude": round(latitude, 4),
+        "longitude": round(longitude, 4),
+        "current": "us_aqi,pm2_5,pm10,dust,aerosol_optical_depth",
+        "timezone": "America/Los_Angeles",
+    }
+    try:
+        resp = httpx.get(
+            OPEN_METEO_AIR_QUALITY_URL,
+            params=params,
+            timeout=timeout or min(config.live_data_timeout_seconds, 5.0),
+            follow_redirects=True,
+        )
+        resp.raise_for_status()
+        cur = resp.json().get("current") or {}
+        aqi = float(cur.get("us_aqi") or 32.0)
+        pm25 = float(cur.get("pm2_5") or 7.5)
+        pm10 = float(cur.get("pm10") or 14.0)
+        dust = float(cur.get("dust") or 2.0)
+        aod = float(cur.get("aerosol_optical_depth") or 0.12)
+        return {
+            "status": "live",
+            "source": "Open-Meteo Air Quality (zero-key)",
+            "latitude": latitude,
+            "longitude": longitude,
+            "fetched_at": now.isoformat(),
+            "us_aqi": round(aqi, 1),
+            "category": _aqi_category(aqi),
+            "pm2_5_ug_m3": round(pm25, 1),
+            "pm10_ug_m3": round(pm10, 1),
+            "dust_ug_m3": round(dust, 1),
+            "aerosol_optical_depth": round(aod, 3),
+        }
+    except Exception as exc:
+        logger.logger.warning("Open-Meteo Air Quality unavailable", error=str(exc))
+        return {
+            "status": "fallback",
+            "source": "Baseline California Air Quality Estimate",
+            "latitude": latitude,
+            "longitude": longitude,
+            "fetched_at": now.isoformat(),
+            "us_aqi": 38.0,
+            "category": "Good",
+            "pm2_5_ug_m3": 9.1,
+            "pm10_ug_m3": 16.4,
+            "dust_ug_m3": 3.2,
+            "aerosol_optical_depth": 0.14,
+        }
+
+
+def fetch_calfire_active_incidents(
+    timeout: Optional[float] = None,
+) -> Dict[str, Any]:
+    """
+    Fetch live California active wildfire incidents from the public CAL FIRE
+    GeoJSON API (zero API key required), with graceful offline fallback.
+    """
+    now = datetime.utcnow()
+    try:
+        resp = httpx.get(
+            CALFIRE_INCIDENTS_URL,
+            params={"inactive": "false"},
+            timeout=timeout or min(config.live_data_timeout_seconds, 6.0),
+            follow_redirects=True,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        features = payload.get("features") or []
+        incidents: List[Dict[str, Any]] = []
+        for feat in features:
+            props = feat.get("properties") or {}
+            geom = feat.get("geometry") or {}
+            coords = geom.get("coordinates") or []
+            if len(coords) < 2:
+                continue
+            lon, lat = float(coords[0]), float(coords[1])
+            if not (32.0 <= lat <= 42.5 and -125.0 <= lon <= -113.5):
+                continue
+            incidents.append({
+                "name": props.get("Name") or "Unnamed CAL FIRE Incident",
+                "county": props.get("County") or "California",
+                "acres": float(props.get("AcresBurned") or 0.0),
+                "percent_contained": float(props.get("PercentContained") or 0.0),
+                "started": props.get("Started") or "",
+                "is_active": bool(props.get("IsActive", True)),
+                "latitude": round(lat, 5),
+                "longitude": round(lon, 5),
+                "url": props.get("Url") or "",
+            })
+        return {
+            "status": "live",
+            "source": "CAL FIRE Public Incident GeoJSON",
+            "active_incidents": len(incidents),
+            "fetched_at": now.isoformat(),
+            "incidents": incidents,
+        }
+    except Exception as exc:
+        logger.logger.warning("CAL FIRE feed unavailable", error=str(exc))
+        return {
+            "status": "unavailable",
+            "source": "CAL FIRE Public Incident GeoJSON",
+            "error": str(exc),
+            "active_incidents": 0,
+            "fetched_at": now.isoformat(),
+            "incidents": [],
+        }

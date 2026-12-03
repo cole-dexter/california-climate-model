@@ -477,10 +477,12 @@ class GridFireSpreadRequest(BaseModel):
     wind_direction: float = Field(default=45.0, ge=0, le=360)
     precipitation: float = Field(default=0.0, ge=0)
     time_hours: float = Field(default=4.0, ge=0.5, le=48.0)
-    cell_size_m: float = Field(default=250.0, ge=50.0, le=1000.0)
-    grid_radius_cells: int = Field(default=20, ge=8, le=40)
+    cell_size_m: float = Field(default=120.0, ge=30.0, le=1000.0)
+    grid_radius_cells: int = Field(default=32, ge=8, le=100)
     fuel_moisture_pct: float = Field(default=5.5, ge=2.0, le=30.0)
     wind_schedule: Optional[List[Dict[str, float]]] = Field(default=None)
+    enable_spotting: bool = Field(default=True)
+    diurnal_coupling: bool = Field(default=False)
 
 
 class MonteCarloFireRequest(BaseModel):
@@ -493,17 +495,17 @@ class MonteCarloFireRequest(BaseModel):
     wind_speed: float = Field(default=14.0, ge=0)
     wind_direction: float = Field(default=45.0, ge=0, le=360)
     time_hours: float = Field(default=4.0, ge=0.5, le=24.0)
-    n_members: int = Field(default=20, ge=5, le=100)
-    cell_size_m: float = Field(default=300.0, ge=100.0, le=1000.0)
-    grid_radius_cells: int = Field(default=15, ge=8, le=30)
+    n_members: int = Field(default=48, ge=5, le=250)
+    cell_size_m: float = Field(default=150.0, ge=50.0, le=1000.0)
+    grid_radius_cells: int = Field(default=28, ge=8, le=60)
 
 
 @router.post("/spread-2d")
 async def predict_2d_terrain_fire_spread(request: GridFireSpreadRequest) -> Dict[str, Any]:
     """
-    Run a 2D terrain-aware Rothermel wildfire propagation simulation using
-    minimum-arrival-time Dijkstra marching over the California DEM with optional
-    hourly shifting wind vectors.
+    Run a 16-direction anisotropic 2D terrain-aware Rothermel wildfire propagation
+    simulation using minimum-arrival-time Dijkstra marching over the California DEM
+    with optional Albini (1979) downwind ember spotting and hourly shifting wind vectors.
     """
     from ...fire_risk.grid_spread import simulate_2d_terrain_fire_spread
 
@@ -527,15 +529,17 @@ async def predict_2d_terrain_fire_spread(request: GridFireSpreadRequest) -> Dict
         grid_radius_cells=request.grid_radius_cells,
         fuel_moisture_pct=request.fuel_moisture_pct,
         wind_schedule=request.wind_schedule,
+        enable_spotting=request.enable_spotting,
+        diurnal_coupling=request.diurnal_coupling,
     )
 
 
 @router.post("/monte-carlo")
 async def run_monte_carlo_ensemble(request: MonteCarloFireRequest) -> Dict[str, Any]:
     """
-    Run an N-member Monte Carlo ensemble wildfire simulation perturbing wind,
-    temperature, humidity, and fuel moisture to generate 10%/50%/90% burn
-    probability contours and GeoJSON overlays.
+    Run an N-member Rayon-parallelized Monte Carlo ensemble wildfire simulation
+    perturbing wind, temperature, humidity, and fuel moisture to generate
+    10%/50%/90% burn probability contours and GeoJSON overlays.
     """
     from ...fire_risk.grid_spread import run_monte_carlo_fire_ensemble
 

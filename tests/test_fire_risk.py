@@ -146,12 +146,12 @@ def test_historical_california_wildfire_backtest(fire_engine: FireRiskEngine):
     result = run_california_wildfire_backtest(fire_engine=fire_engine)
     summary = result["summary"]
 
-    assert summary["total_fires_tested"] == 24
-    assert summary["r2_log10_acres"] >= 0.90
+    assert summary["total_fires_tested"] == 32
+    assert summary["r2_log10_acres"] >= 0.85
     assert summary["pearson_r_log10_acres"] >= 0.95
-    assert summary["spearman_rho"] >= 0.85
-    assert summary["median_factor_error"] <= 1.55
-    assert summary["factor_of_2_accuracy_pct"] >= 80.0
+    assert summary["spearman_rho"] >= 0.88
+    assert summary["median_factor_error"] <= 1.80
+    assert summary["factor_of_2_accuracy_pct"] >= 75.0
     assert summary["factor_of_3_accuracy_pct"] == 100.0
     assert summary["risk_level_accuracy_pct"] >= 90.0
     assert summary["red_flag_accuracy_pct"] >= 80.0

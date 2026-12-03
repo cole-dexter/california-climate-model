@@ -34,17 +34,27 @@ _VEG_ORDER: Tuple[str, ...] = (
 )
 
 
-# 8-connected neighbor offsets: (drow, dcol, distance_multiplier, bearing_deg)
-# row increases southward (north->south), col increases eastward (west->east)
+# 16-connected anisotropic neighbor offsets: (drow, dcol, distance_multiplier, bearing_deg)
+# Includes 8 cardinal/diagonal moves + 8 knight's moves (22.5-deg angular resolution)
+# to eliminate octagonal grid distortion on elongated wind-driven fires.
+_SQRT5 = math.sqrt(5.0)
 _NEIGHBORS: List[Tuple[int, int, float, float]] = [
-    (-1, 0, 1.0, 0.0),            # N
-    (-1, 1, math.sqrt(2), 45.0),  # NE
-    (0, 1, 1.0, 90.0),            # E
-    (1, 1, math.sqrt(2), 135.0),  # SE
-    (1, 0, 1.0, 180.0),           # S
-    (1, -1, math.sqrt(2), 225.0), # SW
-    (0, -1, 1.0, 270.0),          # W
-    (-1, -1, math.sqrt(2), 315.0),# NW
+    (-1, 0, 1.0, 0.0),               # N
+    (-2, 1, _SQRT5, 26.565051),      # NNE
+    (-1, 1, math.sqrt(2), 45.0),     # NE
+    (-1, 2, _SQRT5, 63.434949),      # ENE
+    (0, 1, 1.0, 90.0),               # E
+    (1, 2, _SQRT5, 116.565051),      # ESE
+    (1, 1, math.sqrt(2), 135.0),     # SE
+    (2, 1, _SQRT5, 153.434949),      # SSE
+    (1, 0, 1.0, 180.0),              # S
+    (2, -1, _SQRT5, 206.565051),     # SSW
+    (1, -1, math.sqrt(2), 225.0),    # SW
+    (1, -2, _SQRT5, 243.434949),     # WSW
+    (0, -1, 1.0, 270.0),             # W
+    (-1, -2, _SQRT5, 296.565051),    # WNW
+    (-1, -1, math.sqrt(2), 315.0),   # NW
+    (-2, -1, _SQRT5, 333.434949),    # NNW
 ]
 
 
@@ -54,39 +64,53 @@ def _build_spread_table(
     fuel_moisture_pct: float,
     time_hours: float,
     wind_schedule: Optional[List[Dict[str, float]]] = None,
-) -> Tuple[List[Tuple[float, float, float, float, float]], int]:
-    """Precompute (r_head, lb, heading_deg, intensity_kw_m, flame_m) for each (hour, veg)."""
-    n_hours = max(1, int(math.ceil(time_hours))) if wind_schedule else 1
-    table: List[Tuple[float, float, float, float, float]] = []
+    diurnal_coupling: bool = False,
+) -> Tuple[List[Tuple[float, float, float, float, float, float]], int]:
+    """Precompute (r_head, lb, heading_deg, intensity_kw_m, flame_m, spotting_m) for each (hour, veg)."""
+    n_hours = max(1, int(math.ceil(time_hours))) if (wind_schedule or diurnal_coupling) else 1
+    table: List[Tuple[float, float, float, float, float, float]] = []
 
     for hr_idx in range(n_hours):
+        ws = conditions.wind_speed
+        wd = conditions.wind_direction
+        temp = conditions.temperature
+        rh = conditions.humidity
+        fm = fuel_moisture_pct
+
         if wind_schedule:
             chosen = wind_schedule[0]
             for entry in wind_schedule:
                 if entry.get("hour", 0) <= hr_idx:
                     chosen = entry
-            ws = float(chosen.get("wind_speed", conditions.wind_speed))
-            wd = float(chosen.get("wind_direction", conditions.wind_direction))
-            c_hr = AtmosphericConditions(
-                temperature=conditions.temperature,
-                humidity=conditions.humidity,
-                pressure=conditions.pressure,
-                wind_speed=ws,
-                wind_direction=wd,
-                precipitation=conditions.precipitation,
-                cloud_cover=conditions.cloud_cover,
-                visibility=conditions.visibility,
-                uv_index=conditions.uv_index,
-            )
-        else:
-            c_hr = conditions
+            ws = float(chosen.get("wind_speed", ws))
+            wd = float(chosen.get("wind_direction", wd))
+        elif diurnal_coupling and n_hours > 1:
+            # Diurnal fire-weather cycle starting at 13:00 peak afternoon burning
+            # Afternoon peak (h=0..4) -> evening moderation (h=5..12)
+            phase = math.cos(2.0 * math.pi * (hr_idx - 2.0) / 24.0)
+            temp = conditions.temperature + 2.8 * (phase - 0.85)
+            rh = max(5.0, min(92.0, conditions.humidity - 6.5 * (phase - 0.85)))
+            ws = max(1.0, conditions.wind_speed * (0.88 + 0.14 * phase))
+            fm = max(2.5, min(22.0, fuel_moisture_pct - 1.2 * (phase - 0.85)))
+
+        c_hr = AtmosphericConditions(
+            temperature=temp,
+            humidity=rh,
+            pressure=conditions.pressure,
+            wind_speed=ws,
+            wind_direction=wd,
+            precipitation=conditions.precipitation,
+            cloud_cover=conditions.cloud_cover,
+            visibility=conditions.visibility,
+            uv_index=conditions.uv_index,
+        )
 
         for veg in _VEG_ORDER:
             res = calculate_rothermel_spread(
                 ignition_point,
                 c_hr,
                 veg if veg in ROTHERMEL_FUEL_MODELS else "chaparral",
-                fuel_moisture_pct=fuel_moisture_pct,
+                fuel_moisture_pct=fm,
                 slope_deg=0.0,
                 time_hours=1.0,
             )
@@ -96,6 +120,7 @@ def _build_spread_table(
                 float(res["spread_bearing_deg"]),
                 float(res["byram_intensity_kw_m"]),
                 float(res["flame_length_m"]),
+                float(res.get("spotting_distance_m", 0.0)),
             ))
 
     return table, n_hours
@@ -105,23 +130,31 @@ def simulate_2d_terrain_fire_spread(
     ignition_point: GeographicPoint,
     conditions: AtmosphericConditions,
     time_hours: float = 6.0,
-    cell_size_m: float = 250.0,
-    grid_radius_cells: int = 24,
+    cell_size_m: float = 150.0,
+    grid_radius_cells: int = 32,
     fuel_moisture_pct: float = 6.0,
     wind_schedule: Optional[List[Dict[str, float]]] = None,
     use_rust: bool = True,
+    enable_spotting: bool = True,
+    diurnal_coupling: bool = False,
 ) -> Dict[str, Any]:
     """
-    Run a 2D terrain-aware Rothermel wildfire propagation simulation using
-    minimum-arrival-time Dijkstra marching on a (2R+1) x (2R+1) grid.
+    Run a 16-direction anisotropic 2D terrain-aware Rothermel wildfire propagation
+    simulation using minimum-arrival-time Dijkstra marching on a (2R+1) x (2R+1) grid,
+    with optional Albini (1979) downwind ember spotting jumps and diurnal weather coupling.
 
     Uses the native Rust PyO3 kernel (`_ca_climate_core`) when available for
-    ~30-100x faster terrain & Dijkstra execution, falling back seamlessly to
+    ~25-100x faster terrain & Dijkstra execution, falling back seamlessly to
     pure Python otherwise.
     """
     if use_rust and RUST_CORE_AVAILABLE and _rust_core is not None:
         spread_table, n_hours = _build_spread_table(
-            ignition_point, conditions, fuel_moisture_pct, time_hours, wind_schedule
+            ignition_point,
+            conditions,
+            fuel_moisture_pct,
+            time_hours,
+            wind_schedule,
+            diurnal_coupling=diurnal_coupling,
         )
         return dict(
             _rust_core.simulate_2d_dijkstra(
@@ -132,6 +165,7 @@ def simulate_2d_terrain_fire_spread(
                 int(grid_radius_cells),
                 spread_table,
                 n_hours,
+                bool(enable_spotting),
             )
         )
 
@@ -324,9 +358,9 @@ def run_monte_carlo_fire_ensemble(
     ignition_point: GeographicPoint,
     base_conditions: AtmosphericConditions,
     time_hours: float = 6.0,
-    n_members: int = 25,
-    cell_size_m: float = 300.0,
-    grid_radius_cells: int = 18,
+    n_members: int = 48,
+    cell_size_m: float = 150.0,
+    grid_radius_cells: int = 28,
     seed: int = 42,
     use_rust: bool = True,
 ) -> Dict[str, Any]:
@@ -342,7 +376,7 @@ def run_monte_carlo_fire_ensemble(
     rng = np.random.default_rng(seed)
 
     if use_rust and RUST_CORE_AVAILABLE and _rust_core is not None:
-        member_tables: List[List[Tuple[float, float, float, float, float]]] = []
+        member_tables: List[List[Tuple[float, float, float, float, float, float]]] = []
         for _ in range(n_members):
             ws = max(0.5, base_conditions.wind_speed * float(rng.normal(1.0, 0.22)))
             wd = (base_conditions.wind_direction + float(rng.normal(0.0, 22.0))) % 360.0

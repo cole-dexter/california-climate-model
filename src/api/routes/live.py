@@ -138,6 +138,36 @@ async def get_live_usgs_elevation(
     return fetch_usgs_elevation(latitude, longitude)
 
 
+@router.get("/point-weather/{latitude}/{longitude}")
+async def get_live_point_weather(
+    latitude: float = Path(..., ge=-90, le=90),
+    longitude: float = Path(..., ge=-180, le=180),
+) -> Dict[str, Any]:
+    """Fetch free zero-key real-time Open-Meteo HRRR/GFS weather and 7-day fire-weather outlook."""
+    from ...data_ingestion.live_feeds import fetch_open_meteo_point_weather
+
+    return fetch_open_meteo_point_weather(latitude, longitude)
+
+
+@router.get("/air-quality/{latitude}/{longitude}")
+async def get_live_air_quality(
+    latitude: float = Path(..., ge=-90, le=90),
+    longitude: float = Path(..., ge=-180, le=180),
+) -> Dict[str, Any]:
+    """Fetch free zero-key real-time PM2.5, PM10, US AQI, and smoke aerosols from Open-Meteo."""
+    from ...data_ingestion.live_feeds import fetch_open_meteo_air_quality
+
+    return fetch_open_meteo_air_quality(latitude, longitude)
+
+
+@router.get("/calfire-incidents")
+async def get_live_calfire_incidents() -> Dict[str, Any]:
+    """Fetch live active California wildfire incidents from the public CAL FIRE GeoJSON feed."""
+    from ...data_ingestion.live_feeds import fetch_calfire_active_incidents
+
+    return fetch_calfire_active_incidents()
+
+
 @router.post("/alerts/test")
 async def send_test_homelab_alert(request: TestAlertRequest) -> Dict[str, Any]:
     """Send a test notification to configured homelab webhooks (ntfy / Discord / Home Assistant)."""

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Compass, Layers, Wind } from "lucide-react";
-import { SnapshotPoint, Station } from "@/lib/api";
+import { CalFireIncident, SnapshotPoint, SpotFire, Station } from "@/lib/api";
 
 export type BasemapId = "dark" | "satellite" | "terrain";
 export type HeatmapMetric = "temperature_c" | "vpd_kpa" | "humidity_pct" | "off";
@@ -17,6 +17,8 @@ interface ObservatoryMapProps {
   windSpeedMs: number;
   windDirDeg: number;
   fireGeoJsonLayers: Array<{ id: string; data: any; fill: string; stroke: string; opacity: number }>;
+  spotFires?: SpotFire[];
+  calfireIncidents?: CalFireIncident[];
   onMapClick: (lat: number, lon: number) => void;
 }
 
@@ -152,6 +154,8 @@ export function ObservatoryMap({
   windSpeedMs,
   windDirDeg,
   fireGeoJsonLayers,
+  spotFires = [],
+  calfireIncidents = [],
   onMapClick,
 }: ObservatoryMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -159,6 +163,7 @@ export function ObservatoryMap({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
   const stationMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const calfireMarkersRef = useRef<maplibregl.Marker[]>([]);
 
   const [basemap, setBasemap] = useState<BasemapId>("dark");
   const [pitch3D, setPitch3D] = useState(false);
@@ -297,6 +302,91 @@ export function ObservatoryMap({
       });
     }
   }, [fireGeoJsonLayers, styleVersion]);
+
+  // Render 2D Albini (1979) downwind ember spotting trajectories & landing points
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+
+    for (const id of ["spot-lines-layer", "spot-dots-layer"]) {
+      if (map.getLayer(id)) map.removeLayer(id);
+    }
+    for (const src of ["spot-lines-src", "spot-dots-src"]) {
+      if (map.getSource(src)) map.removeSource(src);
+    }
+
+    if (!spotFires.length) return;
+
+    const lineFeatures = spotFires.map((s) => ({
+      type: "Feature",
+      properties: { distance_m: s.distance_m, arrival_hours: s.arrival_hours },
+      geometry: {
+        type: "LineString",
+        coordinates: [
+          [s.src_lon, s.src_lat],
+          [s.lon, s.lat],
+        ],
+      },
+    }));
+
+    const pointFeatures = spotFires.map((s) => ({
+      type: "Feature",
+      properties: { distance_m: s.distance_m, arrival_hours: s.arrival_hours },
+      geometry: { type: "Point", coordinates: [s.lon, s.lat] },
+    }));
+
+    map.addSource("spot-lines-src", {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: lineFeatures } as any,
+    });
+    map.addSource("spot-dots-src", {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: pointFeatures } as any,
+    });
+
+    map.addLayer({
+      id: "spot-lines-layer",
+      type: "line",
+      source: "spot-lines-src",
+      paint: {
+        "line-color": "#fbbf24",
+        "line-width": 1.5,
+        "line-dasharray": [2, 2],
+        "line-opacity": 0.85,
+      },
+    });
+    map.addLayer({
+      id: "spot-dots-layer",
+      type: "circle",
+      source: "spot-dots-src",
+      paint: {
+        "circle-radius": 4,
+        "circle-color": "#f59e0b",
+        "circle-stroke-color": "#fef3c7",
+        "circle-stroke-width": 1.5,
+      },
+    });
+  }, [spotFires, styleVersion]);
+
+  // Render live CAL FIRE active wildfire incident markers
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    calfireMarkersRef.current.forEach((m) => m.remove());
+    calfireMarkersRef.current = calfireIncidents.map((inc) => {
+      const el = document.createElement("div");
+      el.className =
+        "h-3 w-3 cursor-pointer rounded-full border-2 border-red-200 bg-red-600 shadow-sm hover:scale-125 transition-transform";
+      el.title = `CAL FIRE: ${inc.name} (${inc.county}) — ${inc.acres.toLocaleString()} ac (${inc.percent_contained}% contained)`;
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onMapClick(inc.latitude, inc.longitude);
+      });
+      return new maplibregl.Marker({ element: el })
+        .setLngLat([inc.longitude, inc.latitude])
+        .addTo(map);
+    });
+  }, [calfireIncidents]);
 
   // Animated Wind Particle Streamlines Canvas Overlay
   useEffect(() => {

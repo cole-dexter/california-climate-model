@@ -156,7 +156,7 @@ export function BacktestView({ data, loading, onSelectFire }: BacktestViewProps)
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Observed vs. Predicted Burned Area (24 California Wildfires, 2003–2025)</CardTitle>
+            <CardTitle>Observed vs. Predicted Burned Area ({s.total_fires_tested} California Wildfires, 2003–2025)</CardTitle>
             <Badge variant="default">Click any fire to inspect on map</Badge>
           </CardHeader>
           <CardContent>

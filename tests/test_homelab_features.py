@@ -182,9 +182,22 @@ def test_new_homelab_api_endpoints():
     assert client.post("/api/v1/live/alerts/test", json={"severity": "high"}).status_code == 200
     assert client.get("/api/v1/live/alerts/history").status_code == 200
 
+    # Zero-key Open-Meteo point weather, Air Quality, and CAL FIRE feeds (offline-safe)
+    r_pw = client.get("/api/v1/live/point-weather/34.14/-118.80")
+    assert r_pw.status_code == 200
+    assert len(r_pw.json()["outlook_7d"]) == 7
+
+    r_aq = client.get("/api/v1/live/air-quality/34.14/-118.80")
+    assert r_aq.status_code == 200
+    assert "us_aqi" in r_aq.json() and "pm2_5_ug_m3" in r_aq.json()
+
+    r_cf = client.get("/api/v1/live/calfire-incidents")
+    assert r_cf.status_code == 200
+    assert "incidents" in r_cf.json()
+
 
 def test_rust_python_numerical_parity():
-    """Verify Rust PyO3 + Rayon kernel produces exact parity with pure Python reference."""
+    """Verify Rust 16-dir PyO3 + Rayon kernel produces exact parity with pure Python reference."""
     from src.fire_risk.grid_spread import RUST_CORE_AVAILABLE
 
     if not RUST_CORE_AVAILABLE:
@@ -198,14 +211,25 @@ def test_rust_python_numerical_parity():
     )
 
     py_2d = simulate_2d_terrain_fire_spread(
-        malibu, cond, time_hours=4.0, cell_size_m=150.0, grid_radius_cells=20, use_rust=False
+        malibu, cond, time_hours=4.0, cell_size_m=150.0, grid_radius_cells=20,
+        use_rust=False, enable_spotting=False,
     )
     rs_2d = simulate_2d_terrain_fire_spread(
-        malibu, cond, time_hours=4.0, cell_size_m=150.0, grid_radius_cells=20, use_rust=True
+        malibu, cond, time_hours=4.0, cell_size_m=150.0, grid_radius_cells=20,
+        use_rust=True, enable_spotting=False,
     )
     assert rs_2d["engine"] == "rust_pyo3"
+    assert rs_2d["directions"] == 16
     assert rs_2d["burned_cells"] == py_2d["burned_cells"]
     assert abs(rs_2d["burned_area_acres"] - py_2d["burned_area_acres"]) < 0.05
+
+    # Verify 2D Albini ember spotting jumps activate under extreme wind
+    rs_spot = simulate_2d_terrain_fire_spread(
+        malibu, cond, time_hours=4.0, cell_size_m=120.0, grid_radius_cells=28,
+        use_rust=True, enable_spotting=True,
+    )
+    assert "spot_fires" in rs_spot
+    assert rs_spot["compute_time_ms"] >= 0.0
 
     py_mc = run_monte_carlo_fire_ensemble(
         malibu, cond, time_hours=3.0, n_members=10, cell_size_m=200.0, grid_radius_cells=14, use_rust=False

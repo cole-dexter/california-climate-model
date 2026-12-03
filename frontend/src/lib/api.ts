@@ -82,7 +82,29 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
   return res.json();
 }
 
+export interface SpotFire {
+  src_lat: number;
+  src_lon: number;
+  lat: number;
+  lon: number;
+  arrival_hours: number;
+  distance_m: number;
+}
+
+export interface CalFireIncident {
+  name: string;
+  county: string;
+  acres: number;
+  percent_contained: number;
+  started: string;
+  is_active: boolean;
+  latitude: number;
+  longitude: number;
+  url: string;
+}
+
 export const api = {
+  status: () => getJson<any>("/api/v1/status"),
   stations: () => getJson<{ stations: Station[] }>("/api/v1/climate/stations"),
   statewideSnapshot: (scenario: string, month: number) =>
     getJson<{ points: SnapshotPoint[] }>(
@@ -113,6 +135,11 @@ export const api = {
   liveAlerts: () => getJson<any>("/api/v1/live/alerts"),
   liveWildfires: () => getJson<any>("/api/v1/live/wildfires"),
   liveObservations: () => getJson<any>("/api/v1/live/observations"),
+  livePointWeather: (lat: number, lon: number) =>
+    getJson<any>(`/api/v1/live/point-weather/${lat}/${lon}`),
+  liveAirQuality: (lat: number, lon: number) =>
+    getJson<any>(`/api/v1/live/air-quality/${lat}/${lon}`),
+  liveCalfireIncidents: () => getJson<{ incidents: CalFireIncident[]; status: string }>("/api/v1/live/calfire-incidents"),
   alertHistory: () => getJson<any>("/api/v1/live/alerts/history"),
   sendTestAlert: () => postJson<any>("/api/v1/live/alerts/test", { severity: "high" }),
 };
