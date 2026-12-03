@@ -112,8 +112,31 @@ Pre-built multi-arch (`amd64` + `arm64`) container images are published automati
 docker pull ghcr.io/cole-dexter/california-climate-model:latest
 ```
 
-### 4. Kubernetes & Proxmox k3s Deployment
+### 4. Monitored Alert Addresses, Smart-Home & Notifications
 
+Configure custom California addresses (e.g. Home, Cabin, Family) in `/dashboard` → **Homelab & Live Feeds** (or via `/api/v1/monitors`). Each address is geocoded with zero-key **OpenStreetMap Nominatim** and starts with incident-specific default alert ranges (all customizable per address):
+
+| Incident Type | Default Range | Purpose |
+| :--- | :---: | :--- |
+| **Active Wildfire (CAL FIRE / NIFC)** | **`25 miles`** | Early evacuation prep for fast-moving Santa Ana / Diablo wind runs |
+| **Red Flag Warning / Extreme Fire Weather** | **`35 miles`** | County/basin-scale offshore wind & critical fire-weather hazards |
+| **Wildfire Smoke / Air Quality** | **`50 miles`** (`US AQI ≥ 100`) | Downwind PM2.5 smoke plume alerts |
+| **Heat Dome / Atmospheric River** | **`30 miles`** | Mesoscale storm & extreme heat corridors |
+
+**Supported Notification & Smart-Home Channels** (configure in `.env` — see [`env.example`](env.example)):
+- **Home Assistant**: Native REST `notify.*` integration with **iOS/Android Critical Alerts** (bypasses Do Not Disturb on `extreme` severity) + `california_climate_alert` event bus. Ready-to-paste automation blueprint in [`integrations/home-assistant/california_climate_automations.yaml`](integrations/home-assistant/california_climate_automations.yaml).
+- **Apple HomeKit (Homebridge Plugin)**: Zero-dependency plugin in [`integrations/homebridge-california-climate/`](integrations/homebridge-california-climate/README.md) exposing each monitored address in Apple Home as a native **Smoke Sensor**, **Air Quality Sensor (PM2.5)**, **Temperature/Humidity Sensor**, and **Red Flag Warning Sensor**.
+- **ntfy, Discord & Slack**: Self-hosted or `ntfy.sh` push alerts, Discord rich embeds, and Slack Block Kit cards.
+- **Apprise Universal Router**: Set `APPRISE_URLS` to route alerts to **80+ services** (Telegram, Pushover, Gotify, Email/SMTP, Matrix, Signal, etc.) in one line.
+
+### 5. Optional Local Rust Kernel Build & Kubernetes / Proxmox k3s
+
+- **Rust Compute Kernel (optional locally; auto-built in Docker)**:
+  ```bash
+  pip install maturin
+  maturin build --release --manifest-path rust_core/Cargo.toml -i python3
+  pip install --force-reinstall rust_core/target/wheels/ca_climate_core-*.whl
+  ```
 - **Standard Kubernetes**: See [`k8s/`](k8s/) and run `./k8s/deploy.sh`.
 - **Proxmox k3s**: See [`proxmox/INSTALLATION_GUIDE.md`](proxmox/INSTALLATION_GUIDE.md) and [`proxmox/README.md`](proxmox/README.md).
 
@@ -121,65 +144,52 @@ docker pull ghcr.io/cole-dexter/california-climate-model:latest
 
 ## API Reference
 
-### Live Government Feeds & Homelab Alerting (`/api/v1/live`)
+### Monitored Alert Addresses (`/api/v1/monitors`)
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/v1/live/observations` | Live NOAA/NWS METAR observations for California stations (`?persist=true` updates DB & daily FWI) |
-| `GET` | `/api/v1/live/alerts` | Live NWS active California alerts (Red Flag Warnings, Heat Advisories, Wind/Flood) |
+| `GET` | `/api/v1/monitors/defaults` | Recommended incident-specific default alert ranges & rationale |
+| `GET` | `/api/v1/monitors` | List all saved monitored addresses & radius preferences |
+| `POST` | `/api/v1/monitors` | Add a monitored address (auto-geocodes via zero-key OSM Nominatim) |
+| `PATCH` | `/api/v1/monitors/{id}` | Update wildfire/Red Flag/smoke/heat radii, AQI threshold, or enabled state |
+| `DELETE` | `/api/v1/monitors/{id}` | Remove a monitored address |
+| `POST` | `/api/v1/monitors/{id}/evaluate` | Evaluate active threats for one address (`?send_notifications=true`) |
+| `POST` | `/api/v1/monitors/evaluate-all` | Sweep all enabled addresses (ideal for Home Assistant / Homebridge / cron) |
+
+### Live Zero-Key Feeds & Homelab Alerting (`/api/v1/live`)
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/live/point-weather/{lat}/{lon}` | Live Open-Meteo HRRR/GFS weather & 7-day fire-weather outlook |
+| `GET` | `/api/v1/live/air-quality/{lat}/{lon}` | Live Open-Meteo US AQI, PM2.5, PM10, dust & smoke aerosols |
+| `GET` | `/api/v1/live/calfire-incidents` | Live active California wildfires from CAL FIRE Public GeoJSON |
+| `GET` | `/api/v1/live/observations` | Live NOAA/NWS METAR observations (`?persist=true` updates DB & daily FWI) |
+| `GET` | `/api/v1/live/alerts` | Live NWS active California alerts (Red Flag Warnings, Heat, Wind, Flood) |
 | `GET` | `/api/v1/live/wildfires` | Live active California wildfires from NIFC WFIGS |
 | `GET` | `/api/v1/live/elevation/{lat}/{lon}` | Live USGS 3DEP terrain elevation (with analytical DEM fallback) |
-| `POST` | `/api/v1/live/alerts/test` | Send a test notification to configured ntfy / Discord / Home Assistant webhooks |
+| `GET` | `/api/v1/live/alerts/channels` | List all configured notification channels (HA, ntfy, Discord, Slack, Apprise) |
+| `POST` | `/api/v1/live/alerts/test` | Send a test notification to all configured channels |
 | `GET` | `/api/v1/live/alerts/history` | Retrieve persisted homelab alert audit log |
 
 ### Climate, Replays & Distributed Tiling (`/api/v1/climate`)
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/v1/climate/current/{lat}/{lon}` | Full atmospheric physics diagnostics (VPD, wet-bulb, $\theta$, $\theta_e$, LCL, solar GHI, FAO-56 $ET_0$, heat flux, stability, DEM slope/aspect) |
+| `GET` | `/api/v1/climate/current/{lat}/{lon}` | Full atmospheric physics diagnostics (VPD, wet-bulb, $\theta$, $\theta_e$, LCL, solar GHI, FAO-56 $ET_0$, DEM slope/aspect) |
 | `GET` | `/api/v1/climate/forecast/{lat}/{lon}` | Temporally coherent hourly forecast (`?hours=24&scenario=santa_ana`) |
-| `GET` | `/api/v1/climate/replays` | List historical California extreme event replay benchmarks |
+| `GET` | `/api/v1/climate/compare-scenarios/{lat}/{lon}` | Side-by-side Baseline vs. Santa Ana vs. Heat Dome vs. CMIP6 SSP2-4.5/SSP5-8.5 |
+| `GET` | `/api/v1/climate/elevation-profile/{lat}/{lon}` | Downwind 12 km California DEM elevation & vegetation cross-section |
 | `GET` | `/api/v1/climate/replays/{event_id}` | Replay `camp_fire_2018`, `woolsey_fire_2018`, `august_complex_2020`, or `atmospheric_river_2023` |
-| `GET` | `/api/v1/climate/climate-zones` | All 8 NOAA-calibrated California climate zones |
-| `GET` | `/api/v1/climate/stations` | 14 California NOAA stations with 1991–2020 climate normals |
-| `GET` | `/api/v1/climate/scenarios` | Supported synoptic events & CMIP6 projection scenarios |
 | `GET` | `/api/v1/climate/statewide-snapshot` | California-masked gridded surface weather snapshot |
 | `POST` | `/api/v1/climate/simulate-tiled` | Parallel Celery chord tile fan-out across multi-node homelab workers |
 
-### Wildfire Risk, 2D Spread & Monte Carlo (`/api/v1/fire-risk`)
+### Wildfire Risk, 16-Dir 2D Spread, Monte Carlo & Backtest (`/api/v1/fire-risk`)
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/fire-risk/fwi/{lat}/{lon}` | Scenario-aware Canadian FWI, Fosberg FFWI, HDW, Red Flag Warning & ML ensemble risk |
 | `GET` | `/api/v1/fire-risk/fwi-history/{station_id}` | Persisted day-over-day stateful Canadian FWI history from PostgreSQL/SQLite |
-| `GET` | `/api/v1/fire-risk/quick-assessment/{lat}/{lon}` | Immediate wildfire risk assessment for custom weather parameters |
-| `POST` | `/api/v1/fire-risk/spread-immediate` | Immediate Rothermel (1972) elliptical spread, Byram intensity, flame length & GeoJSON perimeter |
-| `POST` | `/api/v1/fire-risk/spread-2d` | 2D terrain-aware cellular Rothermel spread with hourly shifting wind schedules & GeoJSON |
-| `POST` | `/api/v1/fire-risk/monte-carlo` | N-member Monte Carlo ensemble burn-probability contours (10%, 50%, 90% GeoJSON) |
-| `GET` | `/api/v1/fire-risk/vegetation-types` | California vegetation & Scott & Burgan (2005) fuel models |
-| `GET` | `/api/v1/fire-risk/history` | Historical CAL FIRE wildfire incidents & annual statistics (2017–2024) |
+| `POST` | `/api/v1/fire-risk/spread-immediate` | Dead+Live Rothermel + Van Wagner Crown Fire + Albini Spotting & GeoJSON perimeter |
+| `POST` | `/api/v1/fire-risk/spread-2d` | Rust-accelerated 16-dir 2D terrain Dijkstra spread, ember spotting & hourly isochrones |
+| `POST` | `/api/v1/fire-risk/monte-carlo` | Rayon-parallelized N-member Monte Carlo burn-probability contours (10%, 50%, 90% GeoJSON) |
+| `GET` | `/api/v1/fire-risk/backtest` | 32-fire historical California wildfire backtest (2003–2025) with per-regime accuracy |
 | `GET` | `/api/v1/fire-risk/model-info` | ML ensemble validation metrics ($R^2$, RMSE) & feature list |
-
-### Example Requests
-
-```bash
-# Atmospheric diagnostics for Lake Tahoe under an Atmospheric River
-curl "http://localhost:8000/api/v1/climate/current/39.32/-120.14?scenario=atmospheric_river"
-
-# Fire Weather Index under Santa Ana conditions in Southern California
-curl "http://localhost:8000/api/v1/fire-risk/fwi/34.1408/-118.8062?scenario=santa_ana&month=10&days_since_rain=40"
-
-# Rothermel elliptical fire spread with GeoJSON perimeter
-curl -X POST "http://localhost:8000/api/v1/fire-risk/spread-immediate" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "ignition_latitude": 34.1408,
-    "ignition_longitude": -118.8062,
-    "temperature": 34.0,
-    "humidity": 11.0,
-    "wind_speed": 15.0,
-    "wind_direction": 45.0,
-    "vegetation_type": "chaparral",
-    "time_hours": 6.0
-  }'
-```
 
 ---
 
@@ -188,28 +198,24 @@ curl -X POST "http://localhost:8000/api/v1/fire-risk/spread-immediate" \
 ```text
 california-climate-model/
 ├── src/
-│   ├── api/                    # FastAPI app, middleware, routes & /dashboard UI
-│   │   ├── main.py
-│   │   ├── middleware.py       # Structured logging & Prometheus metrics
-│   │   ├── routes/             # climate, fire_risk, health, metrics, tasks
-│   │   └── static/dashboard.html
-│   ├── climate/                # Core climate & atmospheric physics
-│   │   ├── atmospheric_physics.py
-│   │   ├── geography.py        # CA state polygon, analytical DEM, 8 climate zones
-│   │   ├── models.py           # Pydantic v2 models & derived thermodynamics
-│   │   └── weather_engine.py   # AR(1) forecasts, synoptic events & CMIP6 scenarios
-│   ├── fire_risk/              # Wildfire science & behavior
-│   │   ├── fire_indices.py     # Van Wagner FWI, Fosberg FFWI, HDW, Rothermel spread
-│   │   └── fire_risk_engine.py # Risk assessment & physics-informed ML ensemble
-│   ├── workers/                # Distributed Celery workers (climate, fire_risk, data)
-│   ├── utils/                  # Pydantic Settings config, structlog, Prometheus
+│   ├── api/                    # FastAPI app, middleware & routes (climate, fire_risk, live, monitors, tasks)
+│   ├── climate/                # Atmospheric physics, analytical CA DEM, 8 zones, AR(1) & CMIP6 engine, replays
+│   ├── fire_risk/              # Canadian FWI, Dead+Live Rothermel, Van Wagner Crown Fire, 2D spread & 32-fire backtest
+│   ├── data_ingestion/         # Zero-key Open-Meteo, CAL FIRE, NOAA/NWS, NIFC WFIGS & USGS 3DEP feeds
+│   ├── db/                     # SQLAlchemy 2.0 ORM (PostgreSQL / SQLite) for FWI state, alerts & monitored addresses
+│   ├── workers/                # Distributed Celery workers & chord tile fan-out
+│   ├── utils/                  # Multi-channel alerting (HA, ntfy, Discord, Slack, Apprise), geocoder & Prometheus
 │   └── cli.py                  # Standalone Click CLI
-├── data/                       # NOAA 1991-2020 station normals & CAL FIRE history
-├── tests/                      # Unit, scientific validation & API integration tests
-├── docker/                     # Entrypoint, Prometheus & Grafana provisioning
-├── k8s/                        # Standard Kubernetes manifests
-├── proxmox/                    # Proxmox k3s deployment guides & scripts
-└── .github/workflows/ci.yml    # GitHub Actions CI (Python 3.10-3.12)
+├── rust_core/                  # Native Rust (PyO3 + Rayon) 16-dir Dijkstra, 2D spotting & DEM acceleration kernel
+├── frontend/                   # React + TypeScript + Tailwind + shadcn/ui + MapLibre GL JS + Apache ECharts Observatory
+├── integrations/
+│   ├── homebridge-california-climate/  # Apple HomeKit / Homebridge dynamic platform plugin
+│   └── home-assistant/                 # Home Assistant Critical Alert & automation YAML blueprint
+├── data/                       # NOAA 1991-2020 normals & 32-fire historical California wildfire benchmarks
+├── tests/                      # 30 unit, scientific validation, Rust parity & API integration tests
+├── docker/                     # Entrypoint, Prometheus & auto-provisioned Grafana dashboards
+├── k8s/ & proxmox/             # Kubernetes manifests & Proxmox k3s deployment guides
+└── .github/workflows/          # CI tests + native amd64/arm64 multi-arch GHCR Docker publishing
 ```
 
 ---
