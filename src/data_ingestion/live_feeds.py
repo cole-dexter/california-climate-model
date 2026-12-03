@@ -424,12 +424,12 @@ def fetch_open_meteo_point_weather(
         logger.logger.warning("Open-Meteo unavailable, using local physics fallback", error=str(exc))
         engine = WeatherSimulationEngine()
         pt = GeographicPoint(latitude, longitude, CaliforniaGeography.estimate_elevation(latitude, longitude))
-        cond = engine.generate_atmospheric_conditions(pt, now, scenario="baseline")
+        cond = engine.simulate_weather_conditions(pt, now, scenario="baseline")
         cur_fwi = evaluate_fire_weather_indices(cond, month=now.month, days_since_rain=18)
         outlook = []
         for i in range(7):
             d_dt = now.replace(hour=14, minute=0, second=0, microsecond=0)
-            c_i = engine.generate_atmospheric_conditions(pt, d_dt, scenario="baseline")
+            c_i = engine.simulate_weather_conditions(pt, d_dt, scenario="baseline")
             idx = evaluate_fire_weather_indices(c_i, month=now.month, days_since_rain=18 + i)
             outlook.append({
                 "date": f"Day +{i + 1}",
