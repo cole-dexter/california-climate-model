@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   PanelsTopLeft,
+  Mountain,
+  BookOpenCheck,
   ChartNoAxesCombined,
   ChartScatter,
   Download,
@@ -52,6 +54,8 @@ import { ModelSettings } from "@/components/observatory/ModelSettings";
 import { Inspector } from "@/components/observatory/Inspector";
 import { WeatherTimeline } from "@/components/observatory/WeatherTimeline";
 
+const TerrainScene = lazy(() => import("@/components/observatory/TerrainScene"));
+const Evidence = lazy(() => import("@/components/observatory/Evidence"));
 const Workstation = lazy(() => import("@/components/observatory/Workstation"));
 const HazardsView = lazy(() => import("@/components/observatory/HazardsView"));
 const BacktestView = lazy(() =>
@@ -66,9 +70,11 @@ const ClusterView = lazy(() =>
 const navigation = [
   ["map", "Map", Map],
   ["workstation", "Workstation", PanelsTopLeft],
+  ["terrain", "Terrain", Mountain],
   ["hazards", "Hazards", Activity],
   ["climate", "Climate", ChartNoAxesCombined],
   ["backtest", "Backtest", ChartScatter],
+  ["evidence", "Evidence", BookOpenCheck],
   ["monitors", "Monitors", Bell],
 ] as const;
 const modes = [
@@ -129,7 +135,7 @@ export default function App() {
   const loc = point.lat + "/" + point.lon;
   const params = "month=" + month + "&seed=" + settings.seed + "&days_since_rain=" + settings.dryDays;
   const series = useFeed<Timeline>(
-    !working && tab !== "hazards" && !(replay && tab === "climate")
+    !working && tab !== "hazards" && tab !== "terrain" && !(replay && (tab === "climate" || tab === "evidence"))
       ? null
       : replay
         ? "climate/replays/" + event
@@ -293,7 +299,7 @@ export default function App() {
     setPoint(next);
     setFocus((n) => n + 1);
     play(false);
-    if (!working) go("map");
+    if (!working && tab !== "terrain" && tab !== "evidence") go("map");
   }
   function inspect(fire: BacktestFire) {
     if (Object.hasOwn(events, fire.id)) return chooseEvent(fire.id as EventId);
@@ -829,6 +835,10 @@ export default function App() {
           </>
         )}
         <Suspense fallback={<div role="status">Loading…</div>}>
+          {tab === "terrain" && (replay && !data ? <div role="status">{series.isLoading ? "Finding replay location…" : "Replay unavailable"}</div> :
+            <TerrainScene lat={target.lat} lon={target.lon} timeline={data ?? null} index={index} seek={seek} us={imperial} />)}
+          {tab === "evidence" && (replay && !data ? <div role="status">{series.isLoading ? "Finding replay location…" : "Replay unavailable"}</div> :
+            <Evidence lat={target.lat} lon={target.lon} us={imperial} />)}
           {desk && (
             <Workstation
               query={sceneQuery}

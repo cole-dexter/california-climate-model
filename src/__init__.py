@@ -5,5 +5,5 @@ A comprehensive climate modeling framework for simulating California weather
 conditions and wildfire risk assessment using distributed computing.
 """
 
-__version__ = "3.0.0"
+__version__ = "3.5.0"
 __author__ = "Climate Model Team"

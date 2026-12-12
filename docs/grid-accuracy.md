@@ -1,10 +1,10 @@
 # Reading fire spread grids
 
-Both `POST /api/v1/fire-risk/spread-2d` and `POST /api/v1/fire-risk/monte-carlo` check whether modeled fire reaches the grid edge and expand by default. The 2D route also checks whether the requested ignition points fit. Set `auto_expand` to `false` to keep a fixed grid for a controlled comparison.
+Both `POST /api/v1/fire-risk/spread-2d` and `POST /api/v1/fire-risk/monte-carlo` check whether modeled fire reaches the grid edge and expand by default. The 2D route also checks whether the requested ignition points fit. Set `auto_expand` to `false` and leave `adaptive_resolution` off to keep a fixed grid for a controlled comparison. See [experimental physics, adaptive resolution and incremental updates](grid-physics.md) for opt-in 2D settings.
 
 ## How expansion works
 
-The default 65 × 65 2D grid has 120 m cells and extends 3.90 km in each cardinal direction. If a burned cell touches the boundary or an extra ignition falls outside, the analytical solver doubles the radius up to 100 cells (201 × 201, 12.06 km from center to side). Each run starts from the same ignition, resolution, weather schedule, moisture and spotting settings. All returned hourly frames come from the last successful run. The spotting distance cap still scales with radius, so expanding a grid can change earlier spread.
+The default 65 × 65 2D grid has 120 m cells and extends 3.90 km in each cardinal direction. If a burned cell touches the boundary or an extra ignition falls outside, the analytical solver doubles the radius up to 100 cells (201 × 201, 12.06 km from center to side). Each run starts from the same ignition, resolution, weather schedule, moisture and spotting settings. All returned hourly frames come from the last successful run. The default spotting distance cap scales with radius, so expanding a grid can change earlier spread.
 
 The default Monte Carlo grid has 57 × 57 cells at 150 m. Even a single ensemble member touching the edge triggers one rerun at radius 60 (121 × 121 cells, 9.075 km from center to side). A low-probability edge contact can lie outside all three displayed contours. The rerun uses exactly the same seeded weather and moisture draws in the same order. The returned contours, area samples and percentiles all use the final grid. Both solvers can stop the initial analytical run once one member triggers expansion. Mapped runs retain the complete initial result in case the larger tile is unavailable.
 

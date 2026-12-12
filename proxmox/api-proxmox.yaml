@@ -17,7 +17,8 @@ spec:
     spec:
       containers:
       - name: api
-        image: california-climate-model:latest
+        image: ghcr.io/cole-dexter/california-climate-model:latest
+        imagePullPolicy: IfNotPresent
         command: ["./entrypoint.sh", "api"]
         ports:
         - containerPort: 8000

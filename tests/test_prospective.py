@@ -257,6 +257,7 @@ def test_separate_models_and_zero_reference_loss(session):
     regular.reports = 3
     other = pending_forecast(station="KSAN", model="b" * 64)
     other.reports = 0
+    regular.verified_utc = other.verified_utc = datetime(2027, 7, 23, 7)
     other.baseline_probability = 0
     session.add_all([regular, other])
     session.commit()
@@ -265,6 +266,51 @@ def test_separate_models_and_zero_reference_loss(session):
     assert groups[regular.model_sha256]["brier"] == 0.75**2
     assert groups[other.model_sha256]["brier"] == 0.25**2
     assert groups[other.model_sha256]["skill"] is None
+
+
+@pytest.mark.parametrize(
+    "issued,verified",
+    [
+        (datetime(2027, 7, 14, 6, 59), datetime(2027, 7, 23, 7)),  # Two local dates early.
+        (datetime(2027, 7, 15, 7), datetime(2027, 7, 23, 7)),  # Midnight on target day.
+        (datetime(2027, 7, 17, 9), datetime(2027, 7, 23, 7)),  # Outcome already discoverable.
+        (datetime(2027, 7, 15, 6, 59), datetime(2027, 7, 23, 6, 59)),  # Verification one minute early.
+        (datetime(2027, 7, 15, 6, 59), None),  # Outcome without a recorded verification time.
+    ],
+)
+def test_both_scorecards_reject_invalid_timestamps_without_modifying_records(session, issued, verified):
+    row = pending_forecast()
+    row.inputs_json = json.dumps({"calibration": {"method": p.calibration.METHOD, "probability": 0.8}})
+    row.reports = 1
+    row.issued_utc = issued
+    row.verified_utc = verified
+    session.add(row)
+    session.commit()
+    card = p.scorecard(session)
+    assert card["excluded_timing"] == 1
+    assert card["issued"] == card["pending"] == card["scored"] == 0
+    assert card["first_target"] is card["last_target"] is None
+    assert card["metrics"] == []
+    assert card["experimental_calibration"]["issued"] == 0
+    assert card["experimental_calibration"]["groups"] == []
+    assert row.reports == 1 and row.issued_utc == issued and row.verified_utc == verified
+
+
+def test_scorecard_excludes_late_pending_issuance_but_keeps_eligible_records(session):
+    valid = pending_forecast()
+    valid.issued_utc = datetime(2027, 7, 15, 6, 59)
+    valid.reports = 0
+    valid.verified_utc = datetime(2027, 7, 23, 7)
+    pending = pending_forecast("KSAN")
+    late = pending_forecast(target=TARGET - DAY)
+    late.issued_utc = datetime(2027, 7, 15, 12)
+    session.add_all([valid, pending, late])
+    session.commit()
+    card = p.scorecard(session)
+    assert card["issued"] == 2 and card["scored"] == card["pending"] == 1
+    assert card["excluded_timing"] == 1
+    assert card["first_target"] == card["last_target"] == TARGET.isoformat()
+    assert card["metrics"][0]["n"] == 1 and card["metrics"][0]["event_days"] == 0
 
 
 def test_station_metrics_recover_published_holdout():

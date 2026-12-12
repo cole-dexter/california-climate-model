@@ -220,6 +220,24 @@ export function ModelSettings({
               />
               Ember spotting
             </label>
+            <fieldset className="physics-options">
+              <legend>Experimental spread settings</legend>
+              {([
+                ["dynamic_moisture", "Update live and dead fuel moisture"],
+                ["terrain_wind", "Adjust winds for terrain"],
+                ["physical_spotting", "Use distance-based ember travel"],
+                ["adaptive_resolution", "Adapt cell size to the fire"],
+                ["incremental", "Reuse unchanged portions of a run"],
+              ] as const).map(([key, title]) => {
+                const disabled = key === "physical_spotting" && !s.spotting;
+                return <label className="check" key={key}>
+                  <input type="checkbox" disabled={disabled} checked={!disabled && s[key]}
+                    onChange={(e) => set({ ...s, [key]: e.target.checked })} />
+                  {title}
+                </label>;
+              })}
+              <p>For sensitivity studies. Check historical comparisons in Evidence before interpreting area changes.</p>
+            </fieldset>
             <div className="min-w-0 rounded-xl border border-border p-3">
               <button
                 type="button"

@@ -4,6 +4,7 @@ import json
 import logging
 import math
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -19,6 +20,7 @@ from rasterio.transform import from_bounds
 from rasterio.warp import Resampling, reproject
 
 from ..utils.config import config
+from . import product_cache
 
 try:
     from _ca_climate_core import classify_fuels as _native_classify
@@ -75,14 +77,22 @@ class LandscapeGrid:
     # A caller-supplied array has no implied coverage beyond its edges.
     resample: Optional[Callable[[int], "LandscapeGrid"]] = field(default=None, repr=False, compare=False)
 
-    def expanded(self, radius: int) -> Optional["LandscapeGrid"]:
+    resample_at: Optional[Callable[[int, float], Optional["LandscapeGrid"]]] = field(default=None, repr=False, compare=False)
+
+    def expanded(self, radius: int, cell_size_m: Optional[float] = None) -> Optional["LandscapeGrid"]:
         """Only extend mapped runs if both layers cover the entire new domain."""
-        if self.resample is None:
+        if cell_size_m is not None:
+            if self.resample_at is None:
+                return None
+            expanded = self.resample_at(radius, cell_size_m)
+        elif self.resample is not None:
+            expanded = self.resample(radius)
+        else:
             return None
-        expanded = self.resample(radius)
         shape = (2 * radius + 1,) * 2
         if (
-            expanded.elevation_m.shape != shape
+            expanded is None
+            or expanded.elevation_m.shape != shape
             or expanded.vegetation.shape != shape
             or not np.isfinite(expanded.elevation_m).all()
             or np.count_nonzero(expanded.vegetation) != shape[0] ** 2
@@ -105,11 +115,14 @@ def _bbox(bounds: _Bounds) -> str:
 @lru_cache(maxsize=1)
 def _samples(directory: Path) -> Dict[str, np.ndarray]:
     """Small frozen extracts for the default site and wildfire replays, indexed by exact request."""
-    try:
-        with np.load(directory / "landscape_samples.npz", allow_pickle=False) as samples:
-            return dict(samples)
-    except (OSError, ValueError, BadZipFile):
-        return {}
+    extracts = {}
+    for filename in ("landscape_samples.npz", "resolution_study.npz"):
+        try:
+            with np.load(directory / filename, allow_pickle=False) as samples:
+                extracts.update(dict(samples))
+        except (OSError, ValueError, BadZipFile):
+            continue
+    return extracts
 
 
 def _export(url: str, bounds: _Bounds, n: int, continuous: bool) -> np.ndarray:
@@ -160,7 +173,17 @@ def _read_file(path: str, bounds: _Bounds, n: int, continuous: bool) -> np.ndarr
 @lru_cache(maxsize=64)
 def _band(url: str, path: Optional[str], revision: int, bounds: _Bounds, n: int, continuous: bool) -> np.ndarray:
     # Include the local modification time in the key. Exceptions are never cached.
-    values = _read_file(path, bounds, n, continuous) if path else _export(url, bounds, n, continuous)
+    if path:
+        values = _read_file(path, bounds, n, continuous)
+    else:
+        key = ("terrain", url, bounds, n, continuous, revision)
+        cached = product_cache.read(key)
+        if cached and len(cached) == n * n * 8:
+            values = np.frombuffer(cached, dtype="<f8").reshape(n, n).copy()
+        else:
+            values = _export(url, bounds, n, continuous)
+            if np.isfinite(values).any():
+                product_cache.write(key, values.astype("<f8", copy=False).tobytes(), 86400)
     if continuous:
         # Some exports have undeclared sentinel values. Keep below-sea-level CA elevations.
         values[(values < -150) | (values > 5000)] = np.nan
@@ -183,7 +206,7 @@ def _load(product: str, year: int, bounds: _Bounds, n: int) -> Tuple[np.ndarray,
         if sample is not None and sample.shape == (n, n):
             return sample.astype(float), f"{name} (archived)"
         if not offline:
-            return _band(url, None, 0, bounds, n, is_dem), name
+            return _band(url, None, int(time.time() // 86400), bounds, n, is_dem), name
     except (httpx.HTTPError, OSError, rasterio.errors.RasterioError, ValueError) as error:
         _LOG.warning("No %s grid (%s)", product, type(error).__name__)
     return np.full((n, n), np.nan), None
@@ -239,6 +262,7 @@ def load_landscape(
         elevation_m=elevation,
         vegetation=vegetation,
         resample=lambda radius: load_landscape(latitude, longitude, cell_size_m, radius, year=year),
+        resample_at=lambda radius, size: load_landscape(latitude, longitude, size, radius, year=year),
         metadata={
             "status": status,
             "elevation_source": dem_source if elevation_count else None,

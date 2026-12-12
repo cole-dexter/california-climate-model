@@ -27,6 +27,9 @@ function coverage(percent: number) {
 
 export function SpreadStatus({ spread, us }: { spread: Spread; us: boolean }) {
   const { grid_status: grid, landscape: land, engine, compute_time_ms: ms } = spread;
+  const physics = spread.physics;
+  const history = physics?.moisture_history;
+  const final = history?.[history.length - 1];
   const size = spread.grid_dimension ?? (grid && 2 * grid.final_radius_cells + 1);
   const showStarts =
     grid &&
@@ -58,6 +61,11 @@ export function SpreadStatus({ spread, us }: { spread: Spread; us: boolean }) {
           {spread.cell_size_m != null && " · " + elevation(spread.cell_size_m, us) + " cells"}
         </p>
       )}
+      {grid?.adaptive_resolution && <p>Adaptive grid · {grid.resolution_change?.replaceAll("_", " ")}</p>}
+      {grid?.resumed_from_hour != null && <p>Reused spread through hour {round(grid.resumed_from_hour)}</p>}
+      {physics?.dynamic_moisture && final && <p>End moisture · {round(final.dead_pct)}% dead · {round(final.live_pct)}% live</p>}
+      {physics?.terrain_wind && <p>Local terrain wind adjustment</p>}
+      {physics?.physical_spotting && <p>Distance-based spotting · {physics.spots_outside_grid} beyond grid</p>}
       {(showStarts || treatments > 0) && (
         <p>
           {showStarts && round(grid.ignitions_used) + " starts used"}

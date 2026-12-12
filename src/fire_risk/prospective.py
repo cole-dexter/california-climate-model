@@ -20,13 +20,13 @@ from .. import __version__
 from ..climate.models import AtmosphericConditions, GeographicPoint
 from ..db.models import DiscoveryForecast as Forecast
 from ..utils.config import config
-from . import occurrence
+from . import calibration, occurrence
 from .fire_indices import evaluate_fire_weather_indices
 from .fire_risk_engine import FireRiskEngine
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 DAY = timedelta(days=1)
-REPORTING_DELAY = 7
+REPORTING_DELAY = calibration.REPORTING_DELAY
 IEM = "https://mesonet.agron.iastate.edu/cgi-bin/request/daily.py"
 WFIGS = (
     "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations/FeatureServer/0/query"
@@ -84,20 +84,87 @@ def station_skill():
     }
 
 
-def scorecard(session):
-    forecasts = session.scalars(select(Forecast).order_by(Forecast.target_date, Forecast.station_id)).all()
+def _issued_before_target(row):
+    issued_day = row.issued_utc.replace(tzinfo=timezone.utc).astimezone(PACIFIC).date()
+    return issued_day == row.target_date - DAY
+
+
+def _verified_after_delay(row):
+    if row.reports is None or row.verified_utc is None:
+        return False
+    verified_day = row.verified_utc.replace(tzinfo=timezone.utc).astimezone(PACIFIC).date()
+    return verified_day >= row.target_date + (REPORTING_DELAY + 1) * DAY
+
+
+def _experimental_scores(forecasts):
+    """Score only the optional estimate saved before the target. Never reconstruct missing estimates."""
     groups = defaultdict(list)
+    issued = 0
     for row in forecasts:
+        try:
+            trial = json.loads(row.inputs_json)["calibration"]
+            p = trial["probability"]
+            if trial["method"] != calibration.METHOD or type(p) not in (float, int) or not 0 <= p <= 1:
+                continue
+        except (TypeError, KeyError, ValueError):
+            continue
+        issued += 1
+        if row.reports is None:
+            continue
+        groups[row.model_sha256, row.network_sha256].append(
+            calibration.Scored(
+                row.target_date, row.station_id, row.probability, row.baseline_probability, row.reports > 0, p
+            )
+        )
+    scores = []
+    if groups:
+        try:
+            _, sites, evaluation = occurrence._artifacts(config.data_dir / "occurrence")
+        except (OSError, KeyError, TypeError, ValueError):
+            # Preserve the independent original scorecard if the network cannot be authenticated.
+            return None
+        for (model, network), rows in groups.items():
+            if network != evaluation["sha256"]["stations.csv"]:
+                continue
+            report = calibration.evaluate(rows, sites, rows[0].day, rows[-1].day, prospective=True)
+            # Keep the public scorecard aggregated. No raw forecasts or station-level outcomes.
+            report["alert_count"] = len(report.pop("alerts"))
+            report.pop("stations")
+            report.pop("months")
+            scores.append({"model_sha256": model, "network_sha256": network, **report})
+    scored = sum(item["n"] for item in scores)
+    return {
+        "method": calibration.METHOD,
+        "issued": issued,
+        "scored": scored,
+        "pending": issued - scored,
+        "groups": scores,
+    }
+
+
+def scorecard(session):
+    """Apply the same timing requirements to both scorecards before forming any groups."""
+    records = session.scalars(select(Forecast).order_by(Forecast.target_date, Forecast.station_id))
+    forecasts = []
+    excluded = 0
+    groups = defaultdict(list)
+    for row in records:
+        if not _issued_before_target(row) or (row.reports is not None and not _verified_after_delay(row)):
+            excluded += 1
+            continue
+        forecasts.append(row)
         if row.reports is not None:
             groups[row.model_sha256].append((row.probability, row.baseline_probability, row.reports > 0))
     scored = sum(map(len, groups.values()))
     return {
         "issued": len(forecasts),
+        "excluded_timing": excluded,
         "pending": len(forecasts) - scored,
         "scored": scored,
         "first_target": forecasts[0].target_date.isoformat() if forecasts else None,
         "last_target": forecasts[-1].target_date.isoformat() if forecasts else None,
         "delay_days": REPORTING_DELAY,
+        "experimental_calibration": _experimental_scores(forecasts),
         "metrics": [{"model_sha256": key, **_metrics(pairs)} for key, pairs in groups.items()],
     }
 
@@ -167,8 +234,33 @@ def _inputs(history, end, point, engine):
     }
 
 
+def _correction(session, target, started, sites, hashes):
+    """Use only prior same-model outcomes already verified before this issuance started."""
+    first, last = calibration.history_window(target)
+    prior = session.scalars(
+        select(Forecast)
+        .where(
+            Forecast.target_date.between(first, last),
+            Forecast.model_sha256 == hashes["model.json"],
+            Forecast.network_sha256 == hashes["stations.csv"],
+            Forecast.reports.is_not(None),
+            Forecast.verified_utc <= started.replace(tzinfo=None),
+        )
+        .order_by(Forecast.target_date, Forecast.station_id)
+    )
+    observations = (
+        calibration.Observation(
+            row.target_date, row.station_id, row.probability, row.baseline_probability, row.reports > 0
+        )
+        for row in prior
+        if _issued_before_target(row) and _verified_after_delay(row)
+    )
+    return calibration.Correction(target, observations, sites)
+
+
 def issue(session, client):
-    today = _now().astimezone(PACIFIC).date()
+    started = _now()
+    today = started.astimezone(PACIFIC).date()
     target, end = today + DAY, today - DAY
     if target.month == 12:
         return {"target": target.isoformat(), "issued": 0, "reason": "December targets are outside the fitted season"}
@@ -179,6 +271,7 @@ def issue(session, client):
     result = {"target": target.isoformat(), "existing": len(existing), "issued": 0, "skipped": {}}
     if not remaining:
         return result
+    correction = _correction(session, target, started, sites, evaluation["sha256"])
     history = _weather(client, remaining, end)
     with (directory / "stations.csv").open(encoding="utf-8") as stream:
         points = {
@@ -200,6 +293,7 @@ def issue(session, client):
             "weather_date": end.isoformat(),
             "weather": inputs,
             "source": IEM,
+            "calibration": correction.estimate(sid, estimate["probability"]),
             "engine_version": __version__,
             "source_sha256": _digest({day.isoformat(): v for day, v in history[sid].items()}),
         }

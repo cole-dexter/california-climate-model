@@ -36,6 +36,11 @@ export type Settings = {
   moisture: number;
   spotting: boolean;
   autoExpand: boolean;
+  dynamic_moisture: boolean;
+  terrain_wind: boolean;
+  physical_spotting: boolean;
+  adaptive_resolution: boolean;
+  incremental: boolean;
   additionalIgnitions: GridPoint[];
   fuelBreaks: FuelBreak[];
   landscape: boolean;
@@ -136,7 +141,18 @@ export type Spread = {
   spread_area_acres?: number;
   perimeter_geojson?: GeoJSON.Feature;
   isochrones?: { hour: number; geojson: GeoJSON.Feature; burned_acres: number; boundary_reached?: boolean }[];
+  physics?: {
+    dynamic_moisture: boolean;
+    terrain_wind: boolean;
+    physical_spotting: boolean;
+    moisture_history: {hour: number; dead_pct: number; live_pct: number}[];
+    spots_outside_grid: number;
+  };
   grid_status?: {
+    adaptive_resolution?: boolean;
+    resolution_change?: string;
+    reused_cells?: number;
+    resumed_from_hour?: number | null;
     expanded: boolean;
     boundary_reached: boolean;
     final_radius_cells: number;
@@ -249,6 +265,9 @@ export function gridRows(points: (GridPoint | FuelBreak)[], separator = "\n") {
 
 export function gridUrlParams(settings: Settings) {
   const params: Record<string, string> = {};
+  for (const key of ["dynamic_moisture","terrain_wind","physical_spotting","adaptive_resolution","incremental"] as const) {
+    if (settings[key]) params[key] = "1";
+  }
   if (!settings.autoExpand) params.expand = "0";
   if (settings.additionalIgnitions.length) params.ignitions = gridRows(settings.additionalIgnitions, ";");
   if (settings.fuelBreaks.length) params.breaks = gridRows(settings.fuelBreaks, ";");
@@ -287,7 +306,7 @@ export function fromUrl(search = location.search) {
   return {
     point: { lat: num("lat", 34.1408, 32, 42.2), lon: num("lon", -118.8062, -125, -113.8) } as Point,
     scene,
-    event: choice("replay", events, "camp_fire_2018"),
+    event: choice<EventId>("replay", events, "camp_fire_2018"),
     scenario,
     month: Math.round(num("month", 10, 1, 12)),
     hour: Math.round(num("hour", scene === "replay" ? 4 : 0, 0, 24)),
@@ -307,6 +326,11 @@ export function fromUrl(search = location.search) {
       moisture: num("fuel", 5.5, 2, 30),
       spotting: p.get("spot") !== "0",
       autoExpand: p.get("expand") !== "0",
+      dynamic_moisture: p.get("dynamic_moisture") === "1",
+      terrain_wind: p.get("terrain_wind") === "1",
+      physical_spotting: p.get("physical_spotting") === "1",
+      adaptive_resolution: p.get("adaptive_resolution") === "1",
+      incremental: p.get("incremental") === "1",
       additionalIgnitions,
       fuelBreaks,
       landscape: p.get("terrain") === "1",
@@ -314,13 +338,12 @@ export function fromUrl(search = location.search) {
   };
 }
 
-export function useSpread(
+export function spreadRequest(
   point: Point,
   data: Timeline | undefined,
   scene: Scene,
   index: number,
   settings: Settings,
-  enabled: boolean,
 ) {
   const replay = scene === "replay";
   const model = replay ? "2d" : settings.model;
@@ -366,6 +389,11 @@ export function useSpread(
       grid_radius_cells: 32,
       fuel_moisture_pct: settings.moisture,
       enable_spotting: settings.spotting,
+      dynamic_moisture: settings.dynamic_moisture,
+      terrain_wind: settings.terrain_wind,
+      physical_spotting: settings.spotting && settings.physical_spotting,
+      adaptive_resolution: settings.adaptive_resolution,
+      incremental: settings.incremental,
       auto_expand: settings.autoExpand,
       additional_ignitions: settings.additionalIgnitions,
       fuel_breaks: settings.fuelBreaks,
@@ -373,6 +401,19 @@ export function useSpread(
       wind_schedule: schedule,
     }),
   };
+  const endpoint = { mc: "monte-carlo", "2d": "spread-2d", elliptical: "spread-immediate" }[model];
+  return { endpoint, payload };
+}
+
+export function useSpread(
+  point: Point,
+  data: Timeline | undefined,
+  scene: Scene,
+  index: number,
+  settings: Settings,
+  enabled: boolean,
+) {
+  const { endpoint, payload } = spreadRequest(point, data, scene, index, settings);
   // Start expensive requests after scrubbing settles. Always key results by the full input.
   const body = JSON.stringify(payload);
   const [settled, setSettled] = useState(body);
@@ -380,11 +421,10 @@ export function useSpread(
     const timer = window.setTimeout(() => setSettled(body), 220);
     return () => clearTimeout(timer);
   }, [body]);
-  const endpoint = { mc: "monte-carlo", "2d": "spread-2d", elliptical: "spread-immediate" }[model];
   return useQuery({
     queryKey: ["spread", endpoint, body],
     queryFn: ({ signal }) => postJson<Spread>("/api/v1/fire-risk/" + endpoint, payload!, signal),
-    enabled: enabled && !!at && hours > 0 && body === settled,
+    enabled: enabled && !!payload && payload.time_hours > 0 && body === settled,
     staleTime: Infinity,
   });
 }

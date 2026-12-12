@@ -3,6 +3,10 @@
 # Undeployment script for California Climate Model on Proxmox k3s
 
 set -e
+cd "$(dirname "${BASH_SOURCE[0]}")"
+if [[ "${CCM_LOCAL_K3S:-0}" == 1 ]]; then
+    kubectl() { sudo k3s kubectl "$@"; }
+fi
 
 # Colors for output
 RED='\033[0;31m'
@@ -72,21 +76,9 @@ kubectl delete -f configmap-proxmox.yaml --ignore-not-found=true
 print_status "Deleting MetalLB load balancer..."
 kubectl delete -f networking/metallb.yaml --ignore-not-found=true
 
-# Delete Longhorn
-print_status "Deleting Longhorn storage..."
-kubectl delete -f storage/longhorn.yaml --ignore-not-found=true
-
 # Deleting the namespace also removes externally provisioned Secrets.
 print_status "Deleting namespace..."
 kubectl delete -f ../k8s/namespace.yaml --ignore-not-found=true
-
-# Clean up any remaining PVCs
-print_status "Cleaning up persistent volume claims..."
-kubectl delete pvc --all -n climate-model --ignore-not-found=true
-
-# Clean up any remaining PVs
-print_status "Cleaning up persistent volumes..."
-kubectl delete pv --all --ignore-not-found=true
 
 print_status "Undeployment completed successfully!"
 print_warning "Note: Longhorn data may still exist on nodes. Manual cleanup may be required."

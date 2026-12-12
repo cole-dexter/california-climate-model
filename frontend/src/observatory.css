@@ -1051,3 +1051,27 @@ body {
 @media (max-width: 345px) {
   .mast nav button { font-size: 10px; padding-inline: 0; }
 }
+
+.physics-options { padding: 8px 14px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.physics-options legend { font-size: 13px; color: var(--teal); padding: 0 5px; }
+.physics-options .check { margin-top: 9px; font-size: 13px; }
+.physics-options label:has(:disabled) { opacity: .6; }
+@media (min-width: 801px) and (max-width: 1480px) {
+  .mast nav { gap: clamp(8px,1vw,14px); }
+  .mast nav button { font-size: 13px; padding-inline: 2px; }
+  .search span,.search kbd { display: none; }
+}
+@media (min-width:801px) and (max-width:1130px) {
+  .mast nav button svg { display: none; }
+  .mast nav { gap: 7px; }
+  .mast nav button { font-size: 12px; }
+  .mast { gap: 8px; }
+}
+@media (min-width:801px) and (max-width:885px) {
+  .brand > span { display:none; }
+}
+@media (max-width:560px) {
+  .mast nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); height:auto; }
+  .mast nav button { height:32px; justify-content:center; font-size:12px; }
+}
+@media (max-width:360px) { .mast nav button { font-size:11px; } }

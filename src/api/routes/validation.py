@@ -14,6 +14,33 @@ from ...fire_risk.resolution_study import EVENTS, resolution_replay, resolution_
 router = APIRouter(prefix="/validation")
 
 
+@router.get("/calibration")
+def calibration():
+    """Compare the original, adaptive and seasonal discovery probabilities."""
+    from ...fire_risk.calibration import calibration_report
+    try:
+        return calibration_report()
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(503, "Calibration archive unavailable") from exc
+
+
+@router.get("/perimeters")
+def perimeters():
+    from ...fire_risk.perimeter_validation import perimeter_report
+    try:
+        return perimeter_report()
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(503, "Perimeter study unavailable") from exc
+
+
+@router.get("/perimeters/{event_id}")
+def perimeter_layers(event_id: str):
+    from ...fire_risk.perimeter_validation import perimeter_geojson
+    if event_id not in {e["event_id"] for e in perimeters().get("events", [])}:
+        raise HTTPException(404, "No progression study for this incident")
+    return perimeter_geojson(event_id)
+
+
 @router.get("/report-timing")
 def report_timing():
     """Match forecast and station runs at actual CAL FIRE publication offsets."""
@@ -62,3 +89,10 @@ def prospective():
             return scorecard(session)
     except SQLAlchemyError as exc:
         raise HTTPException(503, "The forecast database is unavailable.") from exc
+
+
+@router.get("/candidate-checks")
+def promotion():
+    """Paired research checks and evidence required before changing defaults."""
+    from ...climate.validation_policy import research_results
+    return research_results()["candidate_checks"]

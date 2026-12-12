@@ -97,7 +97,7 @@ show_options() {
     echo "Choose an installation option:"
     echo ""
     echo "1. Full Installation (Recommended)"
-    echo "   - Installs k3s, Docker, and all dependencies"
+    echo "   - Installs k3s and Docker. Requires separately managed Longhorn."
     echo "   - Clones project from GitHub"
     echo "   - Deploys complete application stack"
     echo "   - Sets up monitoring and firewall"
@@ -199,7 +199,7 @@ run_quick_installation() {
     # Clone project if not exists
     if [[ ! -d "/opt/california-climate-model" ]]; then
         log_info "Cloning project repository..."
-        sudo git clone https://github.com/coled/california-climate-model.git /opt/california-climate-model
+        sudo git clone https://github.com/cole-dexter/california-climate-model.git /opt/california-climate-model
         sudo chown -R $USER:$USER /opt/california-climate-model
     fi
     
@@ -208,8 +208,8 @@ run_quick_installation() {
     
     # Build Docker image
     log_info "Building Docker image..."
-    docker build -t california-climate-model:latest .
-    sudo k3s ctr images import <(docker save california-climate-model:latest)
+    source ./proxmox/application-image.sh
+    build_local_image
     
     # Deploy application
     log_info "Deploying application..."
@@ -255,7 +255,7 @@ show_access_info() {
     echo "Grafana: http://$cluster_ip:3000"
     echo "Prometheus: http://$cluster_ip:9090"
     echo "Flower: http://$cluster_ip:5555"
-    echo "Longhorn UI: http://$cluster_ip:8080"
+    echo "Longhorn UI: sudo k3s kubectl port-forward svc/longhorn-frontend 8080:80 -n longhorn-system"
     echo ""
     echo "Health Check: curl http://$cluster_ip:8000/health/"
     echo ""

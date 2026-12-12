@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowUpRight, BookmarkPlus, Download, MapPin, RotateCcw, Trash2 } from "lucide-react";
-import { area, clock, models, rain, round, speed, temp, useFeed } from "@/lib/observatory";
+import { area, clock, models, rain, round, speed, temp, useFeed, spreadRequest } from "@/lib/observatory";
 import type { Point, Scene, Settings, Spread, Timeline } from "@/lib/observatory";
 import { downloadJson } from "@/lib/utils";
 import { CountyContext, useCountyContext } from "./CountyContext";
 import { hazardNames, useHazardOutlook } from "./HazardsView";
 import { WeatherTimeline } from "./WeatherTimeline";
 import { SpreadLimits, SpreadStatus } from "./SpreadStatus";
+import { studyFormat } from "@/lib/study";
+import { useStudyReader } from "./StudyReader";
 import "./workstation.css";
 
 type Props = {
@@ -174,7 +176,10 @@ function Notebook({ book, current, restore, us, ready }: {
 
 export default function Workstation(props: Props) {
   const book = useNotebook();
-  if (!props.timeline) return (
+  const reader = useStudyReader(props.restore, props.us, props.play);
+  return <>
+    {reader.content}
+    {props.timeline ? <Analysis {...props} book={book} timeline={props.timeline} importer={reader.button} /> :
     <div className="ws-layout">
       <div className="unavailable" role="status">
         {props.loading ? "Loading weather…" : <>
@@ -182,14 +187,14 @@ export default function Workstation(props: Props) {
           <p>No run can be saved until weather is available.</p>
           <button className="control" onClick={props.retry}>Retry weather</button>
         </>}
+        {reader.button}
       </div>
       <Notebook book={book} restore={props.restore} us={props.us} ready={false} />
-    </div>
-  );
-  return <Analysis {...props} book={book} timeline={props.timeline} />;
+    </div>}
+  </>;
 }
 
-function Analysis(props: Props & { timeline: Timeline; book: Book }) {
+function Analysis(props: Props & { timeline: Timeline; book: Book; importer: ReactNode }) {
   const { point, scene, source, settings, timeline, index, wet, spread, us, go, playing } = props;
   const { q, extra, thunder, payload } = useHazardOutlook(point, timeline, source, scene);
   const context = useCountyContext(point.lat, point.lon);
@@ -224,7 +229,8 @@ function Analysis(props: Props & { timeline: Timeline; book: Book }) {
     !extra.isFetching && !thunder.isFetching && !!hazards;
   function exportStudy() {
     downloadJson({
-      format: "california-observatory-study/1",
+      format: studyFormat,
+      spread_request: wet ? null : spreadRequest(point, timeline, scene, index, settings),
       run: { ...record, captured: new Date().toISOString() },
       point, hour_index: index, settings: { ...settings, model: wet ? null : model },
       weather: timeline, spread: spread ?? null, hazards: { request: payload, result: forecast },
@@ -244,6 +250,7 @@ function Analysis(props: Props & { timeline: Timeline; book: Book }) {
         <div className="hz-tools">
           <button className="control" onClick={props.choosePoint}><MapPin size={15} /> Change location</button>
           <button className="control" onClick={() => go("map")}>View map <ArrowUpRight size={14}/></button>
+          {props.importer}
           <button className="control" disabled={!ready} onClick={exportStudy}>
             <Download size={15}/> Export study
           </button>

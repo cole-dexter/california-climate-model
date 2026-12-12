@@ -393,8 +393,26 @@ impl TerrainGrid {
     }
 }
 
-/// 16-connected anisotropic Dijkstra fire spread with optional Albini (1979)
-/// downwind ember spotting jumps.
+// The Python wrapper verifies unchanged terrain, starts and weather/rates
+// before providing an immutable arrival buffer including tentative times.
+type Frontier = (PyBackedBytes, f64, isize, usize);
+
+#[derive(Default)]
+struct RunOptions<'a> {
+    wind_classes: Option<(usize, &'a [u8])>,
+    transport: Option<&'a [f64]>,
+    save_frontier: bool,
+    resume: Option<(&'a [u8], f64, isize, usize)>,
+}
+
+struct RunStatus {
+    last_spot_hour: isize,
+    outside_count: usize,
+    first_outside: f64,
+    can_resume: bool,
+}
+
+/// 16-connected anisotropic Dijkstra spread with optional downwind ember jumps.
 fn run_dijkstra_core(
     grid: &TerrainGrid,
     cell_size_m: f64,
@@ -402,25 +420,44 @@ fn run_dijkstra_core(
     params_by_hour_veg: &[SpreadParams],
     starts: &[(usize, usize)],
     enable_spotting: bool,
-) -> (Vec<f64>, f64, f64, Vec<SpotFireEvent>) {
+    options: &RunOptions,
+) -> (Vec<f64>, f64, f64, Vec<SpotFireEvent>, RunStatus) {
     let n = grid.n;
     let total = n * n;
-    let n_hours = params_by_hour_veg.len() / 6;
+    let bands = options.wind_classes.as_ref().map_or(1, |(k, _)| *k);
+    let n_hours = params_by_hour_veg.len() / (6 * bands);
     let mut arrival = vec![f64::INFINITY; total];
     let mut pq = BinaryHeap::with_capacity(n * 4);
-    // One queue and one spotting budget for all simultaneous sources.
-    for &(row, col) in starts {
-        let idx = row * n + col;
-        if grid.veg[idx] != NONBURNABLE && arrival[idx].is_infinite() {
-            arrival[idx] = 0.0;
-            pq.push(HeapNode { time: 0.0, idx });
+    let mut status = RunStatus {
+        last_spot_hour: -1,
+        first_outside: f64::INFINITY,
+        outside_count: 0,
+        can_resume: true,
+    };
+    let mut prior_spots = 0;
+    if let Some((times, until, last, count)) = &options.resume {
+        status.last_spot_hour = *last;
+        prior_spots = *count;
+        for (idx, bytes) in times.chunks_exact(8).enumerate() {
+            let time = f64::from_ne_bytes(bytes.try_into().unwrap());
+            arrival[idx] = time;
+            if time.is_finite() && time >= *until && grid.veg[idx] != NONBURNABLE {
+                pq.push(HeapNode { time, idx });
+            }
+        }
+    } else {
+        // One queue and one spotting budget for all simultaneous sources.
+        for &(row, col) in starts {
+            let idx = row * n + col;
+            if grid.veg[idx] != NONBURNABLE && arrival[idx].is_infinite() {
+                arrival[idx] = 0.0;
+                pq.push(HeapNode { time: 0.0, idx });
+            }
         }
     }
-
     let mut max_intensity = 0.0f64;
     let mut max_flame = 0.0f64;
     let mut spot_events: Vec<SpotFireEvent> = Vec::new();
-    let mut last_spot_hour: isize = -1;
 
     while let Some(HeapNode { time: t_curr, idx }) = pq.pop() {
         if t_curr > arrival[idx] || t_curr >= max_time_s {
@@ -431,7 +468,12 @@ fn run_dijkstra_core(
         let c = idx % n;
         let hr_idx = ((t_curr / 3600.0).floor() as usize).min(n_hours.saturating_sub(1));
         let veg_id = grid.veg[idx];
-        let p = &params_by_hour_veg[hr_idx * 6 + veg_id];
+        let band = options
+            .wind_classes
+            .as_ref()
+            .map_or(0, |(_, ids)| usize::from(ids[hr_idx * total + idx]));
+        let rate_index = hr_idx * bands + band;
+        let p = &params_by_hour_veg[rate_index * 6 + veg_id];
 
         if p.intensity > max_intensity {
             max_intensity = p.intensity;
@@ -484,7 +526,7 @@ fn run_dijkstra_core(
             let eff_rate = (r_dir * slope_mult).max(0.01);
             let t_next = t_curr + dist_m / eff_rate;
 
-            if t_next < arrival[nidx] && t_next <= max_time_s {
+            if t_next < arrival[nidx] && (options.save_frontier || t_next <= max_time_s) {
                 arrival[nidx] = t_next;
                 pq.push(HeapNode {
                     time: t_next,
@@ -493,49 +535,68 @@ fn run_dijkstra_core(
             }
         }
 
-        // Downwind ember spotting (Albini 1979) during crown fire / high intensity runs
+        let physical = options.transport.is_some();
+        let min_distance = if physical { 100.0 } else { cell_size_m * 2.2 };
         if enable_spotting
-            && p.spotting_m >= (cell_size_m * 2.2)
+            && p.spotting_m >= min_distance
             && p.intensity >= 1500.0
-            && (hr_idx as isize) > last_spot_hour
-            && spot_events.len() < 12
+            && (hr_idx as isize) > status.last_spot_hour
+            && prior_spots + spot_events.len() < 12
         {
-            // Project 3 deterministic ember landings along the downwind fan (-10, 0, +10 deg)
-            let spot_dist = p.spotting_m.min(cell_size_m * (grid.center as f64 * 0.75));
-            let t_spot = t_curr + 420.0 + spot_dist / 8.0;
-
-            if t_spot <= max_time_s {
-                last_spot_hour = hr_idx as isize;
-                for &(angle_off, dist_frac) in &[(-10.0f64, 0.72), (0.0, 1.0), (10.0, 0.78)] {
-                    let b_rad = (p.bearing + angle_off).to_radians();
-                    let d_cells = (spot_dist * dist_frac) / cell_size_m;
-                    // row increases southward (-cos), col increases eastward (+sin)
-                    let sr = r_isize - (d_cells * b_rad.cos()).round_ties_even() as isize;
-                    let sc = c_isize + (d_cells * b_rad.sin()).round_ties_even() as isize;
-                    if sr >= 0 && sr < n_isize && sc >= 0 && sc < n_isize {
-                        let sidx = (sr as usize) * n + (sc as usize);
-                        if grid.veg[sidx] != NONBURNABLE && t_spot < arrival[sidx] {
-                            arrival[sidx] = t_spot;
-                            pq.push(HeapNode {
-                                time: t_spot,
-                                idx: sidx,
-                            });
-                            spot_events.push(SpotFireEvent {
-                                src_lat: grid.lat[r],
-                                src_lon: grid.lon[c],
-                                dst_lat: grid.lat[sr as usize],
-                                dst_lon: grid.lon[sc as usize],
-                                arrival_hours: t_spot / 3600.0,
-                                distance_m: spot_dist * dist_frac,
-                            });
-                        }
+            let distance = if physical {
+                p.spotting_m
+            } else {
+                p.spotting_m.min(cell_size_m * (grid.center as f64 * 0.75))
+            };
+            let speed = options.transport.as_ref().map_or(8.0, |v| v[rate_index]);
+            if physical {
+                status.last_spot_hour = hr_idx as isize;
+            }
+            for &(offset, fraction) in &[(-10.0f64, 0.72), (0.0, 1.0), (10.0, 0.78)] {
+                let flight = if physical {
+                    distance * fraction
+                } else {
+                    distance
+                };
+                let landing = t_curr + 420.0 + flight / speed;
+                if landing > max_time_s {
+                    // A longer run may admit an ember that this run omitted.
+                    status.can_resume = false;
+                    continue;
+                }
+                status.last_spot_hour = hr_idx as isize;
+                let angle = (p.bearing + offset).to_radians();
+                let cells = distance * fraction / cell_size_m;
+                let sr = r_isize - (cells * angle.cos()).round_ties_even() as isize;
+                let sc = c_isize + (cells * angle.sin()).round_ties_even() as isize;
+                if sr < 0 || sr >= n_isize || sc < 0 || sc >= n_isize {
+                    if physical {
+                        status.outside_count += 1;
+                        status.first_outside = status.first_outside.min(landing);
                     }
+                    continue;
+                }
+                let sidx = (sr as usize) * n + sc as usize;
+                if grid.veg[sidx] != NONBURNABLE && landing < arrival[sidx] {
+                    arrival[sidx] = landing;
+                    pq.push(HeapNode {
+                        time: landing,
+                        idx: sidx,
+                    });
+                    spot_events.push(SpotFireEvent {
+                        src_lat: grid.lat[r],
+                        src_lon: grid.lon[c],
+                        dst_lat: grid.lat[sr as usize],
+                        dst_lon: grid.lon[sc as usize],
+                        arrival_hours: landing / 3600.0,
+                        distance_m: distance * fraction,
+                    });
                 }
             }
         }
     }
 
-    (arrival, max_intensity, max_flame, spot_events)
+    (arrival, max_intensity, max_flame, spot_events, status)
 }
 
 // ---------------------------------------------------------------------------
@@ -612,7 +673,7 @@ fn float_bytes<'py>(py: Python<'py>, values: &[f64]) -> PyResult<Bound<'py, PyBy
 // Return raw cells so both engines use a single Python implementation for exact
 // polygonization, cumulative arrival frames and ensemble distributions.
 #[pyfunction]
-#[pyo3(signature = (ig_lat, ig_lon, time_hours, cell_size_m, grid_radius_cells, spread_table, enable_spotting, landscape = None, *, starts=None, packed=false))]
+#[pyo3(signature = (ig_lat, ig_lon, time_hours, cell_size_m, grid_radius_cells, spread_table, enable_spotting, landscape = None, *, starts=None, packed=false, wind_classes=None, transport=None, save_frontier=false, resume=None))]
 fn spread_grid<'py>(
     py: Python<'py>,
     ig_lat: f64,
@@ -625,6 +686,10 @@ fn spread_grid<'py>(
     landscape: Option<Landscape>,
     starts: Option<Vec<(usize, usize)>>,
     packed: bool,
+    wind_classes: Option<(usize, PyBackedBytes)>,
+    transport: Option<Vec<f64>>,
+    save_frontier: bool,
+    resume: Option<Frontier>,
 ) -> PyResult<Bound<'py, PyDict>> {
     if !time_hours.is_finite() || time_hours <= 0.0 {
         return Err(pyo3::exceptions::PyValueError::new_err(
@@ -636,25 +701,70 @@ fn spread_grid<'py>(
             "Expected 6 fuel rows per hour",
         ));
     }
-    let (grid, arrival, intensity, flame, spots) = py.allow_threads(|| -> PyResult<_> {
-        let grid = TerrainGrid::build(ig_lat, ig_lon, cell_size_m, grid_radius_cells, landscape)?;
-        let starts = starts.unwrap_or_else(|| vec![(grid.center, grid.center)]);
-        if starts.len() > MAX_IGNITIONS || starts.iter().any(|&(r, c)| r >= grid.n || c >= grid.n) {
-            return Err(pyo3::exceptions::PyValueError::new_err(
-                "Invalid start cells",
-            ));
-        }
-        let params = parse_table(&spread_table);
-        let (arrival, intensity, flame, spots) = run_dijkstra_core(
-            &grid,
-            cell_size_m,
-            time_hours * 3600.0,
-            &params,
-            &starts,
-            enable_spotting,
-        );
-        Ok((grid, arrival, intensity, flame, spots))
-    })?;
+    let (grid, arrival, intensity, flame, spots, status) =
+        py.allow_threads(|| -> PyResult<_> {
+            let grid =
+                TerrainGrid::build(ig_lat, ig_lon, cell_size_m, grid_radius_cells, landscape)?;
+            let starts = starts.unwrap_or_else(|| vec![(grid.center, grid.center)]);
+            if starts.len() > MAX_IGNITIONS
+                || starts.iter().any(|&(r, c)| r >= grid.n || c >= grid.n)
+            {
+                return Err(pyo3::exceptions::PyValueError::new_err(
+                    "Invalid start cells",
+                ));
+            }
+            let rows = spread_table.len() / 6;
+            let total = grid.n * grid.n;
+            if let Some((bands, ids)) = &wind_classes {
+                if !(1..=255).contains(bands)
+                    || rows % bands != 0
+                    || ids.len() != (rows / bands) * total
+                    || ids.iter().any(|&id| usize::from(id) >= *bands)
+                {
+                    return Err(pyo3::exceptions::PyValueError::new_err(
+                        "Invalid wind classes",
+                    ));
+                }
+            }
+            if let Some(speeds) = &transport {
+                if speeds.len() != rows || speeds.iter().any(|v| !v.is_finite() || *v <= 0.0) {
+                    return Err(pyo3::exceptions::PyValueError::new_err(
+                        "Invalid ember transport",
+                    ));
+                }
+            }
+            if let Some((times, until, _, count)) = &resume {
+                if times.len() != total * 8
+                    || !until.is_finite()
+                    || *until <= 0.0
+                    || *until >= time_hours * 3600.0
+                    || *count > 14
+                {
+                    return Err(pyo3::exceptions::PyValueError::new_err(
+                        "Invalid spread frontier",
+                    ));
+                }
+            }
+            let params = parse_table(&spread_table);
+            let opts = RunOptions {
+                wind_classes: wind_classes.as_ref().map(|(k, ids)| (*k, &ids[..])),
+                transport: transport.as_deref(),
+                save_frontier,
+                resume: resume
+                    .as_ref()
+                    .map(|(times, end, hr, count)| (&times[..], *end, *hr, *count)),
+            };
+            let (arrival, intensity, flame, spots, status) = run_dijkstra_core(
+                &grid,
+                cell_size_m,
+                time_hours * 3600.0,
+                &params,
+                &starts,
+                enable_spotting,
+                &opts,
+            );
+            Ok((grid, arrival, intensity, flame, spots, status))
+        })?;
     let out = PyDict::new(py);
     if packed {
         out.set_item("arrival", float_bytes(py, &arrival)?)?;
@@ -687,6 +797,10 @@ fn spread_grid<'py>(
         })
         .collect();
     out.set_item("spots", events)?;
+    out.set_item("last_spot_hour", status.last_spot_hour)?;
+    out.set_item("spots_outside_grid", status.outside_count)?;
+    out.set_item("outside_seconds", status.first_outside)?;
+    out.set_item("can_resume", status.can_resume)?;
     Ok(out)
 }
 
@@ -734,13 +848,14 @@ fn ensemble_grid(
                     if probe && clipped.load(AtomicOrdering::Relaxed) {
                         break;
                     }
-                    let (arrival, _, _, _) = run_dijkstra_core(
+                    let (arrival, _, _, _, _) = run_dijkstra_core(
                         &grid,
                         cell_size_m,
                         max_time,
                         &parse_table(table),
                         &starts,
                         false,
+                        &RunOptions::default(),
                     );
                     // A probe is requested only if a larger analytical grid is guaranteed.
                     if probe
@@ -799,6 +914,7 @@ fn _ca_climate_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     history::register(m)?;
     raster::register(m)?;
     statewide::register(m)?;
+    m.add("GRID_PHYSICS", true)?;
     m.add("MAX_IGNITIONS", MAX_IGNITIONS)?;
     m.add("MAX_ENSEMBLE_MEMBERS", MAX_ENSEMBLE_MEMBERS)?;
     m.add_function(wrap_pyfunction!(estimate_elevation, m)?)?;
@@ -830,7 +946,16 @@ mod tests {
         grid.veg[6 * n..7 * n].fill(NONBURNABLE);
         let rates = parse_table(&[(1.0, 1.0, 45.0, 500.0, 1.0, 0.0); 6]);
         let run = |starts: &[(usize, usize)]| {
-            run_dijkstra_core(&grid, 100.0, 3600.0, &rates, starts, false).0
+            run_dijkstra_core(
+                &grid,
+                100.0,
+                3600.0,
+                &rates,
+                starts,
+                false,
+                &RunOptions::default(),
+            )
+            .0
         };
         let both = run(&[(1, 1), (1, 7), (1, 7), (6, 1)]);
         let left = run(&[(1, 1)]);

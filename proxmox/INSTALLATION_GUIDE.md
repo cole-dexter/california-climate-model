@@ -1,6 +1,6 @@
 # California Climate Model - Proxmox Installation Guide
 
-**Required before application deployment.** [Provision the database and Grafana credentials](../k8s/README.md) on your cluster, including when upgrading. On a new K3s host the installer checks for this Secret after creating the namespace.
+**Required before application deployment.** [Install and verify Longhorn](../docs/deployment-3.5.md#proxmox-and-k3s). [Provision the database and Grafana credentials](../k8s/README.md) on your cluster, including when upgrading. On a new K3s host the installer checks for this Secret after creating the namespace.
 
 This guide will walk you through installing the California Climate Model on your Proxmox k3s cluster using the automated scripts.
 
@@ -9,7 +9,7 @@ This guide will walk you through installing the California Climate Model on your
 ### Step 1: Download the Scripts
 ```bash
 # Clone the repository
-git clone https://github.com/coled/california-climate-model.git
+git clone https://github.com/cole-dexter/california-climate-model.git
 cd california-climate-model/proxmox
 ```
 
@@ -24,7 +24,7 @@ chmod +x quick-setup.sh
 The script will present you with several options:
 
 1. **Full Installation** (Recommended for new systems)
-   - Installs k3s, Docker, and all dependencies
+   - Installs k3s and Docker. Requires separately managed Longhorn.
    - Clones project from GitHub
    - Deploys complete application stack
    - Sets up monitoring and firewall
@@ -54,7 +54,7 @@ API Server: http://192.168.1.100:8000
 Grafana: http://192.168.1.100:3000
 Prometheus: http://192.168.1.100:9090
 Flower: http://192.168.1.100:5555
-Longhorn UI: http://192.168.1.100:8080
+Longhorn UI: sudo k3s kubectl port-forward svc/longhorn-frontend 8080:80 -n longhorn-system
 
 Health Check: curl http://192.168.1.100:8000/health/
 ```
@@ -126,9 +126,8 @@ Edit the script variables at the top of `install-california-climate-model.sh`:
 
 ```bash
 # Script configuration
-GITHUB_REPO="https://github.com/coled/california-climate-model.git"
+GITHUB_REPO="https://github.com/cole-dexter/california-climate-model.git"
 K3S_VERSION="v1.28.5+k3s1"
-LONGHORN_VERSION="v1.5.3"
 METALLB_VERSION="v0.13.12"
 ```
 
@@ -224,10 +223,13 @@ sudo k3s kubectl top pods -n climate-model
 cd /opt/california-climate-model
 git pull origin main
 
-# Rebuild and redeploy
-docker build -t california-climate-model:latest .
-sudo k3s ctr images import <(docker save california-climate-model:latest)
-./proxmox/deploy-proxmox.sh
+# Rebuild on every eligible node, then deploy from the server
+source proxmox/application-image.sh
+build_local_image
+CCM_LOCAL_K3S=1 bash proxmox/deploy-proxmox.sh
+# A reused image tag needs a new rollout to replace existing pods.
+sudo k3s kubectl rollout restart -n climate-model deployment/climate-api deployment/climate-beat \
+  deployment/climate-flower deployment/climate-workers deployment/fire-risk-workers deployment/data-workers
 ```
 
 ### Update Scripts

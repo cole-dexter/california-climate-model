@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from ...climate.weather_engine import WeatherSimulationEngine, forecast_hour
 from ...climate.observatory import PACIFIC, location, scenario_start, scenario_steps, simulated_snapshot, state_at_hour
 from ...climate.geography import CaliforniaClimateZones
+from ...climate.comparisons import compare_at_hour
 from ...climate.statewide import with_hazard_layers
 from ...climate.models import GeographicPoint, ClimateScenario
 from ...workers.climate_worker import (
@@ -445,15 +446,7 @@ def compare_scenarios_endpoint(
             ("marine_layer", "Marine Layer"),
             ("ssp5_85_2050", "SSP5-8.5 (2050)"),
         ])
-    rows = []
-    for scen_id, label in targets:
-        step = list(scenario_steps(pt, scen_id, month, seed, days_since_rain, hours=hour))[-1]
-        rows.append({
-            "scenario": scen_id, "label": label,
-            **step.as_dict(),
-            "red_flag_warning": step.indices.red_flag_warning,  # Legacy modeled threshold
-        })
-
+    rows = compare_at_hour(pt, targets, month, seed, days_since_rain, hour)
     return {
         "location": location(pt), "month": scenario_start(month).month, "hour": hour,
         "timestamp": rows[0]["timestamp"], "seed": seed, "comparisons": rows,

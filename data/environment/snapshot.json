@@ -5,644 +5,625 @@
       "site": "VTOC1",
       "latitude": 34.18523,
       "longitude": -118.88533,
-      "observed_at": "2026-12-12T07:05:17+00:00",
+      "observed_at": "2026-12-12T10:05:00+00:00",
       "values": {
-        "wind_speed_ms": 1.341,
-        "wind_gust_ms": 3.576,
-        "wind_direction_deg": 106.0,
-        "humidity_pct": 74.0,
-        "temperature_c": 9.444
-      }
+        "wind_gust_ms": 1.79,
+        "elevation_m": 219.5
+      },
+      "name": "VNC STATION 30",
+      "url": "https://api.weather.gov/stations/VTOC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "CEEC1",
       "latitude": 34.18658,
       "longitude": -118.71956,
-      "observed_at": "2026-12-12T06:38:04+00:00",
+      "observed_at": "2026-12-12T09:38:00+00:00",
       "values": {
-        "wind_speed_ms": 1.341,
-        "wind_gust_ms": 3.129,
-        "wind_direction_deg": 31.0,
-        "humidity_pct": 42.0,
-        "temperature_c": 11.667
-      }
+        "temperature_c": 11.67,
+        "wind_speed_ms": 1.34,
+        "wind_gust_ms": 2.68,
+        "wind_direction_deg": 57,
+        "humidity_pct": 40.031,
+        "elevation_m": 520.3
+      },
+      "name": "CHEESEBORO",
+      "url": "https://api.weather.gov/stations/CEEC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "MBCC1",
       "latitude": 34.08394,
       "longitude": -118.70345,
-      "observed_at": "2026-12-12T06:56:14+00:00",
+      "observed_at": "2026-12-12T09:56:00+00:00",
       "values": {
-        "wind_speed_ms": 0.447,
-        "wind_gust_ms": 1.788,
-        "wind_direction_deg": 34.0,
-        "humidity_pct": 95.0,
-        "temperature_c": 5.556
-      }
+        "temperature_c": 3.33,
+        "wind_speed_ms": 0.0,
+        "wind_gust_ms": 0.89,
+        "wind_direction_deg": 102,
+        "humidity_pct": 96.048,
+        "elevation_m": 185.9
+      },
+      "name": "MALIBU CANYON",
+      "url": "https://api.weather.gov/stations/MBCC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "TT578",
       "latitude": 34.24306,
       "longitude": -118.8325,
-      "observed_at": "2026-12-12T07:09:04+00:00",
+      "observed_at": "2026-12-12T09:09:00+00:00",
       "values": {
-        "wind_speed_ms": 2.235,
-        "wind_gust_ms": 5.364,
-        "wind_direction_deg": 113.0,
-        "humidity_pct": 53.0,
-        "temperature_c": 11.667
-      }
+        "temperature_c": 11.67,
+        "wind_speed_ms": 0.45,
+        "wind_gust_ms": 4.02,
+        "wind_direction_deg": 107,
+        "humidity_pct": 47.013,
+        "elevation_m": 338.3
+      },
+      "name": "VNC PORTABLE 1",
+      "url": "https://api.weather.gov/stations/TT578/observations/latest"
     },
     {
       "source": "raws",
       "site": "PPEC1",
       "latitude": 34.04811,
       "longitude": -118.71589,
-      "observed_at": "2026-12-12T06:31:09+00:00",
+      "observed_at": "2026-12-12T09:31:00+00:00",
       "values": {
-        "wind_speed_ms": 7.153,
-        "wind_gust_ms": 10.282,
-        "wind_direction_deg": 10.0,
-        "humidity_pct": 32.0,
-        "temperature_c": 16.111
-      }
+        "temperature_c": 15,
+        "wind_speed_ms": 2.68,
+        "wind_gust_ms": 5.36,
+        "wind_direction_deg": 38,
+        "humidity_pct": 67.994,
+        "elevation_m": 282.9
+      },
+      "name": "PEPPERDINE RAWS",
+      "url": "https://api.weather.gov/stations/PPEC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "LCBC1",
       "latitude": 34.04511,
       "longitude": -118.93599,
-      "observed_at": "2026-12-12T06:55:54+00:00",
+      "observed_at": "2026-12-12T09:55:00+00:00",
       "values": {
-        "wind_speed_ms": 4.917,
-        "wind_gust_ms": 6.706,
-        "wind_direction_deg": 357.0,
-        "humidity_pct": 64.0,
-        "temperature_c": 13.889
-      }
+        "temperature_c": 14.44,
+        "wind_speed_ms": 4.02,
+        "wind_gust_ms": 7.15,
+        "wind_direction_deg": 1,
+        "humidity_pct": 56.006,
+        "elevation_m": 15.2
+      },
+      "name": "LEO CARRILLO",
+      "url": "https://api.weather.gov/stations/LCBC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "MBUC1",
       "latitude": 34.06156,
       "longitude": -118.64522,
-      "observed_at": "2026-12-12T06:56:04+00:00",
+      "observed_at": "2026-12-12T09:56:00+00:00",
       "values": {
-        "wind_speed_ms": 4.47,
-        "wind_gust_ms": 8.047,
-        "wind_direction_deg": 337.0,
-        "humidity_pct": 35.0,
-        "temperature_c": 13.889
-      }
+        "temperature_c": 12.22,
+        "wind_speed_ms": 1.34,
+        "wind_gust_ms": 4.47,
+        "wind_direction_deg": 29,
+        "humidity_pct": 73.997,
+        "elevation_m": 480.1
+      },
+      "name": "MALIBU HILLS",
+      "url": "https://api.weather.gov/stations/MBUC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "TPGC1",
       "latitude": 34.13624,
       "longitude": -118.606,
-      "observed_at": "2026-12-12T06:57:54+00:00",
+      "observed_at": "2026-12-12T09:57:00+00:00",
       "values": {
-        "wind_speed_ms": 2.235,
-        "wind_gust_ms": 4.47,
-        "wind_direction_deg": 153.0,
-        "humidity_pct": 46.0,
-        "temperature_c": 10.556
-      }
+        "temperature_c": 11.11,
+        "wind_speed_ms": 2.68,
+        "wind_gust_ms": 4.92,
+        "wind_direction_deg": 80,
+        "humidity_pct": 38.051,
+        "elevation_m": 487.7
+      },
+      "name": "TOPANGA",
+      "url": "https://api.weather.gov/stations/TPGC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "MLXC1",
       "latitude": 34.14838,
       "longitude": -119.01106,
-      "observed_at": "2026-12-12T07:09:24+00:00",
+      "observed_at": "2026-12-12T09:09:00+00:00",
       "values": {
-        "wind_speed_ms": 3.576,
-        "wind_gust_ms": 5.364,
-        "wind_direction_deg": 69.0,
-        "humidity_pct": 46.0,
-        "temperature_c": 13.333
-      }
+        "temperature_c": 12.78,
+        "wind_speed_ms": 4.02,
+        "wind_gust_ms": 5.36,
+        "wind_direction_deg": 78,
+        "humidity_pct": 56.007,
+        "elevation_m": 255.1
+      },
+      "name": "MILLER RANCH",
+      "url": "https://api.weather.gov/stations/MLXC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "VCMC1",
       "latitude": 34.22165,
       "longitude": -119.04062,
-      "observed_at": "2026-12-12T07:05:27+00:00",
+      "observed_at": "2026-12-12T10:05:00+00:00",
       "values": {
-        "wind_speed_ms": 2.235,
-        "wind_gust_ms": 4.917,
-        "wind_direction_deg": 57.0,
-        "humidity_pct": 51.0,
-        "temperature_c": 12.778
-      }
+        "temperature_c": 10.56,
+        "wind_speed_ms": 2.23,
+        "wind_gust_ms": 5.36,
+        "wind_direction_deg": 58,
+        "humidity_pct": 54.996,
+        "elevation_m": 44.8
+      },
+      "name": "VNC STATION 54",
+      "url": "https://api.weather.gov/stations/VCMC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "WLYC1",
       "latitude": 34.37167,
       "longitude": -118.84083,
-      "observed_at": "2026-12-12T05:49:34+00:00",
+      "observed_at": "2026-12-12T09:49:00+00:00",
       "values": {
-        "wind_speed_ms": 8.494,
-        "wind_gust_ms": 12.517,
-        "wind_direction_deg": 76.0,
-        "humidity_pct": 47.0,
-        "temperature_c": 11.111
-      }
-    },
-    {
-      "source": "raws",
-      "site": "PHCC1",
-      "latitude": 34.30339,
-      "longitude": -118.57661,
-      "observed_at": "2026-12-12T06:48:24+00:00",
-      "values": {
-        "wind_speed_ms": 4.917,
-        "wind_gust_ms": 14.752,
-        "wind_direction_deg": 59.0,
-        "humidity_pct": 36.0,
-        "temperature_c": 12.222
-      }
-    },
-    {
-      "source": "raws",
-      "site": "NHPC1",
-      "latitude": 34.33697,
-      "longitude": -118.5205,
-      "observed_at": "2026-12-12T06:56:24+00:00",
-      "values": {
-        "wind_speed_ms": 4.47,
-        "wind_gust_ms": 12.517,
-        "wind_direction_deg": 318.0,
-        "humidity_pct": 58.0,
-        "temperature_c": 7.778
-      }
-    },
-    {
-      "source": "raws",
-      "site": "DLVC1",
-      "latitude": 34.42972,
-      "longitude": -118.66712,
-      "observed_at": "2026-12-12T06:55:34+00:00",
-      "values": {
-        "wind_speed_ms": 0.447,
-        "wind_gust_ms": 1.341,
-        "wind_direction_deg": 326.0,
-        "humidity_pct": 68.0,
-        "temperature_c": 7.778
-      }
-    },
-    {
-      "source": "raws",
-      "site": "VPHC1",
-      "latitude": 34.15055,
-      "longitude": -119.19807,
-      "observed_at": "2026-12-12T07:05:22+00:00",
-      "values": {
-        "wind_speed_ms": 4.023,
-        "wind_gust_ms": 6.259,
-        "wind_direction_deg": 1.0,
-        "humidity_pct": 54.0,
-        "temperature_c": 12.222
-      }
+        "temperature_c": 8.89,
+        "wind_gust_ms": 8.94,
+        "humidity_pct": 50.029,
+        "elevation_m": 495.3
+      },
+      "name": "WILEY RIDGE",
+      "url": "https://api.weather.gov/stations/WLYC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "BVRC1",
       "latitude": 34.12486,
       "longitude": -118.41257,
-      "observed_at": "2026-12-12T06:55:04+00:00",
+      "observed_at": "2026-12-12T09:55:00+00:00",
       "values": {
-        "wind_speed_ms": 5.812,
-        "wind_gust_ms": 7.6,
-        "wind_direction_deg": 328.0,
-        "humidity_pct": 41.0,
-        "temperature_c": 11.111
-      }
+        "wind_gust_ms": 6.26,
+        "elevation_m": 384
+      },
+      "name": "BEVERLY HILLS",
+      "url": "https://api.weather.gov/stations/BVRC1/observations/latest"
+    },
+    {
+      "source": "raws",
+      "site": "SAUC1",
+      "latitude": 34.43501,
+      "longitude": -118.51318,
+      "observed_at": "2026-12-12T09:57:00+00:00",
+      "values": {
+        "temperature_c": 5,
+        "wind_speed_ms": 3.58,
+        "wind_gust_ms": 5.81,
+        "wind_direction_deg": 89,
+        "humidity_pct": 61.053,
+        "elevation_m": 442
+      },
+      "name": "SAUGUS",
+      "url": "https://api.weather.gov/stations/SAUC1/observations/latest"
+    },
+    {
+      "source": "raws",
+      "site": "ROVC1",
+      "latitude": 34.54338,
+      "longitude": -119.18493,
+      "observed_at": "2026-12-12T09:24:00+00:00",
+      "values": {
+        "wind_speed_ms": 0.45,
+        "wind_gust_ms": 1.79,
+        "wind_direction_deg": 332,
+        "elevation_m": 1015.3
+      },
+      "name": "ROSE VALLEY",
+      "url": "https://api.weather.gov/stations/ROVC1/observations/latest"
+    },
+    {
+      "source": "raws",
+      "site": "CSVC1",
+      "latitude": 34.40818,
+      "longitude": -119.37124,
+      "observed_at": "2026-12-12T09:09:00+00:00",
+      "values": {
+        "wind_speed_ms": 0.45,
+        "wind_gust_ms": 2.23,
+        "wind_direction_deg": 232,
+        "elevation_m": 194.8
+      },
+      "name": "CASITAS",
+      "url": "https://api.weather.gov/stations/CSVC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "JBGC1",
       "latitude": 39.73591,
       "longitude": -121.48898,
-      "observed_at": "2026-12-12T06:13:44+00:00",
+      "observed_at": "2026-12-12T09:13:00+00:00",
       "values": {
-        "wind_speed_ms": 12.07,
-        "wind_gust_ms": 21.905,
-        "wind_direction_deg": 27.0,
-        "humidity_pct": 33.0,
-        "temperature_c": 6.111
-      }
+        "temperature_c": 4.44,
+        "wind_speed_ms": 12.96,
+        "wind_gust_ms": 20.56,
+        "wind_direction_deg": 29,
+        "humidity_pct": 37.097,
+        "elevation_m": 772.7
+      },
+      "name": "JARBO GAP",
+      "url": "https://api.weather.gov/stations/JBGC1/observations/latest"
     },
     {
       "source": "raws",
-      "site": "TR179",
+      "site": "TR181",
       "latitude": 39.6522,
       "longitude": -121.34197,
-      "observed_at": "2026-12-12T06:27:54+00:00",
+      "observed_at": "2026-12-12T09:27:00+00:00",
       "values": {
-        "wind_speed_ms": 2.682,
-        "wind_gust_ms": 7.6,
-        "wind_direction_deg": 15.0,
-        "humidity_pct": 36.0,
-        "temperature_c": 3.889
-      }
+        "temperature_c": 2.78,
+        "wind_speed_ms": 2.68,
+        "wind_gust_ms": 8.94,
+        "wind_direction_deg": 21,
+        "humidity_pct": 39.099,
+        "elevation_m": 987.6
+      },
+      "name": "PNF23 PORTABLE",
+      "url": "https://api.weather.gov/stations/TR181/observations/latest"
     },
     {
       "source": "raws",
       "site": "CSTC1",
       "latitude": 39.87184,
       "longitude": -121.76898,
-      "observed_at": "2026-12-12T06:51:14+00:00",
+      "observed_at": "2026-12-12T09:51:00+00:00",
       "values": {
-        "wind_speed_ms": 4.917,
-        "wind_gust_ms": 8.941,
-        "wind_direction_deg": 351.0,
-        "humidity_pct": 28.0,
-        "temperature_c": 7.778
-      }
+        "temperature_c": 6.67,
+        "wind_speed_ms": 1.79,
+        "wind_gust_ms": 5.81,
+        "wind_direction_deg": 338,
+        "humidity_pct": 29.084,
+        "elevation_m": 528.2
+      },
+      "name": "COHASSET",
+      "url": "https://api.weather.gov/stations/CSTC1/observations/latest"
     },
     {
       "source": "raws",
-      "site": "TR170",
+      "site": "TR180",
       "latitude": 40.021,
       "longitude": -121.222,
-      "observed_at": "2026-12-12T06:59:54+00:00",
+      "observed_at": "2026-12-12T09:59:00+00:00",
       "values": {
+        "temperature_c": -1.67,
         "wind_speed_ms": 0.0,
-        "wind_gust_ms": 0.894,
-        "wind_direction_deg": 112.0,
-        "humidity_pct": 88.0,
-        "temperature_c": -0.556
-      }
+        "wind_gust_ms": 0.89,
+        "wind_direction_deg": 19,
+        "humidity_pct": 88.041,
+        "elevation_m": 731.5
+      },
+      "name": "PNF21 PORTABLE",
+      "url": "https://api.weather.gov/stations/TR180/observations/latest"
     },
     {
       "source": "raws",
       "site": "CICC1",
       "latitude": 39.58983,
       "longitude": -121.63516,
-      "observed_at": "2026-12-12T06:54:59+00:00",
+      "observed_at": "2026-12-12T09:54:00+00:00",
       "values": {
-        "wind_speed_ms": 3.576,
-        "wind_gust_ms": 7.153,
-        "wind_direction_deg": 330.0,
-        "humidity_pct": 56.0,
-        "temperature_c": 6.667
-      }
+        "temperature_c": 5,
+        "wind_speed_ms": 4.47,
+        "wind_gust_ms": 6.71,
+        "wind_direction_deg": 335,
+        "humidity_pct": 59.059,
+        "elevation_m": 81.7
+      },
+      "name": "OPENSHAW",
+      "url": "https://api.weather.gov/stations/CICC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "CDEC1",
       "latitude": 40.06866,
       "longitude": -121.584,
-      "observed_at": "2026-12-12T06:54:49+00:00",
+      "observed_at": "2026-12-12T09:54:00+00:00",
       "values": {
-        "wind_speed_ms": 0.894,
-        "wind_gust_ms": 4.023,
-        "wind_direction_deg": 81.0,
-        "humidity_pct": 49.0,
-        "temperature_c": -1.667
-      }
+        "temperature_c": -2.22,
+        "wind_speed_ms": 1.34,
+        "wind_gust_ms": 6.26,
+        "wind_direction_deg": 91,
+        "humidity_pct": 53.081,
+        "elevation_m": 1467.9
+      },
+      "name": "CARPENTER RIDGE",
+      "url": "https://api.weather.gov/stations/CDEC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "HMRC1",
       "latitude": 40.10952,
       "longitude": -121.3827,
-      "observed_at": "2026-12-12T06:21:14+00:00",
+      "observed_at": "2026-12-12T09:21:00+00:00",
       "values": {
-        "wind_speed_ms": 3.576,
-        "wind_gust_ms": 6.706,
-        "wind_direction_deg": 63.0,
-        "humidity_pct": 72.0,
-        "temperature_c": -7.778
-      }
+        "temperature_c": -8.33,
+        "wind_speed_ms": 4.47,
+        "wind_gust_ms": 8.49,
+        "wind_direction_deg": 61,
+        "humidity_pct": 77.085,
+        "elevation_m": 2046.4
+      },
+      "name": "HUMBUG SUMMIT",
+      "url": "https://api.weather.gov/stations/HMRC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "CBXC1",
       "latitude": 40.14564,
       "longitude": -121.5225,
-      "observed_at": "2026-12-12T06:27:24+00:00",
+      "observed_at": "2026-12-12T09:27:00+00:00",
       "values": {
-        "wind_speed_ms": 4.917,
-        "wind_gust_ms": 12.07,
-        "wind_direction_deg": 56.0,
-        "humidity_pct": 55.0,
-        "temperature_c": -4.444
-      }
+        "temperature_c": -5,
+        "wind_speed_ms": 4.92,
+        "wind_gust_ms": 9.84,
+        "wind_direction_deg": 51,
+        "humidity_pct": 56.092,
+        "elevation_m": 1830
+      },
+      "name": "COLBY MOUNTAIN",
+      "url": "https://api.weather.gov/stations/CBXC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "PKCC1",
       "latitude": 39.47469,
       "longitude": -121.20241,
-      "observed_at": "2026-12-12T07:10:04+00:00",
+      "observed_at": "2026-12-12T09:10:00+00:00",
       "values": {
-        "wind_speed_ms": 8.047,
-        "wind_gust_ms": 11.623,
-        "wind_direction_deg": 61.0,
-        "humidity_pct": 40.0,
-        "temperature_c": 2.778
-      }
-    },
-    {
-      "source": "raws",
-      "site": "QYRC1",
-      "latitude": 39.97333,
-      "longitude": -120.94194,
-      "observed_at": "2026-12-12T06:15:54+00:00",
-      "values": {
-        "wind_speed_ms": 0.0,
-        "wind_gust_ms": 0.894,
-        "wind_direction_deg": 302.0,
-        "humidity_pct": 51.0,
-        "temperature_c": 0.0
-      }
+        "temperature_c": 1.67,
+        "wind_speed_ms": 6.26,
+        "wind_gust_ms": 11.18,
+        "wind_direction_deg": 49,
+        "humidity_pct": 42.082,
+        "elevation_m": 1128.1
+      },
+      "name": "PIKE COUNTY LOOKOUT",
+      "url": "https://api.weather.gov/stations/PKCC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "BNGC1",
       "latitude": 39.38075,
       "longitude": -121.38623,
-      "observed_at": "2026-12-12T06:51:04+00:00",
+      "observed_at": "2026-12-12T09:51:00+00:00",
       "values": {
-        "wind_speed_ms": 0.447,
-        "wind_gust_ms": 2.235,
-        "wind_direction_deg": 329.0,
-        "humidity_pct": 57.0,
-        "temperature_c": 6.111
-      }
-    },
-    {
-      "source": "raws",
-      "site": "CHAC1",
-      "latitude": 40.00194,
-      "longitude": -120.915,
-      "observed_at": "2026-12-12T06:47:24+00:00",
-      "values": {
-        "wind_speed_ms": 2.682,
-        "wind_gust_ms": 5.364,
-        "wind_direction_deg": 270.0,
-        "humidity_pct": 49.0,
-        "temperature_c": 0.0
-      }
-    },
-    {
-      "source": "raws",
-      "site": "SLEC1",
-      "latitude": 39.63614,
-      "longitude": -120.86399,
-      "observed_at": "2026-12-12T06:18:04+00:00",
-      "values": {
-        "wind_speed_ms": 8.494,
-        "wind_gust_ms": 10.282,
-        "wind_direction_deg": 55.0,
-        "humidity_pct": 53.0,
-        "temperature_c": -3.889
-      }
-    },
-    {
-      "source": "raws",
-      "site": "CESC1",
-      "latitude": 40.29261,
-      "longitude": -121.24394,
-      "observed_at": "2026-12-12T07:02:14+00:00",
-      "values": {
-        "wind_speed_ms": 0.447,
-        "wind_gust_ms": 1.788,
-        "wind_direction_deg": 317.0,
-        "humidity_pct": 79.0,
-        "temperature_c": -5.556
-      }
+        "temperature_c": 5.56,
+        "wind_speed_ms": 0.89,
+        "wind_gust_ms": 2.23,
+        "wind_direction_deg": 344,
+        "humidity_pct": 43.059,
+        "elevation_m": 244.8
+      },
+      "name": "BANGOR",
+      "url": "https://api.weather.gov/stations/BNGC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "PSWC1",
       "latitude": 40.24212,
       "longitude": -121.77573,
-      "observed_at": "2026-12-12T06:21:04+00:00",
+      "observed_at": "2026-12-12T09:21:00+00:00",
       "values": {
-        "wind_speed_ms": 0.447,
-        "wind_gust_ms": 1.341,
-        "wind_direction_deg": 115.0,
-        "humidity_pct": 58.0,
-        "temperature_c": 0.0
-      }
+        "temperature_c": -0.56,
+        "wind_speed_ms": 0.45,
+        "wind_gust_ms": 1.34,
+        "wind_direction_deg": 123,
+        "humidity_pct": 57.123,
+        "elevation_m": 1019.3
+      },
+      "name": "PANTHER SPRINGS",
+      "url": "https://api.weather.gov/stations/PSWC1/observations/latest"
     },
     {
       "source": "raws",
-      "site": "RRRC1",
-      "latitude": 39.30351,
-      "longitude": -121.11725,
-      "observed_at": "2026-12-12T06:13:34+00:00",
+      "site": "CRGC1",
+      "latitude": 39.93894,
+      "longitude": -122.16973,
+      "observed_at": "2026-12-12T09:55:00+00:00",
       "values": {
-        "wind_speed_ms": 0.0,
-        "wind_gust_ms": 0.894,
-        "wind_direction_deg": 104.0,
-        "humidity_pct": 79.0,
-        "temperature_c": 3.889
-      }
+        "temperature_c": 6.67,
+        "wind_speed_ms": 4.02,
+        "wind_gust_ms": 8.05,
+        "wind_direction_deg": 349,
+        "humidity_pct": 57.013,
+        "elevation_m": 88.1
+      },
+      "name": "CORNING",
+      "url": "https://api.weather.gov/stations/CRGC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "UNDC1",
       "latitude": 38.03839,
       "longitude": -119.16936,
-      "observed_at": "2026-12-12T06:23:04+00:00",
+      "observed_at": "2026-12-12T09:23:00+00:00",
       "values": {
-        "wind_speed_ms": 1.341,
-        "wind_gust_ms": 2.682,
-        "wind_direction_deg": 205.0,
-        "humidity_pct": 79.0,
-        "temperature_c": -6.111
-      }
+        "temperature_c": -4.44,
+        "wind_speed_ms": 1.34,
+        "wind_gust_ms": 2.23,
+        "wind_direction_deg": 192,
+        "humidity_pct": 80.057,
+        "elevation_m": 2143.4
+      },
+      "name": "LUNDY",
+      "url": "https://api.weather.gov/stations/UNDC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "CRVC1",
       "latitude": 37.73745,
       "longitude": -118.99658,
-      "observed_at": "2026-12-12T06:53:14+00:00",
+      "observed_at": "2026-12-12T09:53:00+00:00",
       "values": {
-        "wind_speed_ms": 0.0,
-        "wind_gust_ms": 1.341,
-        "wind_direction_deg": 172.0,
-        "humidity_pct": 62.0,
-        "temperature_c": -6.667
-      }
+        "temperature_c": -5.56,
+        "wind_speed_ms": 0.45,
+        "wind_gust_ms": 4.47,
+        "wind_direction_deg": 123,
+        "humidity_pct": 77.072,
+        "elevation_m": 2307.3
+      },
+      "name": "CRESTVIEW",
+      "url": "https://api.weather.gov/stations/CRVC1/observations/latest"
+    },
+    {
+      "source": "raws",
+      "site": "TT584",
+      "latitude": 37.84298,
+      "longitude": -118.88702,
+      "observed_at": "2026-12-12T09:11:00+00:00",
+      "values": {
+        "wind_gust_ms": 14.3,
+        "elevation_m": 2564.9
+      },
+      "name": "INF01 PORTABLE",
+      "url": "https://api.weather.gov/stations/TT584/observations/latest"
     },
     {
       "source": "raws",
       "site": "WWRC1",
       "latitude": 37.85942,
       "longitude": -119.65167,
-      "observed_at": "2026-12-12T06:53:04+00:00",
+      "observed_at": "2026-12-12T09:53:00+00:00",
       "values": {
-        "wind_speed_ms": 0.447,
-        "wind_gust_ms": 1.341,
-        "wind_direction_deg": 53.0,
-        "humidity_pct": 33.0,
-        "temperature_c": -6.667
-      }
+        "temperature_c": -8.89,
+        "wind_speed_ms": 0.89,
+        "wind_gust_ms": 1.34,
+        "wind_direction_deg": 54,
+        "elevation_m": 2450
+      },
+      "name": "WWOLF",
+      "url": "https://api.weather.gov/stations/WWRC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "BPOC1",
       "latitude": 38.27194,
       "longitude": -119.28917,
-      "observed_at": "2026-12-12T06:49:04+00:00",
+      "observed_at": "2026-12-12T09:49:00+00:00",
       "values": {
-        "wind_speed_ms": 0.447,
-        "wind_gust_ms": 1.341,
-        "wind_direction_deg": 224.0,
-        "humidity_pct": 80.0,
-        "temperature_c": -5.0
-      }
+        "temperature_c": -6.11,
+        "wind_speed_ms": 0.0,
+        "wind_gust_ms": 2.23,
+        "wind_direction_deg": 306,
+        "humidity_pct": 82.016,
+        "elevation_m": 2026.9
+      },
+      "name": "BRIDGEPORT",
+      "url": "https://api.weather.gov/stations/BPOC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "DEXC1",
       "latitude": 37.83888,
       "longitude": -118.77189,
-      "observed_at": "2026-12-12T06:53:24+00:00",
+      "observed_at": "2026-12-12T09:53:00+00:00",
       "values": {
-        "wind_speed_ms": 0.447,
-        "wind_gust_ms": 1.788,
-        "wind_direction_deg": 137.0,
-        "humidity_pct": 76.0,
-        "temperature_c": -7.222
-      }
+        "temperature_c": -8.33,
+        "wind_speed_ms": 0.89,
+        "wind_gust_ms": 2.23,
+        "wind_direction_deg": 208,
+        "humidity_pct": 88.018,
+        "elevation_m": 2432.6
+      },
+      "name": "DEXTER",
+      "url": "https://api.weather.gov/stations/DEXC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "CNFC1",
       "latitude": 37.75947,
       "longitude": -119.82056,
-      "observed_at": "2026-12-12T07:00:04+00:00",
+      "observed_at": "2026-12-12T09:00:00+00:00",
       "values": {
-        "wind_speed_ms": 1.788,
-        "wind_gust_ms": 2.235,
-        "wind_direction_deg": 266.0,
-        "humidity_pct": 41.0,
-        "temperature_c": 1.111
-      }
+        "temperature_c": -0.56,
+        "wind_speed_ms": 1.79,
+        "wind_gust_ms": 3.13,
+        "wind_direction_deg": 3,
+        "humidity_pct": 65.11,
+        "elevation_m": 2022
+      },
+      "name": "CRANE",
+      "url": "https://api.weather.gov/stations/CNFC1/observations/latest"
     },
     {
       "source": "raws",
-      "site": "TT939",
+      "site": "POKC1",
       "latitude": 38.31819,
       "longitude": -119.53161,
-      "observed_at": "2026-12-12T06:35:49+00:00",
+      "observed_at": "2026-12-12T09:35:00+00:00",
       "values": {
-        "wind_speed_ms": 0.0,
-        "wind_gust_ms": 0.894,
-        "wind_direction_deg": 177.0,
-        "humidity_pct": 88.0,
-        "temperature_c": -7.778
-      }
+        "temperature_c": -7.78,
+        "wind_speed_ms": 0.89,
+        "wind_gust_ms": 1.79,
+        "wind_direction_deg": 168,
+        "humidity_pct": 87.039,
+        "elevation_m": 2155.2
+      },
+      "name": "POORE LAKE",
+      "url": "https://api.weather.gov/stations/POKC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "EPWC1",
       "latitude": 37.67533,
       "longitude": -119.78792,
-      "observed_at": "2026-12-12T07:02:56+00:00",
+      "observed_at": "2026-12-12T10:02:00+00:00",
       "values": {
+        "temperature_c": 4.44,
         "wind_speed_ms": 0.0,
-        "wind_gust_ms": 0.0,
-        "wind_direction_deg": 287.0,
-        "humidity_pct": 87.0,
-        "temperature_c": 6.111
-      }
+        "wind_gust_ms": 0.45,
+        "wind_direction_deg": 328,
+        "humidity_pct": 81.039,
+        "elevation_m": 631.9
+      },
+      "name": "EL PORTAL",
+      "url": "https://api.weather.gov/stations/EPWC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "WWNC1",
       "latitude": 37.53447,
       "longitude": -119.64497,
-      "observed_at": "2026-12-12T06:51:34+00:00",
+      "observed_at": "2026-12-12T09:51:00+00:00",
       "values": {
+        "temperature_c": -3.33,
         "wind_speed_ms": 0.0,
-        "wind_gust_ms": 0.894,
-        "wind_direction_deg": 93.0,
-        "humidity_pct": 96.0,
-        "temperature_c": -1.667
-      }
-    },
-    {
-      "source": "raws",
-      "site": "MTTC1",
-      "latitude": 37.40715,
-      "longitude": -119.34585,
-      "observed_at": "2026-12-12T06:59:34+00:00",
-      "values": {
-        "wind_speed_ms": 0.0,
-        "wind_gust_ms": 1.788,
-        "wind_direction_deg": 349.0,
-        "humidity_pct": 52.0,
-        "temperature_c": 2.222
-      }
-    },
-    {
-      "source": "raws",
-      "site": "MMTC1",
-      "latitude": 37.37642,
-      "longitude": -119.17927,
-      "observed_at": "2026-12-12T06:52:14+00:00",
-      "values": {
-        "wind_speed_ms": 3.129,
-        "wind_gust_ms": 4.47,
-        "wind_direction_deg": 215.0,
-        "humidity_pct": 13.0,
-        "temperature_c": -1.667
-      }
-    },
-    {
-      "source": "raws",
-      "site": "TR172",
-      "latitude": 37.40113,
-      "longitude": -119.54047,
-      "observed_at": "2026-12-12T06:45:04+00:00",
-      "values": {
-        "wind_speed_ms": 0.447,
-        "wind_gust_ms": 0.894,
-        "wind_direction_deg": 300.0,
-        "humidity_pct": 23.0,
-        "temperature_c": 2.222
-      }
-    },
-    {
-      "source": "raws",
-      "site": "RCEC1",
-      "latitude": 37.55983,
-      "longitude": -118.67841,
-      "observed_at": "2026-12-12T07:04:14+00:00",
-      "values": {
-        "wind_speed_ms": 0.894,
-        "wind_gust_ms": 2.682,
-        "wind_direction_deg": 275.0,
-        "humidity_pct": 52.0,
-        "temperature_c": -3.889
-      }
+        "wind_gust_ms": 0.89,
+        "wind_direction_deg": 101,
+        "humidity_pct": 95.974,
+        "elevation_m": 1313.4
+      },
+      "name": "WAWONA",
+      "url": "https://api.weather.gov/stations/WWNC1/observations/latest"
     },
     {
       "source": "raws",
       "site": "JSDC1",
       "latitude": 37.54373,
       "longitude": -119.8397,
-      "observed_at": "2026-12-12T06:47:54+00:00",
+      "observed_at": "2026-12-12T09:47:00+00:00",
       "values": {
-        "wind_speed_ms": 0.447,
-        "wind_gust_ms": 1.788,
-        "wind_direction_deg": 100.0,
-        "humidity_pct": 100.0,
-        "temperature_c": 1.667
-      }
+        "wind_speed_ms": 2.68,
+        "wind_gust_ms": 4.92,
+        "wind_direction_deg": 334,
+        "elevation_m": 1146.7
+      },
+      "name": "JERSEYDALE",
+      "url": "https://api.weather.gov/stations/JSDC1/observations/latest"
     }
   ],
   "nfmd": [
@@ -3373,7 +3354,7 @@
     },
     "station_catalogue": "https://cdec.water.ca.gov/dynamicapp/staMeta?station_id=STATION_ID",
     "endpoints": {
-      "raws": "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/PublicView_RAWS/FeatureServer/1",
+      "raws": "https://api.weather.gov/stations?state=CA",
       "nfmd": "https://services.arcgis.com/BLN4oKB0N1YSgvY8/arcgis/rest/services/FEMS_-_Fuel_Moisture_Data_view/FeatureServer/0",
       "firms": "https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_USA_contiguous_and_Hawaii_24h.csv",
       "goes": "https://noaa-goes18.s3.amazonaws.com/?prefix=ABI-L2-FDCC/",
@@ -3382,6 +3363,7 @@
       "treatment": "https://services1.arcgis.com/jUJYIo9tSA7EHvfZ/arcgis/rest/services/CMDash_v3_view/FeatureServer/2",
       "usgs": "https://api.waterdata.usgs.gov/ogcapi/v0/collections/latest-continuous/items",
       "cdec": "https://cdec.water.ca.gov/dynamicapp/req/CSVDataServlet"
-    }
+    },
+    "raws_retrieved": "2026-12-12T10:25:04.428980+00:00"
   }
 }

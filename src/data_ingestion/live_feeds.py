@@ -13,6 +13,7 @@ Data sources (all free, public, unauthenticated):
 
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
+import json
 from math import isfinite
 from typing import Dict, Any, List, Optional
 from zoneinfo import ZoneInfo
@@ -21,6 +22,7 @@ import httpx
 from ..climate.models import AtmosphericConditions
 from ..climate.geography import CaliforniaGeography
 from ..utils.config import config
+from . import product_cache
 from ..utils.logging import ClimateModelLogger
 
 logger = ClimateModelLogger("live_feeds")
@@ -481,7 +483,24 @@ def _weather_product(
 
 @lru_cache(maxsize=64)
 def _live_weather(latitude: float, longitude: float, timeout: float, minute: int) -> Dict[str, Any]:
-    """Only successful provider responses are cached, for at most one minute."""
+    """Share successful products for this minute only, retaining the actual retrieval timestamp."""
+    key = ("point-weather", latitude, longitude, minute)
+    saved = product_cache.read(key)
+    if saved:
+        try:
+            report = json.loads(saved)
+            if (report["status"] == "live" and report["latitude"] == latitude and report["longitude"] == longitude
+                    and int(datetime.fromisoformat(report["fetched_at"]).timestamp() // 60) == minute):
+                return report
+        except (KeyError, TypeError, ValueError):
+            pass
+    report = _provider_weather(latitude, longitude, timeout)
+    if report["status"] == "live":
+        product_cache.write(key, json.dumps(report).encode(), 60)
+    return report
+
+
+def _provider_weather(latitude: float, longitude: float, timeout: float) -> Dict[str, Any]:
     response = httpx.get(
         OPEN_METEO_FORECAST_URL,
         params={

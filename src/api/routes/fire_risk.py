@@ -503,6 +503,11 @@ class GridFireSpreadRequest(LandscapeOptions):
     fuel_moisture_pct: float = Field(default=5.5, ge=2.0, le=30.0)
     wind_schedule: Optional[List[SpreadWeatherStep]] = Field(default=None, max_length=49)
     enable_spotting: bool = Field(default=True)
+    dynamic_moisture: bool = Field(default=False)
+    terrain_wind: bool = Field(default=False)
+    physical_spotting: bool = Field(default=False)
+    adaptive_resolution: bool = Field(default=False)
+    incremental: bool = Field(default=False)
     diurnal_coupling: bool = Field(default=False)
     additional_ignitions: List[SpreadLocation] = Field(
         default_factory=list, max_length=MAX_ADDITIONAL_IGNITIONS, description="Extra simultaneous time-zero starts such as selected hotspots"
@@ -571,6 +576,11 @@ def predict_2d_terrain_fire_spread(request: GridFireSpreadRequest) -> Dict[str, 
         wind_schedule=[step.model_dump(exclude_none=True) for step in request.wind_schedule or []],
         landscape=_load_spread_landscape(request),
         enable_spotting=request.enable_spotting,
+        dynamic_moisture=request.dynamic_moisture,
+        terrain_wind=request.terrain_wind,
+        physical_spotting=request.physical_spotting,
+        adaptive_resolution=request.adaptive_resolution,
+        incremental=request.incremental,
         diurnal_coupling=request.diurnal_coupling,
         auto_expand=request.auto_expand,
         additional_ignitions=[GeographicPoint(p.latitude, p.longitude) for p in request.additional_ignitions],

@@ -17,7 +17,7 @@ from ..utils.config import config
 from ..utils.logging import configure_logging, ClimateModelLogger
 from ..db.database import init_db
 from .routes import climate, fire_risk, health, history, landscape, live, metrics, monitors, tasks
-from .routes import environment, hazards, validation
+from .routes import environment, hazards, validation, terrain, field_observations, hazard_evidence
 from ..fire_risk import occurrence, severity
 from .middleware import LoggingMiddleware, MetricsMiddleware
 
@@ -55,6 +55,9 @@ app.add_middleware(LoggingMiddleware)
 app.add_middleware(MetricsMiddleware)
 
 # Mount routers
+app.include_router(hazard_evidence.router, prefix="/api/v1", tags=["hazard-evidence"])
+app.include_router(terrain.router, prefix="/api/v1/terrain", tags=["terrain"])
+app.include_router(field_observations.router, prefix="/api/v1", tags=["field-observations"])
 app.include_router(validation.router, prefix="/api/v1", tags=["validation"])
 app.include_router(occurrence.router, prefix="/api/v1", tags=["fire-discovery"])
 app.include_router(severity.router, prefix="/api/v1", tags=["final-size"])

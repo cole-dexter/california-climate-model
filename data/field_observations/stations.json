@@ -1,0 +1,2322 @@
+{
+  "AATC1": {
+    "name": "ALTAMONT",
+    "lon": -121.60933,
+    "lat": 37.69303
+  },
+  "ALDC1": {
+    "name": "ALDER POINT",
+    "lon": -123.59106,
+    "lat": 40.18602
+  },
+  "ALLC1": {
+    "name": "ALISO LAGUNA",
+    "lon": -117.75336,
+    "lat": 33.53597
+  },
+  "ANEC1": {
+    "name": "SWEETWATER",
+    "lon": -116.67155,
+    "lat": 32.83643
+  },
+  "ANIC1": {
+    "name": "ANACAPA ISLAND",
+    "lon": -119.36317,
+    "lat": 34.01506
+  },
+  "ANUC1": {
+    "name": "ARB4 PORTABLE",
+    "lon": -120.78695,
+    "lat": 38.35241
+  },
+  "ARGC1": {
+    "name": "SAN LUIS OBISPO",
+    "lon": -120.67874,
+    "lat": 35.30298
+  },
+  "ASRC1": {
+    "name": "ARROYO SECO",
+    "lon": -121.47988,
+    "lat": 36.23548
+  },
+  "ATLC1": {
+    "name": "ATLAS PEAK",
+    "lon": -122.2648,
+    "lat": 38.47485
+  },
+  "ATNC1": {
+    "name": "ACTON",
+    "lon": -118.1968,
+    "lat": 34.44639
+  },
+  "ATRC1": {
+    "name": "SLATER BUTTE",
+    "lon": -123.35366,
+    "lat": 41.85834
+  },
+  "ATSC1": {
+    "name": "DEVILS GARDEN",
+    "lon": -120.67254,
+    "lat": 41.52839
+  },
+  "BABC1": {
+    "name": "BACKBONE",
+    "lon": -123.14251,
+    "lat": 40.88929
+  },
+  "BAJC1": {
+    "name": "BARRETT",
+    "lon": -116.69944,
+    "lat": 32.6675
+  },
+  "BAZC1": {
+    "name": "CABAZON",
+    "lon": -116.80528,
+    "lat": 33.93183
+  },
+  "BBEC1": {
+    "name": "BARNABY",
+    "lon": -122.70222,
+    "lat": 38.02806
+  },
+  "BCNC1": {
+    "name": "BURNS CANYON",
+    "lon": -116.62161,
+    "lat": 34.20842
+  },
+  "BDMC1": {
+    "name": "BALD MTN LOC",
+    "lon": -120.70522,
+    "lat": 38.90417
+  },
+  "BDOC1": {
+    "name": "BLUE DOOR",
+    "lon": -120.33753,
+    "lat": 41.05408
+  },
+  "BENC1": {
+    "name": "BEN BOLT",
+    "lon": -120.93362,
+    "lat": 38.59084
+  },
+  "BETC1": {
+    "name": "BENTON",
+    "lon": -118.47853,
+    "lat": 37.84333
+  },
+  "BGBC1": {
+    "name": "BIG BAR",
+    "lon": -123.24918,
+    "lat": 40.74216
+  },
+  "BHTC1": {
+    "name": "BRUSH MOUNTAIN",
+    "lon": -123.66878,
+    "lat": 40.91393
+  },
+  "BHWC1": {
+    "name": "BLACKHAWK",
+    "lon": -121.90174,
+    "lat": 37.85
+  },
+  "BIIC1": {
+    "name": "BIG HILL",
+    "lon": -123.63589,
+    "lat": 41.09747
+  },
+  "BIJC1": {
+    "name": "BIRD SPRINGS PASS",
+    "lon": -118.14033,
+    "lat": 35.53586
+  },
+  "BKGC1": {
+    "name": "BRECKENRIDGE",
+    "lon": -118.58417,
+    "lat": 35.45056
+  },
+  "BKOC1": {
+    "name": "BLACKS MOUNTAIN",
+    "lon": -121.17895,
+    "lat": 40.72457
+  },
+  "BKRC1": {
+    "name": "BLACKROCK",
+    "lon": -118.26108,
+    "lat": 36.09345
+  },
+  "BKSC1": {
+    "name": "BROOKS",
+    "lon": -122.14469,
+    "lat": 38.73836
+  },
+  "BLCN5": {
+    "name": "LPF06 PORTABLE",
+    "lon": -120.09269,
+    "lat": 35.11311
+  },
+  "BMUC1": {
+    "name": "BLUE MOUNTAIN",
+    "lon": -120.86338,
+    "lat": 41.82991
+  },
+  "BMXC1": {
+    "name": "BLUE MAX",
+    "lon": -117.97206,
+    "lat": 35.70975
+  },
+  "BNDC1": {
+    "name": "BEN LOMOND",
+    "lon": -122.17261,
+    "lat": 37.13094
+  },
+  "BNGC1": {
+    "name": "BANGOR",
+    "lon": -121.38623,
+    "lat": 39.38075
+  },
+  "BNJC1": {
+    "name": "BANNING",
+    "lon": -116.91251,
+    "lat": 33.97342
+  },
+  "BNTC1": {
+    "name": "BEAUMONT",
+    "lon": -117.00685,
+    "lat": 33.96352
+  },
+  "BNVC1": {
+    "name": "BOONVILLE",
+    "lon": -123.34846,
+    "lat": 38.98736
+  },
+  "BOGC1": {
+    "name": "BOGARD R.S.",
+    "lon": -121.07795,
+    "lat": 40.59208
+  },
+  "BOLC1": {
+    "name": "BOLAM",
+    "lon": -122.20972,
+    "lat": 41.53413
+  },
+  "BPFC1": {
+    "name": "BIG PINE FLAT",
+    "lon": -117.01389,
+    "lat": 34.31875
+  },
+  "BPKC1": {
+    "name": "BEAR PEAK",
+    "lon": -118.07556,
+    "lat": 35.88194
+  },
+  "BPNC1": {
+    "name": "BIG PINES",
+    "lon": -117.68771,
+    "lat": 34.37915
+  },
+  "BPOC1": {
+    "name": "BRIDGEPORT",
+    "lon": -119.28917,
+    "lat": 38.27194
+  },
+  "BRHC1": {
+    "name": "BRANCH MOUNTAIN",
+    "lon": -120.08499,
+    "lat": 35.18523
+  },
+  "BSNC1": {
+    "name": "BATTERSON",
+    "lon": -119.63108,
+    "lat": 37.37972
+  },
+  "BTTC1": {
+    "name": "BUTTERCUP",
+    "lon": -114.88411,
+    "lat": 32.73978
+  },
+  "BUFC1": {
+    "name": "BULL FLAT",
+    "lon": -120.11508,
+    "lat": 40.48147
+  },
+  "BUGC1": {
+    "name": "BLUE RIDGE (KNF)",
+    "lon": -123.18897,
+    "lat": 41.26909
+  },
+  "BVDC1": {
+    "name": "MISSION VALLEY",
+    "lon": -117.136,
+    "lat": 32.783
+  },
+  "BVRC1": {
+    "name": "BEVERLY HILLS",
+    "lon": -118.41257,
+    "lat": 34.12486
+  },
+  "BZRC1": {
+    "name": "BRAZIE RANCH",
+    "lon": -122.5999,
+    "lat": 41.67576
+  },
+  "CAHC1": {
+    "name": "HASTINGS",
+    "lon": -121.55159,
+    "lat": 36.3885
+  },
+  "CAPC1": {
+    "name": "BELL CANYON",
+    "lon": -117.57294,
+    "lat": 33.55183
+  },
+  "CAZC1": {
+    "name": "CARRIZO",
+    "lon": -119.77322,
+    "lat": 35.09653
+  },
+  "CBXC1": {
+    "name": "COLBY MOUNTAIN",
+    "lon": -121.5225,
+    "lat": 40.14564
+  },
+  "CDEC1": {
+    "name": "CARPENTER RIDGE",
+    "lon": -121.584,
+    "lat": 40.06866
+  },
+  "CEEC1": {
+    "name": "CHEESEBORO",
+    "lon": -118.71956,
+    "lat": 34.18658
+  },
+  "CEKC1": {
+    "name": "CLEAR CREEK",
+    "lon": -118.1525,
+    "lat": 34.27111
+  },
+  "CESC1": {
+    "name": "CHESTER",
+    "lon": -121.24394,
+    "lat": 40.29261
+  },
+  "CFAC1": {
+    "name": "CFA RAWS",
+    "lon": -120.93028,
+    "lat": 38.38
+  },
+  "CFCC1": {
+    "name": "SCORPION",
+    "lon": -122.69747,
+    "lat": 41.10948
+  },
+  "CGVC1": {
+    "name": "CEDAR GROVE",
+    "lon": -118.65611,
+    "lat": 36.78778
+  },
+  "CHAC1": {
+    "name": "CASHMAN",
+    "lon": -120.915,
+    "lat": 40.00194
+  },
+  "CHOC1": {
+    "name": "CHILAO",
+    "lon": -118.03028,
+    "lat": 34.33167
+  },
+  "CICC1": {
+    "name": "OPENSHAW",
+    "lon": -121.63516,
+    "lat": 39.58983
+  },
+  "CISC1": {
+    "name": "WHITE CLOUD",
+    "lon": -120.84211,
+    "lat": 39.31944
+  },
+  "CLBC1": {
+    "name": "COLLINS BALDY",
+    "lon": -122.95182,
+    "lat": 41.77496
+  },
+  "CLHC1": {
+    "name": "CLARK",
+    "lon": -117.30407,
+    "lat": 33.87715
+  },
+  "CLNC1": {
+    "name": "CALLAHAN #2",
+    "lon": -122.82553,
+    "lat": 41.29974
+  },
+  "CMNC1": {
+    "name": "CAMERON FIRE STATION",
+    "lon": -116.46467,
+    "lat": 32.72119
+  },
+  "CMOC1": {
+    "name": "CLAREMONT",
+    "lon": -117.70757,
+    "lat": 34.1368
+  },
+  "CNAC1": {
+    "name": "CORONA 1",
+    "lon": -117.57355,
+    "lat": 33.81898
+  },
+  "CNFC1": {
+    "name": "CRANE",
+    "lon": -119.82056,
+    "lat": 37.75947
+  },
+  "CNIC1": {
+    "name": "CAMP 9",
+    "lon": -118.41858,
+    "lat": 34.35325
+  },
+  "CNSC1": {
+    "name": "CRANSTON",
+    "lon": -116.84139,
+    "lat": 33.74028
+  },
+  "COKC1": {
+    "name": "BEAVER",
+    "lon": -120.31582,
+    "lat": 38.4819
+  },
+  "COWC1": {
+    "name": "LYONS VALLEY",
+    "lon": -123.07333,
+    "lat": 39.12583
+  },
+  "CPYC1": {
+    "name": "CAL POLY HUMBOLDT RAWS",
+    "lon": -124.00111,
+    "lat": 40.82417
+  },
+  "CQHC1": {
+    "name": "CHINO HILLS",
+    "lon": -117.73824,
+    "lat": 33.91382
+  },
+  "CRGC1": {
+    "name": "CORNING",
+    "lon": -122.16973,
+    "lat": 39.93894
+  },
+  "CRVC1": {
+    "name": "CRESTVIEW",
+    "lon": -118.99658,
+    "lat": 37.73745
+  },
+  "CRZC1": {
+    "name": "CRAZY PEAK",
+    "lon": -123.61348,
+    "lat": 41.97628
+  },
+  "CSPC1": {
+    "name": "CASE SPRINGS",
+    "lon": -117.41912,
+    "lat": 33.44588
+  },
+  "CSTC1": {
+    "name": "COHASSET",
+    "lon": -121.76898,
+    "lat": 39.87184
+  },
+  "CSVC1": {
+    "name": "CASITAS",
+    "lon": -119.37124,
+    "lat": 34.40818
+  },
+  "CSWC1": {
+    "name": "CASE MOUNTAIN",
+    "lon": -118.80922,
+    "lat": 36.41067
+  },
+  "CSXC1": {
+    "name": "CAMP SIX",
+    "lon": -123.8765,
+    "lat": 41.83095
+  },
+  "CSZC1": {
+    "name": "COLD SPRINGS",
+    "lon": -120.31939,
+    "lat": 41.78142
+  },
+  "CTGC1": {
+    "name": "ROBLAR CANYON",
+    "lon": -117.35977,
+    "lat": 33.37219
+  },
+  "CTOC1": {
+    "name": "CORRALITOS",
+    "lon": -121.80488,
+    "lat": 36.99086
+  },
+  "CUUC1": {
+    "name": "CHUCHUPATE",
+    "lon": -119.01363,
+    "lat": 34.80637
+  },
+  "CUVC1": {
+    "name": "CUYAMA VALLEY",
+    "lon": -119.88015,
+    "lat": 34.96537
+  },
+  "CVBC1": {
+    "name": "CATHEYS VALLEY",
+    "lon": -120.07697,
+    "lat": 37.38024
+  },
+  "CVEC1": {
+    "name": "CONVERSE",
+    "lon": -116.91306,
+    "lat": 34.19417
+  },
+  "CWNC1": {
+    "name": "CATALINA ISLAND",
+    "lon": -118.35225,
+    "lat": 33.35078
+  },
+  "CXOC1": {
+    "name": "CALERO",
+    "lon": -121.77136,
+    "lat": 37.18884
+  },
+  "CXPC1": {
+    "name": "CARPINTERIA",
+    "lon": -119.51311,
+    "lat": 34.44453
+  },
+  "CYVC1": {
+    "name": "COYOTE",
+    "lon": -120.47759,
+    "lat": 39.98806
+  },
+  "CZRC1": {
+    "name": "CORDOZA RIDGE",
+    "lon": -121.52845,
+    "lat": 37.16834
+  },
+  "DBLC1": {
+    "name": "DIABLO GRANDE",
+    "lon": -121.29538,
+    "lat": 37.32927
+  },
+  "DEMC1": {
+    "name": "DEMOCRAT",
+    "lon": -118.63058,
+    "lat": 35.53189
+  },
+  "DENC1": {
+    "name": "DESCANSO",
+    "lon": -116.62239,
+    "lat": 32.85739
+  },
+  "DEXC1": {
+    "name": "DEXTER",
+    "lon": -118.77189,
+    "lat": 37.83888
+  },
+  "DICC1": {
+    "name": "SMITH RIVER",
+    "lon": -124.141,
+    "lat": 41.88531
+  },
+  "DKYC1": {
+    "name": "DINKEY",
+    "lon": -119.15726,
+    "lat": 37.06649
+  },
+  "DLVC1": {
+    "name": "DEL VALLE",
+    "lon": -118.66712,
+    "lat": 34.42972
+  },
+  "DOGC1": {
+    "name": "DOG VALLEY",
+    "lon": -120.04778,
+    "lat": 39.56194
+  },
+  "DPMC1": {
+    "name": "DOS PALMAS",
+    "lon": -115.83969,
+    "lat": 33.50536
+  },
+  "DUCC1": {
+    "name": "DUNCAN",
+    "lon": -120.50939,
+    "lat": 39.14356
+  },
+  "DUIC1": {
+    "name": "DUTCH-INDY",
+    "lon": -123.44407,
+    "lat": 41.64353
+  },
+  "DVOC1": {
+    "name": "DEVORE",
+    "lon": -117.38511,
+    "lat": 34.18214
+  },
+  "DYLC1": {
+    "name": "DOYLE",
+    "lon": -120.09372,
+    "lat": 40.05886
+  },
+  "ECKC1": {
+    "name": "ALDER SPRINGS",
+    "lon": -122.72453,
+    "lat": 39.65162
+  },
+  "ECSC1": {
+    "name": "EL CARISO",
+    "lon": -117.41203,
+    "lat": 33.64711
+  },
+  "EDRC1": {
+    "name": "CATHEDRAL CANYON",
+    "lon": -116.48011,
+    "lat": 33.76875
+  },
+  "EELC1": {
+    "name": "EEL RIVER (MNF)",
+    "lon": -123.08431,
+    "lat": 39.82497
+  },
+  "EMRC1": {
+    "name": "EL MIRAGE",
+    "lon": -117.548889,
+    "lat": 34.634361
+  },
+  "EPKC1": {
+    "name": "EAGLE PEAK",
+    "lon": -122.64194,
+    "lat": 39.92694
+  },
+  "EPTC1": {
+    "name": "EEL POINT",
+    "lon": -118.54239,
+    "lat": 32.92586
+  },
+  "EPWC1": {
+    "name": "EL PORTAL",
+    "lon": -119.78792,
+    "lat": 37.67533
+  },
+  "ERCC1": {
+    "name": "EEL RIVER CAMP",
+    "lon": -123.82376,
+    "lat": 40.13838
+  },
+  "ESPC1": {
+    "name": "BANNER ROAD",
+    "lon": -120.48975,
+    "lat": 38.28442
+  },
+  "EVLC1": {
+    "name": "EUREKA VALLEY",
+    "lon": -117.78849,
+    "lat": 37.17625
+  },
+  "FBZC1": {
+    "name": "FALLBROOK",
+    "lon": -117.28557,
+    "lat": 33.38288
+  },
+  "FCHC1": {
+    "name": "FANCHER CREEK",
+    "lon": -119.47572,
+    "lat": 36.8837
+  },
+  "FGMC1": {
+    "name": "FIGUEROA",
+    "lon": -120.00656,
+    "lat": 34.73443
+  },
+  "FHCC1": {
+    "name": "FISH CREEK MOUNTAINS",
+    "lon": -116.06697,
+    "lat": 32.99031
+  },
+  "FHLC1": {
+    "name": "FORT HUNTER LIGGETT",
+    "lon": -121.24168,
+    "lat": 36.01175
+  },
+  "FLAC1": {
+    "name": "BEAR FLAT",
+    "lon": -120.31402,
+    "lat": 41.29532
+  },
+  "FMOC1": {
+    "name": "FRIEND MTN.",
+    "lon": -123.3432,
+    "lat": 40.50552
+  },
+  "FMRC1": {
+    "name": "FIVE MILE",
+    "lon": -117.91833,
+    "lat": 35.87111
+  },
+  "FNWC1": {
+    "name": "FENCE MEADOW",
+    "lon": -119.17556,
+    "lat": 36.96213
+  },
+  "FRCC1": {
+    "name": "FREMONT CANYON",
+    "lon": -117.70836,
+    "lat": 33.81114
+  },
+  "FSBC1": {
+    "name": "SNF06 PORTABLE",
+    "lon": -119.25028,
+    "lat": 37.0128
+  },
+  "FSHC1": {
+    "name": "SEEDORCHARD",
+    "lon": -120.73198,
+    "lat": 39.09159
+  },
+  "FTNC1": {
+    "name": "FOUNTAIN SPRINGS",
+    "lon": -118.91559,
+    "lat": 35.89116
+  },
+  "FWSC1": {
+    "name": "FAWNSKIN",
+    "lon": -116.89889,
+    "lat": 34.26611
+  },
+  "GMTC1": {
+    "name": "GRASS MOUNTAIN",
+    "lon": -118.41435,
+    "lat": 34.64078
+  },
+  "GNSC1": {
+    "name": "GREEN SPRING",
+    "lon": -120.50311,
+    "lat": 37.83418
+  },
+  "GNTC1": {
+    "name": "APPLE VALLEY 2",
+    "lon": -117.1683,
+    "lat": 34.59259
+  },
+  "GORC1": {
+    "name": "GORDON",
+    "lon": -120.89213,
+    "lat": 40.75615
+  },
+  "GOSC1": {
+    "name": "BUD HILL",
+    "lon": -116.8769,
+    "lat": 33.08432
+  },
+  "GQEC1": {
+    "name": "GASQUET 2",
+    "lon": -123.94534,
+    "lat": 41.83828
+  },
+  "GRSC1": {
+    "name": "GRASSHOPPER",
+    "lon": -120.78437,
+    "lat": 40.78169
+  },
+  "GVTC1": {
+    "name": "GAVIOTA",
+    "lon": -120.23574,
+    "lat": 34.4884
+  },
+  "GXSC1": {
+    "name": "GRANITE SPRINGS",
+    "lon": -120.34103,
+    "lat": 38.78487
+  },
+  "GZFC1": {
+    "name": "STEELY FORK",
+    "lon": -120.52785,
+    "lat": 38.62609
+  },
+  "HDVC1": {
+    "name": "HIDDEN VALLEY",
+    "lon": -120.62694,
+    "lat": 40.44192
+  },
+  "HDZC1": {
+    "name": "HERNANDEZ",
+    "lon": -120.85582,
+    "lat": 36.38254
+  },
+  "HGLC1": {
+    "name": "HIGH GLADE LOOKOUT",
+    "lon": -122.80999,
+    "lat": 39.2089
+  },
+  "HHPC1": {
+    "name": "HEAPS PEAK",
+    "lon": -117.13889,
+    "lat": 34.23483
+  },
+  "HLKC1": {
+    "name": "HORSE LAKE",
+    "lon": -120.47778,
+    "lat": 40.62333
+  },
+  "HLLC1": {
+    "name": "HELL HOLE",
+    "lon": -120.41989,
+    "lat": 39.06971
+  },
+  "HMDC1": {
+    "name": "HOMEWOOD",
+    "lon": -120.17073,
+    "lat": 39.0841
+  },
+  "HMMC1": {
+    "name": "SAGE",
+    "lon": -116.93908,
+    "lat": 33.60544
+  },
+  "HMRC1": {
+    "name": "HUMBUG SUMMIT",
+    "lon": -121.3827,
+    "lat": 40.10952
+  },
+  "HNBC1": {
+    "name": "HORNBROOK",
+    "lon": -122.56922,
+    "lat": 41.90437
+  },
+  "HNGC1": {
+    "name": "HENNINGER FLATS",
+    "lon": -118.09362,
+    "lat": 34.19512
+  },
+  "HOAC1": {
+    "name": "HOOPA",
+    "lon": -123.67128,
+    "lat": 41.04783
+  },
+  "HOMC1": {
+    "name": "ELK MOUNTAIN",
+    "lon": -122.9397,
+    "lat": 39.30828
+  },
+  "HPDC1": {
+    "name": "HOPLAND UC",
+    "lon": -123.08056,
+    "lat": 39.03083
+  },
+  "HRMC1": {
+    "name": "HARMON",
+    "lon": -119.19367,
+    "lat": 34.31831
+  },
+  "HSEC1": {
+    "name": "HOLLISTER",
+    "lon": -121.36216,
+    "lat": 36.8422
+  },
+  "HSGC1": {
+    "name": "HIGHLAND SPRINGS",
+    "lon": -116.95314,
+    "lat": 33.87817
+  },
+  "HSPC1": {
+    "name": "SPRING VALLEY",
+    "lon": -122.43639,
+    "lat": 37.5625
+  },
+  "HSQC1": {
+    "name": "HIGH SIERRA",
+    "lon": -119.0393,
+    "lat": 37.31466
+  },
+  "HTRC1": {
+    "name": "HUNTER MOUNTAIN",
+    "lon": -117.47361,
+    "lat": 36.5625
+  },
+  "HTSC1": {
+    "name": "HORSE THIEF SPRINGS",
+    "lon": -115.90942,
+    "lat": 35.77067
+  },
+  "HWKC1": {
+    "name": "HAWKEYE",
+    "lon": -122.83706,
+    "lat": 38.73509
+  },
+  "HYFC1": {
+    "name": "HAYFORK",
+    "lon": -123.16513,
+    "lat": 40.54851
+  },
+  "IDEC1": {
+    "name": "IDES COVE",
+    "lon": -122.815,
+    "lat": 40.03861
+  },
+  "IDPC1": {
+    "name": "OAK CREEK",
+    "lon": -118.26556,
+    "lat": 36.84361
+  },
+  "IDWC1": {
+    "name": "INDIAN WELL",
+    "lon": -121.50639,
+    "lat": 41.71167
+  },
+  "INRC1": {
+    "name": "TA2",
+    "lon": -118.57339,
+    "lat": 33.01486
+  },
+  "ISCC1": {
+    "name": "OP1 (SAN CLEMENTE ISLAND)",
+    "lon": -118.38086,
+    "lat": 32.83364
+  },
+  "IWLC1": {
+    "name": "INDIAN WELLS CANYON",
+    "lon": -117.88967,
+    "lat": 35.68489
+  },
+  "JBGC1": {
+    "name": "JARBO GAP",
+    "lon": -121.48898,
+    "lat": 39.73591
+  },
+  "JFSC1": {
+    "name": "JAPATUL FIRE STATION",
+    "lon": -116.67331,
+    "lat": 32.74446
+  },
+  "JPRC1": {
+    "name": "JUNIPER CREEK",
+    "lon": -120.47281,
+    "lat": 41.33267
+  },
+  "JSDC1": {
+    "name": "JERSEYDALE",
+    "lon": -119.8397,
+    "lat": 37.54373
+  },
+  "JSNC1": {
+    "name": "JOHNSONDALE",
+    "lon": -118.54074,
+    "lat": 35.97113
+  },
+  "JTAC1": {
+    "name": "JUANITA LAKE",
+    "lon": -122.1097,
+    "lat": 41.8019
+  },
+  "JULC1": {
+    "name": "JULIAN",
+    "lon": -116.59258,
+    "lat": 33.07569
+  },
+  "JWBC1": {
+    "name": "JAWBONE",
+    "lon": -118.22678,
+    "lat": 35.29489
+  },
+  "KELC1": {
+    "name": "KONOCTI",
+    "lon": -122.70631,
+    "lat": 38.91189
+  },
+  "KNNC1": {
+    "name": "KNEELAND",
+    "lon": -123.92829,
+    "lat": 40.71994
+  },
+  "KNWC1": {
+    "name": "KEENWILD",
+    "lon": -116.71694,
+    "lat": 33.70833
+  },
+  "KNXC1": {
+    "name": "KNOXVILLE CREEK",
+    "lon": -122.41722,
+    "lat": 38.86194
+  },
+  "KRNC1": {
+    "name": "RIVERKERN",
+    "lon": -118.43374,
+    "lat": 35.7772
+  },
+  "KRTC1": {
+    "name": "KRN03 QD",
+    "lon": -118.68472,
+    "lat": 35.23667
+  },
+  "KTLC1": {
+    "name": "KETTLEMAN HILLS",
+    "lon": -120.05483,
+    "lat": 36.03114
+  },
+  "KWYC1": {
+    "name": "KENWORTHY",
+    "lon": -116.62208,
+    "lat": 33.61697
+  },
+  "LAFC1": {
+    "name": "LAUFMAN",
+    "lon": -120.35333,
+    "lat": 40.14167
+  },
+  "LAHC1": {
+    "name": "LA HONDA",
+    "lon": -122.25525,
+    "lat": 37.30523
+  },
+  "LAYC1": {
+    "name": "LAYTONVILLE",
+    "lon": -123.48491,
+    "lat": 39.70233
+  },
+  "LCBC1": {
+    "name": "LEO CARRILLO",
+    "lon": -118.93599,
+    "lat": 34.04511
+  },
+  "LDEC1": {
+    "name": "ALCALDE",
+    "lon": -120.49861,
+    "lat": 36.18333
+  },
+  "LDRC1": {
+    "name": "LADDER BUTTE",
+    "lon": -121.29651,
+    "lat": 40.80711
+  },
+  "LICC1": {
+    "name": "LINCOLN",
+    "lon": -121.26669,
+    "lat": 38.88103
+  },
+  "LKNC1": {
+    "name": "LOWER KLAMATH - FTS",
+    "lon": -121.70028,
+    "lat": 41.99917
+  },
+  "LKRC1": {
+    "name": "LAKE COUNTY RAWS1",
+    "lon": -122.74051,
+    "lat": 38.80645
+  },
+  "LOAC1": {
+    "name": "LOS ALTOS",
+    "lon": -122.14167,
+    "lat": 37.35472
+  },
+  "LPDC1": {
+    "name": "LAKE PALMDALE",
+    "lon": -118.10233,
+    "lat": 34.53695
+  },
+  "LPOC1": {
+    "name": "LOS PRIETOS",
+    "lon": -119.79129,
+    "lat": 34.5444
+  },
+  "LPZC1": {
+    "name": "LA PANZA",
+    "lon": -120.18809,
+    "lat": 35.38073
+  },
+  "LRLC1": {
+    "name": "LAURAL MOUNTAIN",
+    "lon": -117.69933,
+    "lat": 35.47808
+  },
+  "LSFC1": {
+    "name": "LAS FLORES",
+    "lon": -117.42367,
+    "lat": 33.30982
+  },
+  "LSGC1": {
+    "name": "LOS GATOS",
+    "lon": -121.95083,
+    "lat": 37.20417
+  },
+  "LSNC1": {
+    "name": "LASSEN LODGE",
+    "lon": -121.71373,
+    "lat": 40.34414
+  },
+  "LTHC1": {
+    "name": "LOST HORSE",
+    "lon": -116.18857,
+    "lat": 34.01779
+  },
+  "LTJC1": {
+    "name": "LITTLE TUJUNGA",
+    "lon": -118.36083,
+    "lat": 34.29361
+  },
+  "LTLC1": {
+    "name": "LYTLE CREEK",
+    "lon": -117.48028,
+    "lat": 34.23389
+  },
+  "LTRC1": {
+    "name": "LAS TRAMPAS",
+    "lon": -122.06694,
+    "lat": 37.83389
+  },
+  "LVMC1": {
+    "name": "MALLORY RIDGE",
+    "lon": -121.77889,
+    "lat": 37.81722
+  },
+  "LXSC1": {
+    "name": "LAKE SKINNER",
+    "lon": -117.06441,
+    "lat": 33.57816
+  },
+  "MASC1": {
+    "name": "MENDOCINO PASS",
+    "lon": -122.94511,
+    "lat": 39.80742
+  },
+  "MBCC1": {
+    "name": "MALIBU CANYON",
+    "lon": -118.70345,
+    "lat": 34.08394
+  },
+  "MBUC1": {
+    "name": "MALIBU HILLS",
+    "lon": -118.64522,
+    "lat": 34.06156
+  },
+  "MCCC1": {
+    "name": "ASH CREEK",
+    "lon": -121.98057,
+    "lat": 41.27681
+  },
+  "MCFC1": {
+    "name": "METCALF GAP",
+    "lon": -119.76789,
+    "lat": 37.4094
+  },
+  "MCGC1": {
+    "name": "MCGUIRES",
+    "lon": -123.65389,
+    "lat": 39.36583
+  },
+  "MDDC1": {
+    "name": "MAD RIVER",
+    "lon": -123.52379,
+    "lat": 40.46302
+  },
+  "MDEC1": {
+    "name": "MIDDLE PEAK",
+    "lon": -122.58722,
+    "lat": 37.92778
+  },
+  "MDHC1": {
+    "name": "MID HILLS",
+    "lon": -115.41131,
+    "lat": 35.12317
+  },
+  "MHEC1": {
+    "name": "LAKE MATHEWS",
+    "lon": -117.46361,
+    "lat": 33.81694
+  },
+  "MIAC1": {
+    "name": "MIAMI",
+    "lon": -119.74544,
+    "lat": 37.41925
+  },
+  "MIPC1": {
+    "name": "POVERTY",
+    "lon": -121.77056,
+    "lat": 37.44306
+  },
+  "MKEC1": {
+    "name": "MARKLEEVILLE",
+    "lon": -119.77497,
+    "lat": 38.69044
+  },
+  "MLCC1": {
+    "name": "MILL CREEK (ANF)",
+    "lon": -118.0825,
+    "lat": 34.39028
+  },
+  "MLGC1": {
+    "name": "MT. LAGUNA",
+    "lon": -116.4288,
+    "lat": 32.88122
+  },
+  "MLXC1": {
+    "name": "MILLER RANCH",
+    "lon": -119.01106,
+    "lat": 34.14838
+  },
+  "MMKC1": {
+    "name": "MILL CREEK (BDF)",
+    "lon": -117.04676,
+    "lat": 34.07984
+  },
+  "MMOC1": {
+    "name": "MULE MOUNTAIN",
+    "lon": -122.50306,
+    "lat": 40.56917
+  },
+  "MMTC1": {
+    "name": "MOUNT TOM",
+    "lon": -119.17927,
+    "lat": 37.37642
+  },
+  "MNCC1": {
+    "name": "MORMON ROCK",
+    "lon": -117.5037,
+    "lat": 34.31599
+  },
+  "MNLC1": {
+    "name": "MEANS LAKE",
+    "lon": -116.524,
+    "lat": 34.38419
+  },
+  "MNMC1": {
+    "name": "MTN HOME",
+    "lon": -118.66545,
+    "lat": 36.22402
+  },
+  "MOIC1": {
+    "name": "MONTECITO #2",
+    "lon": -119.62583,
+    "lat": 34.445
+  },
+  "MOLC1": {
+    "name": "MILO",
+    "lon": -118.86903,
+    "lat": 36.23118
+  },
+  "MOUC1": {
+    "name": "MOUNT ELIZABETH",
+    "lon": -120.24725,
+    "lat": 38.06293
+  },
+  "MPEC1": {
+    "name": "CAMP ELLIOTT",
+    "lon": -117.10556,
+    "lat": 32.85917
+  },
+  "MPOC1": {
+    "name": "MARIPOSA",
+    "lon": -119.98679,
+    "lat": 37.50403
+  },
+  "MPWC1": {
+    "name": "SAN MARCOS PASS",
+    "lon": -119.79639,
+    "lat": 34.49133
+  },
+  "MRQC1": {
+    "name": "MARQUEZ 2011",
+    "lon": -120.773,
+    "lat": 36.35969
+  },
+  "MSAC1": {
+    "name": "MT. SHASTA",
+    "lon": -122.31656,
+    "lat": 41.31534
+  },
+  "MSXC1": {
+    "name": "MIRAMAR EAST",
+    "lon": -117.05956,
+    "lat": 32.87547
+  },
+  "MTIC1": {
+    "name": "MONTECITO",
+    "lon": -119.64901,
+    "lat": 34.4614
+  },
+  "MTQC1": {
+    "name": "MOUNTAIN REST",
+    "lon": -119.37209,
+    "lat": 37.05411
+  },
+  "MTTC1": {
+    "name": "MINARETS",
+    "lon": -119.34585,
+    "lat": 37.40715
+  },
+  "MTZC1": {
+    "name": "MOUNT ZION",
+    "lon": -120.6524,
+    "lat": 38.39006
+  },
+  "MWKC1": {
+    "name": "DENTEN CREEK",
+    "lon": -120.59449,
+    "lat": 39.77948
+  },
+  "NBRC1": {
+    "name": "BIG ROCK",
+    "lon": -122.57,
+    "lat": 38.03944
+  },
+  "NFRC1": {
+    "name": "NORTH FORK",
+    "lon": -119.50585,
+    "lat": 37.23307
+  },
+  "NHPC1": {
+    "name": "NEWHALL PASS",
+    "lon": -118.5205,
+    "lat": 34.33697
+  },
+  "NTCC1": {
+    "name": "NOTCHKO",
+    "lon": -123.8575,
+    "lat": 41.28972
+  },
+  "NVHC1": {
+    "name": "NOVATO FIRE - ROBINHOOD",
+    "lon": -122.54981,
+    "lat": 38.1125
+  },
+  "NWRC1": {
+    "name": "SAC NWR",
+    "lon": -122.1825,
+    "lat": 39.41722
+  },
+  "NZAC1": {
+    "name": "ANZA",
+    "lon": -116.67454,
+    "lat": 33.55586
+  },
+  "OAAC1": {
+    "name": "OAK RIDGE",
+    "lon": -123.30839,
+    "lat": 38.73806
+  },
+  "OBPC1": {
+    "name": "SAN SIMEON",
+    "lon": -121.10935,
+    "lat": 35.59537
+  },
+  "OBRC1": {
+    "name": "WHISKEYTOWN HQ#2",
+    "lon": -122.52731,
+    "lat": 40.61051
+  },
+  "OGVC1": {
+    "name": "OAK GROVE",
+    "lon": -116.79684,
+    "lat": 33.38597
+  },
+  "OKNC1": {
+    "name": "OAK KNOLL",
+    "lon": -122.85015,
+    "lat": 41.83836
+  },
+  "OKSC1": {
+    "name": "OAKLAND SOUTH",
+    "lon": -122.14472,
+    "lat": 37.78611
+  },
+  "OMTC1": {
+    "name": "OAK MOUNTAIN",
+    "lon": -121.98443,
+    "lat": 41.00633
+  },
+  "ONOC1": {
+    "name": "OAKLAND NORTH",
+    "lon": -122.22083,
+    "lat": 37.865
+  },
+  "ONYC1": {
+    "name": "WALKER PASS",
+    "lon": -118.05694,
+    "lat": 35.66583
+  },
+  "OORC1": {
+    "name": "OAK OPENING",
+    "lon": -118.70172,
+    "lat": 36.17529
+  },
+  "OSMC1": {
+    "name": "ORESTIMBA CREEK",
+    "lon": -121.39659,
+    "lat": 37.17698
+  },
+  "OSYC1": {
+    "name": "SANTIAGO CANYON",
+    "lon": -117.66547,
+    "lat": 33.70147
+  },
+  "OTYC1": {
+    "name": "OTAY MOUNTAIN",
+    "lon": -116.84103,
+    "lat": 32.60092
+  },
+  "OVRC1": {
+    "name": "OWENS VALLEY",
+    "lon": -118.55257,
+    "lat": 37.39101
+  },
+  "OVYC1": {
+    "name": "OLEMA VALLEY",
+    "lon": -122.79583,
+    "lat": 38.0425
+  },
+  "OWNC1": {
+    "name": "OWENS CAMP",
+    "lon": -120.24158,
+    "lat": 38.73582
+  },
+  "OXRC1": {
+    "name": "OX RANCH",
+    "lon": -115.19827,
+    "lat": 35.20227
+  },
+  "OZNC1": {
+    "name": "OZENA",
+    "lon": -119.35373,
+    "lat": 34.68178
+  },
+  "PAMC1": {
+    "name": "PALOMAR",
+    "lon": -116.86273,
+    "lat": 33.35207
+  },
+  "PCEC1": {
+    "name": "PANOCHE ROAD",
+    "lon": -120.76587,
+    "lat": 36.72714
+  },
+  "PCLC1": {
+    "name": "PINNACLES",
+    "lon": -121.14728,
+    "lat": 36.47075
+  },
+  "PEAC1": {
+    "name": "CALAVERAS ROAD",
+    "lon": -121.84389,
+    "lat": 37.55306
+  },
+  "PEPC1": {
+    "name": "PEPPERMINT",
+    "lon": -118.54136,
+    "lat": 36.0734
+  },
+  "PFCC1": {
+    "name": "PILOT ROCK FIRE CENTER",
+    "lon": -117.284,
+    "lat": 34.2729
+  },
+  "PHCC1": {
+    "name": "PORTER RANCH",
+    "lon": -118.57661,
+    "lat": 34.30339
+  },
+  "PHRC1": {
+    "name": "PINEHURST",
+    "lon": -119.0187,
+    "lat": 36.69733
+  },
+  "PIBC1": {
+    "name": "BLACK DIAMOND",
+    "lon": -121.88444,
+    "lat": 37.95
+  },
+  "PIEC1": {
+    "name": "PIERCE",
+    "lon": -120.64222,
+    "lat": 40.24611
+  },
+  "PIHC1": {
+    "name": "PINE HILLS",
+    "lon": -116.63544,
+    "lat": 33.01666
+  },
+  "PIVC1": {
+    "name": "PIUTES",
+    "lon": -118.27883,
+    "lat": 35.44451
+  },
+  "PKCC1": {
+    "name": "PIKE COUNTY LOOKOUT",
+    "lon": -121.20241,
+    "lat": 39.47469
+  },
+  "PKFC1": {
+    "name": "PARKFIELD",
+    "lon": -120.43329,
+    "lat": 35.89831
+  },
+  "PLEC1": {
+    "name": "BRIONES",
+    "lon": -122.11778,
+    "lat": 37.93417
+  },
+  "PLIC1": {
+    "name": "ARBUCKLE BASIN",
+    "lon": -122.83093,
+    "lat": 40.43784
+  },
+  "PLTC1": {
+    "name": "PILOT HILL",
+    "lon": -121.0092,
+    "lat": 38.83168
+  },
+  "PMCC1": {
+    "name": "PATTYMOCUS",
+    "lon": -122.87469,
+    "lat": 40.28608
+  },
+  "PNWC1": {
+    "name": "PINECREST 2",
+    "lon": -120.01059,
+    "lat": 38.18616
+  },
+  "POKC1": {
+    "name": "POORE LAKE",
+    "lon": -119.53161,
+    "lat": 38.31819
+  },
+  "POPC1": {
+    "name": "POPPET FLAT",
+    "lon": -116.85997,
+    "lat": 33.85636
+  },
+  "POTC1": {
+    "name": "POTRERO",
+    "lon": -116.60882,
+    "lat": 32.60586
+  },
+  "PPEC1": {
+    "name": "PEPPERDINE RAWS",
+    "lon": -118.71589,
+    "lat": 34.04811
+  },
+  "PPPC1": {
+    "name": "POPPY PARK",
+    "lon": -118.39406,
+    "lat": 34.72832
+  },
+  "PPSC1": {
+    "name": "BIG SUR",
+    "lon": -121.78015,
+    "lat": 36.24536
+  },
+  "PRGC1": {
+    "name": "PARK RIDGE",
+    "lon": -118.9425,
+    "lat": 36.72417
+  },
+  "PRHC1": {
+    "name": "HURLEY",
+    "lon": -119.5678,
+    "lat": 37.01514
+  },
+  "PSQC1": {
+    "name": "SAN PASQUAL",
+    "lon": -117.01222,
+    "lat": 33.09139
+  },
+  "PSWC1": {
+    "name": "PANTHER SPRINGS",
+    "lon": -121.77573,
+    "lat": 40.24212
+  },
+  "PTEC1": {
+    "name": "COOSKIE MOUNTAIN",
+    "lon": -124.26603,
+    "lat": 40.25683
+  },
+  "PUGC1": {
+    "name": "PULGAS",
+    "lon": -122.298,
+    "lat": 37.47312
+  },
+  "PUSC1": {
+    "name": "PURISIMA HILLS",
+    "lon": -120.3914,
+    "lat": 34.71222
+  },
+  "PZAC1": {
+    "name": "PALA",
+    "lon": -117.10583,
+    "lat": 33.36111
+  },
+  "QCSC1": {
+    "name": "CARMAN SADDLE",
+    "lon": -120.49561,
+    "lat": 39.74717
+  },
+  "QSFC1": {
+    "name": "SRFD STATION 1",
+    "lon": -122.70417,
+    "lat": 38.44028
+  },
+  "QSHC1": {
+    "name": "SRFD HARVILLE ROAD",
+    "lon": -122.66139,
+    "lat": 38.49028
+  },
+  "QSLC1": {
+    "name": "SRFD LLANO ROAD",
+    "lon": -122.76417,
+    "lat": 38.37083
+  },
+  "QSNC1": {
+    "name": "SRFD NEWGATE COURT",
+    "lon": -122.69944,
+    "lat": 38.4925
+  },
+  "QSOC1": {
+    "name": "SRFD LOS ALAMOS ROAD",
+    "lon": -122.62358,
+    "lat": 38.47209
+  },
+  "QSWC1": {
+    "name": "SRFD WHITE OAK DRIVE",
+    "lon": -122.59917,
+    "lat": 38.42167
+  },
+  "QTZC1": {
+    "name": "QUARTZ HILL",
+    "lon": -122.93368,
+    "lat": 41.59912
+  },
+  "QYRC1": {
+    "name": "QUINCY RD",
+    "lon": -120.94194,
+    "lat": 39.97333
+  },
+  "RBXC1": {
+    "name": "ROBBS",
+    "lon": -120.40412,
+    "lat": 38.92367
+  },
+  "RBYC1": {
+    "name": "BRADLEY",
+    "lon": -120.80298,
+    "lat": 35.8644
+  },
+  "RCEC1": {
+    "name": "ROCK CREEK",
+    "lon": -118.67841,
+    "lat": 37.55983
+  },
+  "RCHC1": {
+    "name": "RANCHITA",
+    "lon": -116.49746,
+    "lat": 33.22222
+  },
+  "RCPC1": {
+    "name": "ROCK CAMP",
+    "lon": -117.2135,
+    "lat": 34.29058
+  },
+  "RDVC1": {
+    "name": "RODEO VALLEY",
+    "lon": -123.32129,
+    "lat": 39.66796
+  },
+  "RHWC1": {
+    "name": "REFUGIO",
+    "lon": -120.07533,
+    "lat": 34.51666
+  },
+  "RJSC1": {
+    "name": "SAN JOSE",
+    "lon": -121.80694,
+    "lat": 37.39833
+  },
+  "RLKC1": {
+    "name": "RUTH",
+    "lon": -123.3198,
+    "lat": 40.25074
+  },
+  "RNDC1": {
+    "name": "ROUND MOUNTAIN",
+    "lon": -121.46251,
+    "lat": 41.42711
+  },
+  "RNYC1": {
+    "name": "RICE CANYON",
+    "lon": -120.32884,
+    "lat": 39.52502
+  },
+  "ROVC1": {
+    "name": "ROSE VALLEY",
+    "lon": -119.18493,
+    "lat": 34.54338
+  },
+  "RRAC1": {
+    "name": "REDDING",
+    "lon": -122.29218,
+    "lat": 40.51579
+  },
+  "RRNC1": {
+    "name": "ROADRUNNER RAWS",
+    "lon": -115.61778,
+    "lat": 33.18022
+  },
+  "RRRC1": {
+    "name": "READER RANCH",
+    "lon": -121.11725,
+    "lat": 39.30351
+  },
+  "RSAC1": {
+    "name": "SANTA ROSA",
+    "lon": -122.7118,
+    "lat": 38.47848
+  },
+  "RSHC1": {
+    "name": "RUSH CREEK",
+    "lon": -120.86965,
+    "lat": 41.28807
+  },
+  "RSPC1": {
+    "name": "ROSE PEAK",
+    "lon": -121.74163,
+    "lat": 37.5113
+  },
+  "RVDC1": {
+    "name": "RAVENDALE",
+    "lon": -120.31658,
+    "lat": 40.73122
+  },
+  "RVYC1": {
+    "name": "RICE VALLEY",
+    "lon": -114.73228,
+    "lat": 34.06075
+  },
+  "RWBC1": {
+    "name": "BARON",
+    "lon": -120.02428,
+    "lat": 38.85445
+  },
+  "SAUC1": {
+    "name": "SAUGUS",
+    "lon": -118.51318,
+    "lat": 34.43501
+  },
+  "SBIC1": {
+    "name": "SANTA BARBARA",
+    "lon": -119.03032,
+    "lat": 33.48743
+  },
+  "SBVC1": {
+    "name": "SB BOTANIC GARDEN",
+    "lon": -119.70563,
+    "lat": 34.45589
+  },
+  "SCJC1": {
+    "name": "OP3 (SAN CLEMENTE ISLAND)",
+    "lon": -118.43761,
+    "lat": 32.83789
+  },
+  "SDLC1": {
+    "name": "SADDLEBACK BUTTE",
+    "lon": -117.82184,
+    "lat": 34.66857
+  },
+  "SDRC1": {
+    "name": "SOLDIER MTN",
+    "lon": -121.58433,
+    "lat": 40.92678
+  },
+  "SETC1": {
+    "name": "SECRET TOWN",
+    "lon": -120.88442,
+    "lat": 39.18383
+  },
+  "SEWC1": {
+    "name": "SMITH PEAK (STF)",
+    "lon": -120.10081,
+    "lat": 37.80052
+  },
+  "SHQC1": {
+    "name": "SHADEQUARTER",
+    "lon": -118.95788,
+    "lat": 36.56707
+  },
+  "SHUC1": {
+    "name": "SCHOOLHOUSE",
+    "lon": -123.90679,
+    "lat": 41.13844
+  },
+  "SHVC1": {
+    "name": "SHAVER",
+    "lon": -119.26169,
+    "lat": 37.13683
+  },
+  "SHXC1": {
+    "name": "SHIP MTN",
+    "lon": -123.79522,
+    "lat": 41.72823
+  },
+  "SIXC1": {
+    "name": "HOEPPEL",
+    "lon": -118.51211,
+    "lat": 32.92433
+  },
+  "SIZC1": {
+    "name": "VISTA (SAN CLEMENTE IS)",
+    "lon": -118.43911,
+    "lat": 32.87947
+  },
+  "SLEC1": {
+    "name": "SADDLEBACK",
+    "lon": -120.86399,
+    "lat": 39.63614
+  },
+  "SLFC1": {
+    "name": "SUGARLOAF (SHF)",
+    "lon": -122.43483,
+    "lat": 40.91596
+  },
+  "SLRC1": {
+    "name": "LOS BANOS",
+    "lon": -121.05309,
+    "lat": 37.0548
+  },
+  "SLWC1": {
+    "name": "SAN LUIS NWR",
+    "lon": -120.79389,
+    "lat": 37.18222
+  },
+  "SMBC1": {
+    "name": "SOMES BAR",
+    "lon": -123.49267,
+    "lat": 41.39007
+  },
+  "SMDC1": {
+    "name": "STAMPEDE",
+    "lon": -120.08698,
+    "lat": 39.47109
+  },
+  "SMSC1": {
+    "name": "SIMS",
+    "lon": -122.36993,
+    "lat": 41.0713
+  },
+  "SNCC1": {
+    "name": "SANTA CRUZ ISLAND",
+    "lon": -119.71626,
+    "lat": 33.99298
+  },
+  "SOAC1": {
+    "name": "SODA CREEK",
+    "lon": -122.97722,
+    "lat": 39.425
+  },
+  "SQSC1": {
+    "name": "RED MOUNTAIN",
+    "lon": -117.57044,
+    "lat": 35.36828
+  },
+  "SRIC1": {
+    "name": "SANTA ROSA ISLAND",
+    "lon": -120.07878,
+    "lat": 33.97869
+  },
+  "SRTC1": {
+    "name": "SANTA RITA",
+    "lon": -120.60011,
+    "lat": 36.34811
+  },
+  "SRUC1": {
+    "name": "SANTA ROSA PLATEAU",
+    "lon": -117.22906,
+    "lat": 33.5181
+  },
+  "SRXC1": {
+    "name": "SAN RAFAEL HILLS",
+    "lon": -118.2134,
+    "lat": 34.19422
+  },
+  "SSYC1": {
+    "name": "SURPRISE VALLEY",
+    "lon": -120.16144,
+    "lat": 41.62228
+  },
+  "STFC1": {
+    "name": "SANTA FE DAM",
+    "lon": -117.94717,
+    "lat": 34.12614
+  },
+  "STUC1": {
+    "name": "COTTAGE",
+    "lon": -120.22952,
+    "lat": 38.34587
+  },
+  "SWBC1": {
+    "name": "SAWYERS BAR",
+    "lon": -123.12971,
+    "lat": 41.30123
+  },
+  "SWLC1": {
+    "name": "SENATOR WASH",
+    "lon": -114.47403,
+    "lat": 32.90775
+  },
+  "SXWC1": {
+    "name": "SEDGWICK",
+    "lon": -120.04744,
+    "lat": 34.68063
+  },
+  "SYWC1": {
+    "name": "STONYFORD",
+    "lon": -122.65831,
+    "lat": 39.35523
+  },
+  "TABC1": {
+    "name": "LAS TABLAS",
+    "lon": -120.9241,
+    "lat": 35.65645
+  },
+  "TADC1": {
+    "name": "TAHOE DONNER",
+    "lon": -120.27339,
+    "lat": 39.33819
+  },
+  "TANC1": {
+    "name": "TANBARK",
+    "lon": -117.76153,
+    "lat": 34.20697
+  },
+  "TBRC1": {
+    "name": "TIMBER MOUNTAIN",
+    "lon": -121.29838,
+    "lat": 41.62786
+  },
+  "TCAC1": {
+    "name": "TRINITY CAMP",
+    "lon": -122.80449,
+    "lat": 40.78642
+  },
+  "TCKC1": {
+    "name": "THOMES CREEK",
+    "lon": -122.6099,
+    "lat": 39.85421
+  },
+  "TCLC1": {
+    "name": "TEMESCAL (LPF)",
+    "lon": -118.76156,
+    "lat": 34.47394
+  },
+  "TEOC1": {
+    "name": "MATEO RIDGE",
+    "lon": -117.5246,
+    "lat": 33.41568
+  },
+  "TLGC1": {
+    "name": "TALEGA RIDGE",
+    "lon": -117.48649,
+    "lat": 33.4776
+  },
+  "TNRC1": {
+    "name": "TONNER CANYON",
+    "lon": -117.82219,
+    "lat": 33.94753
+  },
+  "TNSC1": {
+    "name": "MOUNTAIN SPRINGS GRADE",
+    "lon": -116.09447,
+    "lat": 32.67475
+  },
+  "TOGC1": {
+    "name": "SARATOGA SPRING",
+    "lon": -116.42221,
+    "lat": 35.68051
+  },
+  "TPGC1": {
+    "name": "TOPANGA",
+    "lon": -118.606,
+    "lat": 34.13624
+  },
+  "TPHC1": {
+    "name": "KRN01 QD",
+    "lon": -118.48564,
+    "lat": 35.60381
+  },
+  "TR099": {
+    "name": "CALFIRE PORTABLE 24",
+    "lon": -122.415,
+    "lat": 40.52172
+  },
+  "TR118": {
+    "name": "CNF20 PORTABLE",
+    "lon": -117.55278,
+    "lat": 33.76472
+  },
+  "TR119": {
+    "name": "CLEVELAND PORTABLE",
+    "lon": -116.83638,
+    "lat": 33.3637
+  },
+  "TR158": {
+    "name": "SHF07 PORTABLE",
+    "lon": -122.29868,
+    "lat": 41.34625
+  },
+  "TR172": {
+    "name": "SNF04 PORTABLE",
+    "lon": -119.54047,
+    "lat": 37.40113
+  },
+  "TR180": {
+    "name": "PNF21 PORTABLE",
+    "lon": -121.222,
+    "lat": 40.021
+  },
+  "TR181": {
+    "name": "PNF23 PORTABLE",
+    "lon": -121.34197,
+    "lat": 39.6522
+  },
+  "TR419": {
+    "name": "CALFIRE PORTABLE 43",
+    "lon": -120.62,
+    "lat": 36.12917
+  },
+  "TRMC1": {
+    "name": "TRIMMER",
+    "lon": -119.30659,
+    "lat": 36.91105
+  },
+  "TS379": {
+    "name": "MNF04 PORTABLE",
+    "lon": -122.7715,
+    "lat": 39.12442
+  },
+  "TS388": {
+    "name": "ARB3 PORTABLE",
+    "lon": -121.7275,
+    "lat": 40.64644
+  },
+  "TS623": {
+    "name": "SAN LUIS PORTABLE",
+    "lon": -120.80389,
+    "lat": 37.06639
+  },
+  "TS648": {
+    "name": "BDF03 PORTABLE",
+    "lon": -116.66072,
+    "lat": 33.6162
+  },
+  "TS903": {
+    "name": "ENF03 PORTABLE",
+    "lon": -120.58862,
+    "lat": 38.90633
+  },
+  "TSCC1": {
+    "name": "TEMESCAL 2  (CNF)",
+    "lon": -117.5001,
+    "lat": 33.75474
+  },
+  "TSHC1": {
+    "name": "ASH MOUNTAIN",
+    "lon": -118.82528,
+    "lat": 36.49139
+  },
+  "TSQC1": {
+    "name": "TEPUSQUET",
+    "lon": -120.18122,
+    "lat": 34.91981
+  },
+  "TT100": {
+    "name": "SFMU PORTABLE",
+    "lon": -122.95087,
+    "lat": 40.36075
+  },
+  "TT109": {
+    "name": "KNF98 PORTABLE",
+    "lon": -121.85913,
+    "lat": 41.71413
+  },
+  "TT320": {
+    "name": "LPF01 PORTABLE",
+    "lon": -121.56831,
+    "lat": 36.31125
+  },
+  "TT321": {
+    "name": "LPF05 PORTABLE (CERRO N)",
+    "lon": -119.20403,
+    "lat": 34.82927
+  },
+  "TT336": {
+    "name": "TMU PORTABLE 02",
+    "lon": -120.04443,
+    "lat": 38.93675
+  },
+  "TT414": {
+    "name": "VANDENBERG PORTABLE",
+    "lon": -120.56155,
+    "lat": 34.667
+  },
+  "TT468": {
+    "name": "CALFIRE PORTABLE 44",
+    "lon": -120.58281,
+    "lat": 38.01864
+  },
+  "TT470": {
+    "name": "CALFIRE PORTABLE 55",
+    "lon": -117.17083,
+    "lat": 33.4575
+  },
+  "TT578": {
+    "name": "VNC PORTABLE 1",
+    "lon": -118.8325,
+    "lat": 34.24306
+  },
+  "TT584": {
+    "name": "INF01 PORTABLE",
+    "lon": -118.88702,
+    "lat": 37.84298
+  },
+  "TT594": {
+    "name": "SBCFD PORTABLE 2",
+    "lon": -120.21636,
+    "lat": 34.90787
+  },
+  "TT614": {
+    "name": "SRF PORTABLE 53 BRAVO",
+    "lon": -123.5865,
+    "lat": 40.89092
+  },
+  "TT625": {
+    "name": "PORTABLE 41",
+    "lon": -118.83442,
+    "lat": 36.20917
+  },
+  "TT709": {
+    "name": "CNF30 PORTABLE",
+    "lon": -116.89064,
+    "lat": 33.34147
+  },
+  "TT753": {
+    "name": "CALFIRE PORTABLE 35",
+    "lon": -118.25169,
+    "lat": 36.99917
+  },
+  "TT850": {
+    "name": "NEU PORTABLE 23-1",
+    "lon": -121.28136,
+    "lat": 39.02256
+  },
+  "TT878": {
+    "name": "CAL FIRE PORTABLE 31B",
+    "lon": -116.72319,
+    "lat": 33.77631
+  },
+  "TT881": {
+    "name": "CAL FIRE PORTABLE 42",
+    "lon": -119.91167,
+    "lat": 37.49306
+  },
+  "TTEC1": {
+    "name": "SLATE CREEK",
+    "lon": -123.65997,
+    "lat": 41.34176
+  },
+  "UCCC1": {
+    "name": "YUCCA VALLEY",
+    "lon": -116.40883,
+    "lat": 34.12408
+  },
+  "UDWC1": {
+    "name": "UNDERWOOD",
+    "lon": -123.49629,
+    "lat": 40.72149
+  },
+  "UHLC1": {
+    "name": "UHL",
+    "lon": -118.64834,
+    "lat": 35.88668
+  },
+  "ULBC1": {
+    "name": "BLUE MTN LOOKOUT",
+    "lon": -120.36469,
+    "lat": 38.34233
+  },
+  "UNDC1": {
+    "name": "LUNDY",
+    "lon": -119.16936,
+    "lat": 38.03839
+  },
+  "VABC1": {
+    "name": "VAN BREMMER",
+    "lon": -121.79488,
+    "lat": 41.64297
+  },
+  "VAQC1": {
+    "name": "LOS VAQUEROS",
+    "lon": -121.73472,
+    "lat": 37.78833
+  },
+  "VCMC1": {
+    "name": "VNC STATION 54",
+    "lon": -119.04062,
+    "lat": 34.22165
+  },
+  "VDBC1": {
+    "name": "VANDENBERG",
+    "lon": -120.48587,
+    "lat": 34.75865
+  },
+  "VGRC1": {
+    "name": "VISTA GRANDE",
+    "lon": -116.81125,
+    "lat": 33.83609
+  },
+  "VIOC1": {
+    "name": "MANZANITA LAKE",
+    "lon": -121.58016,
+    "lat": 40.54011
+  },
+  "VLCC1": {
+    "name": "VALLEY CENTER",
+    "lon": -117.00859,
+    "lat": 33.23701
+  },
+  "VLYC1": {
+    "name": "VALYERMO",
+    "lon": -117.85111,
+    "lat": 34.44556
+  },
+  "VPHC1": {
+    "name": "VNC STATION 53",
+    "lon": -119.19807,
+    "lat": 34.15055
+  },
+  "VTOC1": {
+    "name": "VNC STATION 30",
+    "lon": -118.88533,
+    "lat": 34.18523
+  },
+  "WALC1": {
+    "name": "WALKER",
+    "lon": -119.45917,
+    "lat": 38.56528
+  },
+  "WCYC1": {
+    "name": "WILSON CANYON",
+    "lon": -115.99505,
+    "lat": 33.97599
+  },
+  "WDAC1": {
+    "name": "WOODACRE",
+    "lon": -122.64472,
+    "lat": 37.99056
+  },
+  "WEDC1": {
+    "name": "WESTSIDE",
+    "lon": -124.05498,
+    "lat": 41.22313
+  },
+  "WEEC1": {
+    "name": "WEED AIRPORT",
+    "lon": -122.45463,
+    "lat": 41.47893
+  },
+  "WEFC1": {
+    "name": "FIVE CENT",
+    "lon": -122.93214,
+    "lat": 40.75365
+  },
+  "WFHC1": {
+    "name": "WOFFORD HEIGHTS",
+    "lon": -118.49889,
+    "lat": 35.72167
+  },
+  "WIRC1": {
+    "name": "WIRE MOUNTAIN",
+    "lon": -117.36796,
+    "lat": 33.23562
+  },
+  "WISC1": {
+    "name": "COUNTY LINE",
+    "lon": -122.41169,
+    "lat": 39.01883
+  },
+  "WITC1": {
+    "name": "WHITMORE",
+    "lon": -121.89962,
+    "lat": 40.61948
+  },
+  "WLYC1": {
+    "name": "WILEY RIDGE",
+    "lon": -118.84083,
+    "lat": 34.37167
+  },
+  "WMSC1": {
+    "name": "WARM SPRINGS",
+    "lon": -118.57861,
+    "lat": 34.59583
+  },
+  "WOCC1": {
+    "name": "WOODY",
+    "lon": -118.8325,
+    "lat": 35.70611
+  },
+  "WTHC1": {
+    "name": "WHITTIER HILLS",
+    "lon": -118.00943,
+    "lat": 33.984
+  },
+  "WTPC1": {
+    "name": "WHITAKER PEAK",
+    "lon": -118.74019,
+    "lat": 34.56938
+  },
+  "WVTC1": {
+    "name": "WOLVERTON",
+    "lon": -118.70333,
+    "lat": 36.445
+  },
+  "WWAC1": {
+    "name": "WHITEWATER",
+    "lon": -116.65722,
+    "lat": 33.94917
+  },
+  "WWDC1": {
+    "name": "WESTWOOD",
+    "lon": -120.90332,
+    "lat": 40.30587
+  },
+  "WWNC1": {
+    "name": "WAWONA",
+    "lon": -119.64497,
+    "lat": 37.53447
+  },
+  "WWRC1": {
+    "name": "WWOLF",
+    "lon": -119.65167,
+    "lat": 37.85942
+  },
+  "XCDC1": {
+    "name": "COAST DAIRIES",
+    "lon": -122.18781,
+    "lat": 37.03083
+  },
+  "XMLC1": {
+    "name": "MILL CANYON",
+    "lon": -119.50578,
+    "lat": 38.47
+  },
+  "XMPC1": {
+    "name": "MEAN PEAK",
+    "lon": -119.52522,
+    "lat": 38.39739
+  },
+  "YOBC1": {
+    "name": "YOLLA BOLLA",
+    "lon": -123.06562,
+    "lat": 40.33745
+  }
+}

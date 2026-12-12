@@ -56,7 +56,7 @@ This document provides a complete summary of the California Climate Model deploy
 - `database-proxmox.yaml`: PostgreSQL and Redis deployment
 
 ### Infrastructure
-- `storage/longhorn.yaml`: Distributed storage system
+- `check-longhorn.sh` verifies the separately installed Longhorn storage system
 - `networking/metallb.yaml`: Load balancer configuration
 - `monitoring-proxmox.yaml`: Monitoring stack
 
@@ -123,7 +123,7 @@ This document provides a complete summary of the California Climate Model deploy
 - Grafana: 2GB
 
 ### Storage Class
-- Longhorn with 2 replicas
+- Longhorn replica count set by the storage administrator
 - ext4 filesystem
 - Immediate volume binding
 

@@ -1,0 +1,255 @@
+.fo {
+  min-width: 0;
+  padding: 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.fo h3 {
+  font-weight: 650;
+  font-size: 18px;
+  letter-spacing: -0.025em;
+}
+.fo small,
+.fo .fo-note,
+.fo-time {
+  font-size: 12px;
+  color: var(--soft);
+  display: block;
+}
+.fo-header,
+.fo-tools,
+.fo-time,
+.fo-key,
+.fo-key span,
+.fo summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.fo-header,
+.fo-time {
+  justify-content: space-between;
+}
+.fo .fo-tools select {
+  margin: 0;
+  width: auto;
+  padding: 6px 8px;
+  height: 38px;
+  color: #dce8ec;
+  border-radius: 8px;
+  border: 1px solid #2d4352;
+  background: #112432;
+  font-size: 13px;
+}
+.fo-tools .control {
+  width: 38px;
+  padding: 0;
+  justify-content: center;
+}
+.fo-time {
+  margin: 14px 0 10px;
+  gap: 4px;
+}
+.fo-time span:first-child {
+  color: #bce0e4;
+}
+.fo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.fo-plot {
+  background: #081924;
+  border: 1px solid #2c4957;
+  border-radius: 9px;
+  overflow: hidden;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+.fo-plot svg {
+  height: 100%;
+  width: 100%;
+  max-height: 402px;
+  align-self: center;
+}
+.fo-marker {
+  cursor: pointer;
+}
+.fo-marker > :last-child {
+  stroke: #0b2131;
+  stroke-width: 1.1;
+}
+.fo-marker:hover > :last-child {
+  stroke: #fff;
+}
+.fo-key {
+  padding: 10px 7px;
+  justify-content: space-evenly;
+  background: #0b1c27;
+  font-size: 12px;
+  color: #c9dbe3;
+}
+.fo-key span {
+  gap: 5px;
+}
+.fo .fo-key i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4be3c9;
+}
+.fo .fo-key .fo-square {
+  border-radius: 1px;
+  background: #8bbcff;
+}
+.fo .fo-key .fo-diamond {
+  border-radius: 1px;
+  transform: rotate(45deg);
+  background: #ff9959;
+}
+.fo-results {
+  min-width: 0;
+}
+.fo-results .switcher button {
+  flex: 1;
+}
+.fo-detail {
+  padding: 12px 4px 14px;
+}
+.fo-detail strong {
+  font-weight: 620;
+  color: var(--teal);
+}
+.fo-detail div {
+  margin: 4px 0;
+  font-size: 13px;
+}
+.fo-list {
+  overflow-y: auto;
+  max-height: 257px;
+  scrollbar-color: #395866 transparent;
+  scrollbar-width: thin;
+}
+.fo-list button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 68px 1fr auto;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+  padding: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.fo-list button:hover {
+  background: #193140;
+}
+.fo-list button[aria-pressed="true"] {
+  background: #153b3c;
+  box-shadow: inset 3px 0 0 var(--teal);
+  border-radius: 5px;
+}
+.fo-list button:focus-visible {
+  outline-offset: -3px;
+}
+.fo-list span:last-child {
+  text-align: right;
+}
+.fo p.fo-note,
+.fo p.fo-warning {
+  font-size: 13px;
+  margin: 12px 0;
+}
+.fo p.fo-warning {
+  color: #ffc18a;
+}
+.fo summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 580;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.fo summary svg {
+  margin-left: auto;
+}
+.fo-source {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.fo a,
+.fo p button {
+  color: var(--teal);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@container (max-width: 730px) {
+  .fo-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .fo-plot svg {
+    max-height: 293px;
+  }
+  .fo-tools {
+    gap: 6px;
+  }
+  .fo-source {
+    grid-template-columns: 1fr auto;
+    gap: 2px;
+  }
+  .fo-source small {
+    grid-column: 1/-1;
+  }
+}
+@container (max-width: 430px) {
+  .fo-key {
+    font-size: 11px;
+    gap: 6px;
+  }
+  .fo-list button {
+    padding: 7px 5px;
+    grid-template-columns: 56px 1fr auto;
+    font-size: 12px;
+  }
+  .fo-tools .switcher {
+    flex: auto;
+  }
+  .fo-tools .switcher button {
+    white-space: nowrap;
+    padding-inline: 8px;
+  }
+  .fo-tools .control {
+    width: 34px;
+  }
+  .fo .fo-tools select {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 600px) {
+  .fo {
+    padding: 13px;
+  }
+}
+.fo-empty {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  text-align: center;
+  padding: clamp(22px, 5cqw, 70px) 15px;
+}
+.fo-empty small {
+  max-width: 40ch;
+}

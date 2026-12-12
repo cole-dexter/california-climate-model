@@ -1,6 +1,6 @@
 # Proxmox Scripts for California Climate Model
 
-**Required before application deployment.** [Provision the database and Grafana credentials](../k8s/README.md) on your cluster, including when upgrading. On a new K3s host the installer checks for this Secret after creating the namespace.
+**Required before application deployment.** [Install and verify Longhorn](../docs/deployment-3.5.md#proxmox-and-k3s). [Provision the database and Grafana credentials](../k8s/README.md) on your cluster, including when upgrading. On a new K3s host the installer checks for this Secret after creating the namespace.
 
 This directory contains automated scripts for deploying the California Climate Model on a Proxmox k3s cluster. These scripts are designed to be similar to the popular tteck Proxmox helper scripts, providing a streamlined installation experience.
 
@@ -16,7 +16,7 @@ This directory contains automated scripts for deploying the California Climate M
 - Installs k3s with optimized configuration
 - Clones the project from GitHub
 - Builds and imports Docker images
-- Deploys Longhorn distributed storage
+- Checks the existing Longhorn installation
 - Deploys MetalLB load balancer
 - Deploys the complete application stack
 - Configures firewall rules
@@ -42,7 +42,7 @@ chmod +x install-california-climate-model.sh
 
 **What it does**:
 - Removes the application and all Kubernetes resources
-- Removes Longhorn storage system
+- Leaves the Longhorn installation in place
 - Removes MetalLB load balancer
 - Removes project directory
 - Cleans up Docker and k3s images
@@ -89,7 +89,7 @@ chmod +x quick-setup.sh
 **Purpose**: Deploys only the application components (assumes infrastructure is ready).
 
 **What it does**:
-- Deploys Longhorn storage
+- Checks Longhorn storage
 - Deploys MetalLB load balancer
 - Creates Proxmox-specific configuration
 - Deploys databases (PostgreSQL, Redis)
@@ -128,7 +128,7 @@ chmod +x undeploy-proxmox.sh
 1. **Download the scripts**:
    ```bash
    # Clone the repository
-   git clone https://github.com/coled/california-climate-model.git
+   git clone https://github.com/cole-dexter/california-climate-model.git
    cd california-climate-model/proxmox
    ```
 
@@ -165,7 +165,6 @@ The scripts use the following key configuration:
 
 - **GITHUB_REPO**: Project repository URL
 - **K3S_VERSION**: k3s version to install
-- **LONGHORN_VERSION**: Longhorn storage version
 - **METALLB_VERSION**: MetalLB load balancer version
 
 ### Customization
@@ -202,8 +201,7 @@ data:
 
 ### Longhorn Storage
 - **Default Storage Class**: `longhorn`
-- **Replication Factor**: 2 (for high availability)
-- **Backup Enabled**: Yes
+- Replication and backup policies depend on the cluster configuration.
 
 ### Persistent Volumes
 - **PostgreSQL**: 10Gi
@@ -280,7 +278,7 @@ The scripts automatically configure UFW with:
 - TLS termination is handled by Traefik
 
 ### Data Security
-- Persistent volumes are encrypted by Longhorn
+- Configure encryption on the Longhorn storage class if required
 - PostgreSQL and Grafana read passwords from the externally managed Kubernetes Secret.
 - API keys are managed via environment variables
 
@@ -307,7 +305,7 @@ sudo k3s kubectl scale deployment climate-workers --replicas=5 -n climate-model
 ## Backup and Recovery
 
 ### Longhorn Backups
-Longhorn automatically creates backups of persistent volumes. To restore:
+If you configured Longhorn backups, verify a successful backup before attempting a restore.
 
 1. Access Longhorn UI: `http://<cluster-ip>:8080`
 2. Navigate to Backups

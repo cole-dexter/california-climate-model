@@ -1,0 +1,458 @@
+.tr-view {
+  max-width: 1570px;
+  margin: auto;
+  padding: 1px 0 24px;
+  font-size: 14px;
+}
+.tr-view header,
+.tr-controls,
+.tr-controls > div,
+.tr-row,
+.tr-tools,
+.tr-key,
+.tr-key span,
+.tr-readout,
+.tr-height,
+.tr-surface button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tr-view header,
+.tr-controls,
+.tr-row,
+.tr-readout {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.tr-view header {
+  margin: 0 0 14px;
+  color: var(--soft);
+  font-size: 13px;
+}
+.tr-view h2,
+.tr-view h3 {
+  color: #f4f8fb;
+  font-weight: 640;
+  letter-spacing: -0.03em;
+}
+.tr-view h2 {
+  font-size: 24px;
+}
+.tr-view h3 {
+  font-size: 17px;
+}
+.tr-layout,
+.tr-main,
+.tr-view aside {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.tr-layout {
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 26vw, 385px);
+}
+.tr-panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.tr-surface {
+  overflow: hidden;
+}
+.tr-controls {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.tr-controls > div {
+  border-radius: 8px;
+  padding: 3px;
+  gap: 3px;
+  background: #081823;
+  border: 1px solid #273c49;
+}
+.tr-surface button {
+  border-radius: 6px;
+  min-height: 32px;
+  padding: 3px 15px;
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--soft);
+  justify-content: center;
+}
+.tr-controls button[aria-pressed="true"] {
+  background: var(--teal);
+  color: #03221f;
+}
+.tr-controls > button {
+  border: 1px solid #354c59;
+}
+.tr-controls > button[aria-pressed="true"],
+.tr-tools button[aria-pressed="true"] {
+  background: #113537;
+  color: var(--teal);
+  border-color: #226964;
+}
+.tr-stage {
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 47% 30%, #1c4859 0%, #103041 44%, #0a1925 84%);
+  height: clamp(350px, min(51vh, 42vw), 670px);
+}
+.tr-stage canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  touch-action: none;
+}
+.tr-stage canvas:first-child {
+  cursor: grab;
+  outline-offset: -3px;
+}
+.tr-stage canvas:first-child:active {
+  cursor: grabbing;
+}
+.tr-stage canvas + canvas,
+.tr-hint,
+.tr-pin,
+.tr-north {
+  pointer-events: none;
+}
+.tr-north {
+  position: absolute;
+  left: 22px;
+  top: 22px;
+  width: 50px;
+  height: 50px;
+  border: 1px solid #4b6979;
+  border-radius: 50%;
+  background: #0a1e2b91;
+}
+.tr-north span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 680;
+  color: #d8faf6;
+  text-shadow: 0 1px 3px #000;
+}
+.tr-tools {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  gap: 5px;
+}
+.tr-tools button {
+  background: #0c202dd9;
+  border: 1px solid #355463;
+  width: 35px;
+  min-height: 35px;
+  padding: 0;
+  color: white;
+}
+.tr-hint {
+  position: absolute;
+  bottom: 11px;
+  left: 14px;
+  color: #c1d3dc;
+  font-size: 12px;
+  text-shadow: 0 1px 4px black;
+}
+.tr-pin {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid #07262f;
+  background: #eaffff;
+  transform: translate(-50%, -50%);
+  box-shadow:
+    0 0 0 4px #6ef7f57a,
+    0 1px 8px #092329;
+}
+.tr-pin::before {
+  content: "";
+  position: absolute;
+  width: 2px;
+  left: 3px;
+  bottom: 100%;
+  height: 25px;
+  background: white;
+  box-shadow: 0 1px 4px #1c3941;
+}
+.tr-pin span {
+  position: absolute;
+  left: 50%;
+  bottom: 31px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 630;
+  line-height: 1.6;
+  padding: 2px 8px;
+  background: #122935f2;
+  border: 1px solid #bddae5;
+  border-radius: 5px;
+  color: white;
+  box-shadow: 0 3px 13px #0004;
+}
+.tr-footer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 9px 20px;
+  padding: 10px 18px 15px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.tr-readout {
+  justify-content: start;
+  gap: 8px;
+  grid-column: 1/-1;
+}
+.tr-readout .tr-offset {
+  color: var(--soft);
+}
+.tr-readout button {
+  color: var(--teal);
+  padding: 0 3px 0 0;
+  min-height: 25px;
+}
+.tr-key {
+  color: var(--soft);
+  font-size: 12px;
+  gap: 5px 11px;
+  flex-wrap: wrap;
+}
+.tr-key span {
+  gap: 5px;
+}
+.tr-key span:has(i) {
+  text-transform: capitalize;
+}
+.tr-key i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.tr-key .tr-ramp {
+  width: clamp(70px, 9vw, 135px);
+  height: 7px;
+  border-radius: 6px;
+}
+.tr-height {
+  color: var(--soft);
+  font-size: 12px;
+}
+.tr-height b {
+  font-weight: 570;
+  color: white;
+  min-width: 30px;
+}
+.tr-height input {
+  accent-color: var(--teal);
+  width: clamp(86px, 10vw, 145px);
+  height: 21px;
+  cursor: pointer;
+}
+.tr-info {
+  padding: 18px;
+}
+.tr-info p,
+.tr-empty p {
+  font-size: 13px;
+  line-height: 1.58;
+  color: var(--soft);
+  margin-top: 7px;
+}
+.tr-tag {
+  font-size: 12px;
+  color: var(--teal);
+  border: 1px solid #266460;
+  border-radius: 15px;
+  background: #153337;
+  padding: 3px 9px;
+}
+.tr-weather {
+  margin: 17px 0 14px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px 8px;
+}
+.tr-weather > div {
+  color: var(--soft);
+  font-size: 12px;
+}
+.tr-weather strong {
+  display: block;
+  color: #f0f9fc;
+  font-size: clamp(19px, 1.65vw, 25px);
+  letter-spacing: -0.03em;
+  font-weight: 575;
+  margin-top: 2px;
+}
+.tr-weather > div:nth-child(1) strong {
+  color: #ffbe84;
+}
+.tr-weather > div:nth-child(3) strong {
+  color: #7ad8f2;
+}
+.tr-source {
+  margin: 15px 0 19px;
+}
+.tr-source b {
+  font-size: 13px;
+  color: var(--teal);
+  font-weight: 570;
+}
+.tr-track {
+  height: 5px;
+  background: #243f4b;
+  border-radius: 6px;
+  margin-top: 8px;
+}
+.tr-track i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #288d9c, #48d8bf);
+  border-radius: 6px;
+}
+.tr-source p {
+  font-size: 12px;
+}
+.tr-link {
+  color: var(--teal);
+  margin-top: 9px;
+}
+.tr-empty {
+  min-height: 345px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 22px;
+  text-align: center;
+}
+.tr-empty p {
+  max-width: 390px;
+  margin: 0 0 7px;
+}
+.tr-empty svg {
+  color: var(--teal);
+}
+@media (max-width: 1080px) {
+  .tr-footer {
+    grid-template-columns: 1fr;
+  }
+  .tr-height input {
+    flex: 1;
+  }
+}
+@media (max-width: 900px) {
+  .tr-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tr-view aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tr-stage {
+    height: clamp(310px, 57vw, 455px);
+  }
+}
+@media (max-width: 620px) {
+  .tr-view aside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tr-view header {
+    display: block;
+    font-size: 12px;
+  }
+  .tr-view h2 {
+    font-size: 21px;
+    margin-bottom: 3px;
+  }
+  .tr-controls {
+    padding: 9px 10px;
+    gap: 6px;
+  }
+  .tr-controls button {
+    font-size: 12px;
+    padding: 3px 7px;
+  }
+  .tr-controls > div {
+    gap: 0;
+  }
+  .tr-controls > button {
+    gap: 4px;
+  }
+  .tr-main,
+  .tr-layout,
+  .tr-view aside {
+    gap: 10px;
+  }
+  .tr-view .clock-head {
+    flex-wrap: wrap;
+    gap: 5px 0;
+  }
+  .tr-view .clock-title {
+    margin-left: 5px;
+  }
+  .tr-view .tick {
+    font-size: 9px;
+  }
+  .tr-view .clock-panel {
+    padding: 10px 10px 14px;
+  }
+  .tr-footer {
+    padding: 8px 12px 13px;
+    gap: 9px;
+  }
+  .tr-hint {
+    font-size: 11px;
+  }
+  .tr-north {
+    left: 14px;
+    top: 14px;
+    transform: scale(0.82);
+  }
+  .tr-tools {
+    top: 10px;
+    right: 10px;
+  }
+  .tr-stage {
+    height: clamp(280px, 76vw, 345px);
+  }
+  .tr-key .tr-ramp {
+    width: auto;
+    flex: 1;
+  }
+  .tr-readout {
+    gap: 5px;
+  }
+  .tr-readout,
+  .tr-readout button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 385px) {
+  .tr-controls > div {
+    width: 100%;
+  }
+  .tr-controls > div button {
+    flex: 1;
+  }
+  .tr-controls > button {
+    width: 100%;
+  }
+  .tr-view .clock-title b {
+    font-size: 11px;
+  }
+  .tr-view .clock-panel select {
+    max-width: 105px;
+  }
+}

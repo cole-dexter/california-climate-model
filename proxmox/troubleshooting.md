@@ -12,7 +12,7 @@
 kubectl get pods -n longhorn-system
 
 # Check Longhorn logs
-kubectl logs -f deployment/longhorn-manager -n longhorn-system
+kubectl logs -f daemonset/longhorn-manager -n longhorn-system
 
 # Verify node labels
 kubectl get nodes --show-labels

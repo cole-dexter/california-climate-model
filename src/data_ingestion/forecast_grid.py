@@ -1,5 +1,6 @@
 """Batched Open-Meteo forecasts for the live statewide map."""
 
+import json
 import logging
 import math
 import threading
@@ -15,6 +16,7 @@ from ..climate.observatory import PACIFIC, weather_values
 from ..climate.weather_engine import WeatherSimulationEngine
 from ..utils.config import config
 from .live_feeds import OPEN_METEO_FORECAST_URL
+from . import product_cache
 
 _LOG = logging.getLogger(__name__)
 # 72 locations per hourly request, independent of the user-selected simulation resolution.
@@ -76,6 +78,16 @@ def _sample(payload: Dict[str, Any], pt: GeographicPoint, timestamp: str) -> Dic
 def _fetch_hour(start: datetime):
     """One successful provider request per UTC cycle per process, across all frames."""
     grid = _grid()
+    key = ("statewide", start.isoformat(), _FIELDS, [(p.latitude, p.longitude) for p in grid])
+    cached = product_cache.read(key)
+    if cached:
+        try:
+            stamp, data = json.loads(cached)
+            fetched = datetime.fromisoformat(stamp)
+            if start <= fetched < start + timedelta(hours=1) and isinstance(data, list) and len(data) == len(grid):
+                return fetched, data
+        except (ValueError, TypeError):
+            pass
     response = httpx.get(
         OPEN_METEO_FORECAST_URL,
         params={
@@ -98,7 +110,11 @@ def _fetch_hour(start: datetime):
         and expected in (row["hourly"].get("time") or []) for row in data
     ):
         raise ValueError("Forecast unavailable for this hour")
-    return datetime.now(timezone.utc), data
+    fetched = datetime.now(timezone.utc)
+    if all(isinstance(row, dict) and isinstance(row.get("hourly"), dict)
+           and expected in (row["hourly"].get("time") or []) for row in data):
+        product_cache.write(key, json.dumps([fetched.isoformat(), data]).encode(), 3600)
+    return fetched, data
 
 
 @lru_cache(maxsize=1)

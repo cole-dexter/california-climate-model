@@ -131,12 +131,16 @@ def backtest(include_controls: bool, output: str) -> None:
     hazards = hazard_validation()
     stations = station_skill()
     size_study = severity_summary(with_size=True)
+    from .climate.validation_policy import research_results
+    studies = research_results()
+    for entry in studies["candidate_checks"]["candidates"]:
+        click.echo(f"Research | {entry['name']} | {entry['status']}")
     if output:
         with open(output, "w", encoding="utf-8") as f:
             json.dump({
                 "growth": result, "discovery": starts, "final_size": sizes, "version": __version__,
                 "report_timing": timed, "resolution": grids, "hazards": hazards,
-                "station_skill": stations, "discovery_size": size_study,
+                "station_skill": stations, "discovery_size": size_study, **studies,
             }, f, indent=2, allow_nan=False)
             f.write("\n")
     click.echo(f"Matched agency updates | {timed['summary']['paired_count']} paired reports "

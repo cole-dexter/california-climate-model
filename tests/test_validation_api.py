@@ -23,10 +23,12 @@ def test_studies_and_command_agree(tmp_path):
     assert report["growth"]["fire_summary"]["total_fires_tested"] == 30
     assert "prospective" not in report
     client = TestClient(app)
-    for section in ["hazards", "resolution", "report_timing", "station_skill"]:
+    for section in ["hazards", "resolution", "report_timing", "station_skill",
+                    "calibration", "perimeters", "candidate_checks"]:
         reply = client.get("/api/v1/validation/" + section.replace("_", "-"))
         assert reply.status_code == 200
         assert reply.json() == report[section]
+    assert client.get("/api/v1/hazard-evidence/forecast-skill").json() == report["forecast_skill"]
     assert client.get("/api/v1/severity/summary?with_size=true").json() == report["discovery_size"]
 
 

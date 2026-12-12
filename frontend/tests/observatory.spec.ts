@@ -312,7 +312,7 @@ test("hazard timeline, optional assumptions and return to map", async ({ page })
   await button(page, "Apply inputs").click();
   await expect(page.locator(".hz-value")).toContainText("%");
   await page.getByText("Nearby observations", { exact: false }).first().click();
-  await expect(page.getByText("NIFC RAWS", { exact: false })).toBeVisible();
+  await expect(page.getByText("NWS RAWS", { exact: false })).toBeVisible();
   await button(page, "View hour on map").click();
   await expect(inspector(page)).toBeVisible();
 });

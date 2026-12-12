@@ -24,14 +24,13 @@ FIRMS = "https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/
 USGS = "https://api.waterdata.usgs.gov/ogcapi/v0/collections/latest-continuous/items"
 CDEC = "https://cdec.water.ca.gov/dynamicapp/req/CSVDataServlet"
 ARC = {
-    "raws": "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/PublicView_RAWS/FeatureServer/1",
     "nfmd": "https://services.arcgis.com/BLN4oKB0N1YSgvY8/arcgis/rest/services/FEMS_-_Fuel_Moisture_Data_view/FeatureServer/0",
     "scar": "https://services1.arcgis.com/jUJYIo9tSA7EHvfZ/arcgis/rest/services/California_Fire_Perimeters_last_5_years/FeatureServer/1",
     "treatment": "https://services1.arcgis.com/jUJYIo9tSA7EHvfZ/arcgis/rest/services/CMDash_v3_view/FeatureServer/2",
 }
 # Name, public source and maximum age for a current result in hours.
 SOURCES = {
-    "raws": ("NIFC RAWS", ARC["raws"], 3),
+    "raws": ("NWS RAWS", "https://api.weather.gov/stations?state=CA", 3),
     "nfmd": ("FEMS fuel samples (NFMD successor)", ARC["nfmd"], 24 * 45),
     "firms": ("NASA FIRMS VIIRS", FIRMS, 24),
     "goes": ("GOES-18 ABI fire", S3 + "?prefix=ABI-L2-FDCC/", 0.5),
@@ -95,16 +94,68 @@ def _box(lat, lon, radius):
     return ",".join(f"{v:.6f}" for v in (lon - dx, lat - dy, lon + dx, lat + dy))
 
 
+_RAWS_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="nws-raws")
+
+
+def _raws_record(data, site, location):
+    """The NWS station catalogue gives more precise coordinates than the observation endpoint."""
+    report = data["properties"]
+    if report["stationId"] != site:
+        raise ValueError("Mismatched NWS report")
+    values = {}
+    for field, unit, key, lo, hi, scale in [
+        ("temperature", "degC", "temperature_c", -70, 65, 1),
+        ("windSpeed", "km_h-1", "wind_speed_ms", 0, 325, 1 / 3.6),
+        ("windGust", "km_h-1", "wind_gust_ms", 0, 400, 1 / 3.6),
+        ("windDirection", "degree_(angle)", "wind_direction_deg", 0, 360, 1),
+        ("relativeHumidity", "percent", "humidity_pct", 0, 100, 1),
+        ("elevation", "m", "elevation_m", -300, 4600, 1),
+    ]:
+        sensor = report.get(field) or {}
+        if sensor.get("unitCode") != "wmoUnit:" + unit:
+            continue
+        if field != "elevation" and sensor.get("qualityControl") not in ("V", "S", "C", "G"):
+            continue
+        value = sensor.get("value")
+        if type(value) in (int, float) and lo <= value <= hi:
+            values[key] = round(value * scale, 3)
+    if not values.keys() - {"elevation_m"}:
+        raise ValueError("No eligible RAWS readings")
+    stamp = _instant(report["timestamp"])
+    return dict(
+        _row("raws", site, location["lat"], location["lon"], stamp, **values),
+        name=location["name"],
+        url=f"https://api.weather.gov/stations/{site}/observations/latest",
+    )
+
+
+@lru_cache(maxsize=512)
+def _raws_site(site, bucket):
+    if not re.fullmatch(r"[A-Z0-9]{3,8}", site):
+        raise ValueError("Invalid station code")
+    data = json.loads(_read(f"https://api.weather.gov/stations/{site}/observations/latest"))
+    locations = _snapshot(config.data_dir / "field_observations/stations.json")
+    return _raws_record(data, site, locations[site])
+
+
+def _remote_weather(lat, lon, radius, bucket):
+    stations = _snapshot(config.data_dir / "field_observations/stations.json")
+    nearby = sorted((_km(lat, lon, p["lat"], p["lon"]), site) for site, p in stations.items())
+    jobs = [_RAWS_POOL.submit(_raws_site, site, bucket) for km, site in nearby[:6] if km <= radius]
+    done, pending = wait(jobs, timeout=5)
+    for job in pending:
+        job.cancel()
+    rows = [job.result() for job in done if not job.exception()]
+    if jobs and not rows:
+        raise ValueError("NWS station reports unavailable")
+    return rows
+
+
 def _arc(source, lat, lon, radius, now):
     # Request exact point intersections for polygons. Nearby treatments are not necessarily
     # inside the requested cell and cannot stand in for a nonburnable barrier.
     point = source in ("scar", "treatment")
     fields, where, sort = {
-        "raws": (
-            "MesoWestStationID,StationName,ObservedDate,WindSpeedMPH,WindDirDegrees,WindSpeedPeak,AirTempStandPlace,RelativeHumidity",
-            "State='CA' AND Status='A'",
-            "ObservedDate",
-        ),
         "nfmd": ("Site_Name,Sample,Fuel_Type,Sample_Average_Value,Modified_time", "Sample_Average_Value>0", "Sample"),
         "scar": ("FIRE_NAME,CONT_DATE,GIS_ACRES", "CONT_DATE IS NOT NULL", "CONT_DATE"),
         "treatment": (
@@ -136,21 +187,7 @@ def _arc(source, lat, lon, radius, now):
             stamp = _epoch(a[sort])
             if stamp > now:
                 continue
-            if source == "raws":
-                values = {}
-                for key, unit, name, lo, hi, mult, off in [
-                    ("WindSpeedMPH", "mph", "wind_speed_ms", 0, 200, 0.44704, 0),
-                    ("WindSpeedPeak", "mph", "wind_gust_ms", 0, 250, 0.44704, 0),
-                    ("WindDirDegrees", "degrees", "wind_direction_deg", 0, 360, 1, 0),
-                    ("RelativeHumidity", "%", "humidity_pct", 0, 100, 1, 0),
-                    ("AirTempStandPlace", "deg. F", "temperature_c", -90, 145, 5 / 9, -32),
-                ]:
-                    number, _, units = str(a.get(key)).strip().partition(" ")
-                    if units == unit and lo <= float(number) <= hi:
-                        values[name] = round((float(number) + off) * mult, 3)
-                if values:
-                    rows.append(_row(source, a["MesoWestStationID"] or a["StationName"], y, x, stamp, **values))
-            elif source == "nfmd":
+            if source == "nfmd":
                 name = f"{a['Site_Name']} · {a['Fuel_Type']}"
                 moisture = float(a["Sample_Average_Value"])
                 if not (0 < moisture < 600) or name in seen or _epoch(a["Modified_time"]) > now:
@@ -336,6 +373,8 @@ def _regional(source, minute):
 @lru_cache(maxsize=100)
 def fetch(source, lat, lon, radius, minute):
     now = datetime.fromtimestamp(minute * 60, tz=UTC)
+    if source == "raws":
+        return _remote_weather(lat, lon, radius, minute // 5)
     if source in ARC:
         return _arc(source, lat, lon, radius, now)
     if source == "usgs":

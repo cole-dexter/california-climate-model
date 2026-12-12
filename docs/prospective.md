@@ -25,6 +25,10 @@ python -m src.cli prospective summary
 
 ## Data checks
 
+The original and [experimental calibration](calibration.md) scorecards apply the same timing checks to stored records. Issuance must fall on the Pacific date immediately before the target. A recorded outcome requires a verification timestamp at or after local midnight eight dates after the target. For July 15, 2027, the last valid issuance minute is July 15 at 06:59 UTC (July 14 at 23:59 Pacific). Verification opens July 23 at 07:00 UTC.
+
+The top-level `excluded_timing` count in the summary identifies records outside those rules. These rows remain in the local database and do not contribute to either scorecard's issuance count, date range, pending count or scores. A timely forecast awaiting its first complete outcome stays pending.
+
 Issuance requests up to 365 days from [IEM daily summaries](https://mesonet.agron.iastate.edu/cgi-bin/request/daily.py). A missing or invalid day resets dry days and fire weather state. Each eligible station needs 11 consecutive complete days through the cutoff, including the seven-day rain accumulation. The daily index uses high temperature, minimum humidity, maximum non-gust wind and precipitation. An unsupported input range leaves the station unissued. The fixed history length and current risk engine can differ from the original training reconstruction.
 
 Records include issuance time in UTC, station, target date, weather cutoff, inputs, model and baseline probabilities, application version and hashes of the model, station network and observed weather rows. Verification uses [NIFC WFIGS](https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations/FeatureServer/0) with the original wildfire, validity, quarantine and California filters. The query uses Pacific midnight boundaries converted to UTC, including the 23-hour and 25-hour days. Duplicate incident IDs count once. Records without initial coordinates can use the reported geometry.

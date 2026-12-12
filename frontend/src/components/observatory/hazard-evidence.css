@@ -1,0 +1,26 @@
+.he-view, .he-grid, .he-products { display: grid; gap: 14px; min-width: 0; }
+.he-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,480px),1fr)); }
+.he-products { grid-template-columns: repeat(auto-fit,minmax(min(100%,306px),1fr)); }
+.he-view article { min-width: 0; border: 1px solid var(--line); background: #0b1b26; border-radius: 10px; padding: 14px; }
+.he-view article h4 { font-size: 15px; font-weight: 580; overflow-wrap: anywhere; }
+.he-view article small, .he-view article span { font-size: 12px; color: var(--hint); }
+.he-view article small.hz-warn { display: block; color: #ffc18a; margin-top: 10px; }
+.he-view article a { display: inline-flex; align-items: center; gap: 4px; }
+.he-view article a, .he-view summary { color: var(--teal); }
+.he-view summary { cursor: pointer; font-size: 13px; }
+.he-view article a:hover { text-decoration: underline; }
+.he-view dl { display: grid; gap: 5px; font-size: 13px; margin: 13px 0; }
+.he-view dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; }
+.he-view dt { color: var(--soft); }
+.he-view dd { overflow-wrap: anywhere; }
+.he-view td, .he-view dd { font-variant-numeric: tabular-nums; }
+.he-view .ev-scroll :is(td, th) { padding: 10px 5px; }
+.he-view .ev-scroll th:first-child { min-width: 74px; }
+.he-view .ev-scroll i { display: block; height: 3px; margin: 3px 0 -6px auto; border-radius: 2px; background: #82affc; }
+.he-view .ev-active i { background: var(--teal); }
+.he-view .ev-scroll tbody tr:last-child i { background: #aa8ebc; }
+@media (max-width: 620px) {
+  .he-view article { padding: 10px; }
+  .he-view .hz-panel { padding: 12px; }
+  .he-view .ev-scroll :is(td, th) { font-size: 12px; }
+}

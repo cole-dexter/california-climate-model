@@ -1,0 +1,130 @@
+.study-dialog.hz {
+  margin: auto;
+  padding: 20px;
+  width: min(1100px, 97vw);
+  max-height: 94dvh;
+  overflow: auto;
+  border: 1px solid #355262;
+  border-radius: 15px;
+  background: #0a1722;
+  color: #edf6fa;
+  box-shadow: 0 20px 80px #0008;
+}
+.study-dialog.hz:not([open]) {
+  display: none;
+}
+.study-dialog::backdrop {
+  background: #030b13c9;
+  backdrop-filter: blur(4px);
+}
+.study-dialog .eyebrow,
+.sr-error {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.study-dialog h2 {
+  margin: 5px 0;
+}
+.study-dialog .ws-main {
+  align-content: start;
+}
+.study-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 318px;
+  gap: 16px;
+  align-items: start;
+}
+.study-dialog .ws-weather {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 14px;
+}
+.study-dialog .ws-weather > div:nth-child(4) {
+  border: 0;
+}
+.study-dialog .ws-weather strong {
+  font-size: 20px;
+}
+.study-dialog .clock-title {
+  display: none;
+}
+.study-dialog dl {
+  margin: 14px 0;
+  font-size: 13px;
+}
+.study-dialog dl > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.study-dialog dt {
+  color: var(--soft);
+}
+.study-dialog summary {
+  font-size: 13px;
+  color: var(--teal);
+  cursor: pointer;
+}
+.study-dialog pre {
+  font-size: 11px;
+  white-space: pre-wrap;
+  max-height: 210px;
+  overflow: auto;
+  margin-top: 10px;
+}
+.study-dialog footer,
+.study-rerun {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.study-rerun {
+  margin-top: 15px;
+}
+.study-dialog .study-rerun p {
+  margin-top: 0;
+}
+.study-rerun .control {
+  margin: 10px 0;
+}
+.study-dialog footer p {
+  max-width: 750px;
+  flex: 1 1 300px;
+}
+.sr-error {
+  background: #34251e;
+  color: #ffbf90;
+  border: 1px solid #764425;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 14px;
+  justify-content: space-between;
+}
+@media (max-width: 910px) {
+  .study-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .study-dialog.hz {
+    padding: 14px;
+  }
+  .study-dialog .clock-panel {
+    order: 0;
+  }
+  .study-dialog .ws-weather strong {
+    font-size: 16px;
+  }
+  .study-dialog .clock-metric {
+    flex-direction: column;
+    align-items: end;
+    gap: 3px;
+  }
+  .study-dialog .tick {
+    font-size: 9px;
+  }
+  .study-dialog .clock-panel select {
+    max-width: 144px;
+    font-size: 12px;
+    line-height: 1.25;
+    padding: 3px 7px;
+  }
+}

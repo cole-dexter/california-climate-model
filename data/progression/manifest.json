@@ -1,0 +1,986 @@
+{
+  "source": "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/Historic_Geomac_Perimeters_2018/FeatureServer/0",
+  "metadata_url": "https://www.arcgis.com/sharing/rest/content/items/e51384680f7e47bf9a93c8b61e83bdfc/info/metadata/metadata.xml",
+  "terrain_sources": {
+    "DEM": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer",
+    "FBFM40": "https://lfps.usgs.gov/arcgis/rest/services/Landfire_LF2016/LF2016_FBFM40_CONUS/ImageServer"
+  },
+  "nist_source": "https://data.nist.gov/od/ds/mds2-2954/NIST%20TN%202135%20Appendix%20F%20Fire%20Spread%20Data.xlsx",
+  "nist_sha256": "14fac49ca633d4c944fcb2ba2b22e95ea8751b8d0dd58216a836d2b6e89268a3",
+  "cell_size_m": 600,
+  "grid_dimension": 121,
+  "retrieved_utc": "2026-12-12",
+  "events": {
+    "camp_fire_2018": {
+      "name": "Camp Fire (Butte County / Paradise)",
+      "start": "2018-11-08T06:33:00-08:00",
+      "start_url": "https://www.fire.ca.gov/incidents/2018/11/8/camp-fire",
+      "incident": "2018-CABTU-016737",
+      "latitude": 39.8103,
+      "longitude": -121.4358,
+      "station_id": "OVE",
+      "station_distance_km": 38.95,
+      "station_url": "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=OVE&data=tmpf&data=relh&data=drct&data=sknt&data=p01i&data=metar&sts=2018-11-08T12%3A00Z&ets=2018-11-10T04%3A00Z&tz=UTC&format=onlycomma&report_type=3&missing=M&trace=T",
+      "weather": [
+        {
+          "valid": "2018-11-08T13:53:00+00:00",
+          "observed": "2018-11-08T13:53:00+00:00",
+          "flags": [],
+          "temperature": 10.0,
+          "humidity": 30.16,
+          "wind_speed": 3.601,
+          "wind_direction": 340.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-08T14:53:00+00:00",
+          "observed": "2018-11-08T14:53:00+00:00",
+          "flags": [],
+          "temperature": 8.333,
+          "humidity": 38.62,
+          "wind_speed": 3.601,
+          "wind_direction": 310.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-08T15:53:00+00:00",
+          "observed": "2018-11-08T15:53:00+00:00",
+          "flags": [],
+          "temperature": 10.556,
+          "humidity": 31.52,
+          "wind_speed": 3.601,
+          "wind_direction": 300.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-08T16:53:00+00:00",
+          "observed": "2018-11-08T16:53:00+00:00",
+          "flags": [],
+          "temperature": 12.222,
+          "humidity": 27.27,
+          "wind_speed": 4.116,
+          "wind_direction": 310.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-08T17:53:00+00:00",
+          "observed": "2018-11-08T17:53:00+00:00",
+          "flags": [],
+          "temperature": 14.444,
+          "humidity": 23.67,
+          "wind_speed": 5.144,
+          "wind_direction": 320.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-08T18:53:00+00:00",
+          "observed": "2018-11-08T18:53:00+00:00",
+          "flags": [],
+          "temperature": 16.111,
+          "humidity": 22.02,
+          "wind_speed": 4.63,
+          "wind_direction": 310.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-08T19:53:00+00:00",
+          "observed": "2018-11-08T19:53:00+00:00",
+          "flags": [],
+          "temperature": 18.889,
+          "humidity": 16.97,
+          "wind_speed": 6.173,
+          "wind_direction": 320.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-08T20:53:00+00:00",
+          "observed": "2018-11-08T20:53:00+00:00",
+          "flags": [],
+          "temperature": 20.0,
+          "humidity": 14.6,
+          "wind_speed": 7.717,
+          "wind_direction": 310.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-08T21:53:00+00:00",
+          "observed": "2018-11-08T21:53:00+00:00",
+          "flags": [],
+          "temperature": 21.111,
+          "humidity": 14.23,
+          "wind_speed": 6.688,
+          "wind_direction": 320.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-08T22:53:00+00:00",
+          "observed": "2018-11-08T22:53:00+00:00",
+          "flags": [],
+          "temperature": 20.556,
+          "humidity": 15.25,
+          "wind_speed": 3.601,
+          "wind_direction": 340.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-08T23:53:00+00:00",
+          "observed": "2018-11-08T23:53:00+00:00",
+          "flags": [],
+          "temperature": 20.556,
+          "humidity": 14.06,
+          "wind_speed": 4.116,
+          "wind_direction": 320.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T00:53:00+00:00",
+          "observed": "2018-11-09T00:53:00+00:00",
+          "flags": [],
+          "temperature": 16.111,
+          "humidity": 21.19,
+          "wind_speed": 3.087,
+          "wind_direction": 300.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T01:53:00+00:00",
+          "observed": "2018-11-09T01:53:00+00:00",
+          "flags": [],
+          "temperature": 19.444,
+          "humidity": 9.8,
+          "wind_speed": 4.63,
+          "wind_direction": 360.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T02:53:00+00:00",
+          "observed": "2018-11-09T02:53:00+00:00",
+          "flags": [],
+          "temperature": 17.222,
+          "humidity": 11.7,
+          "wind_speed": 3.087,
+          "wind_direction": 330.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T03:53:00+00:00",
+          "observed": "2018-11-09T03:53:00+00:00",
+          "flags": [],
+          "temperature": 18.333,
+          "humidity": 9.13,
+          "wind_speed": 3.601,
+          "wind_direction": 350.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T04:53:00+00:00",
+          "observed": "2018-11-09T04:53:00+00:00",
+          "flags": [],
+          "temperature": 18.889,
+          "humidity": 7.62,
+          "wind_speed": 4.116,
+          "wind_direction": 350.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T05:53:00+00:00",
+          "observed": "2018-11-09T05:53:00+00:00",
+          "flags": [],
+          "temperature": 15.0,
+          "humidity": 14.1,
+          "wind_speed": 3.601,
+          "wind_direction": 300.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T06:53:00+00:00",
+          "observed": "2018-11-09T06:53:00+00:00",
+          "flags": [],
+          "temperature": 16.111,
+          "humidity": 12.06,
+          "wind_speed": 3.087,
+          "wind_direction": 310.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T07:53:00+00:00",
+          "observed": "2018-11-09T07:53:00+00:00",
+          "flags": [],
+          "temperature": 10.556,
+          "humidity": 26.69,
+          "wind_speed": 3.601,
+          "wind_direction": 300.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T08:53:00+00:00",
+          "observed": "2018-11-09T08:53:00+00:00",
+          "flags": [],
+          "temperature": 8.889,
+          "humidity": 29.96,
+          "wind_speed": 1.543,
+          "wind_direction": 300.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T09:53:00+00:00",
+          "observed": "2018-11-09T09:53:00+00:00",
+          "flags": [],
+          "temperature": 8.333,
+          "humidity": 30.04,
+          "wind_speed": 3.087,
+          "wind_direction": 300.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T10:53:00+00:00",
+          "observed": "2018-11-09T10:53:00+00:00",
+          "flags": [],
+          "temperature": 8.889,
+          "humidity": 27.48,
+          "wind_speed": 2.058,
+          "wind_direction": 330.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T11:53:00+00:00",
+          "observed": "2018-11-09T11:53:00+00:00",
+          "flags": [],
+          "temperature": 5.556,
+          "humidity": 37.49,
+          "wind_speed": 0.0,
+          "wind_direction": 0.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T12:53:00+00:00",
+          "observed": "2018-11-09T12:53:00+00:00",
+          "flags": [],
+          "temperature": 3.333,
+          "humidity": 46.08,
+          "wind_speed": 0.0,
+          "wind_direction": 0.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T13:53:00+00:00",
+          "observed": "2018-11-09T13:53:00+00:00",
+          "flags": [],
+          "temperature": 3.333,
+          "humidity": 42.46,
+          "wind_speed": 0.0,
+          "wind_direction": 0.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T14:53:00+00:00",
+          "observed": "2018-11-09T14:53:00+00:00",
+          "flags": [],
+          "temperature": 3.333,
+          "humidity": 46.08,
+          "wind_speed": 0.0,
+          "wind_direction": 0.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T15:53:00+00:00",
+          "observed": "2018-11-09T15:53:00+00:00",
+          "flags": [],
+          "temperature": 5.556,
+          "humidity": 31.51,
+          "wind_speed": 0.0,
+          "wind_direction": 0.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T16:53:00+00:00",
+          "observed": "2018-11-09T16:53:00+00:00",
+          "flags": [],
+          "temperature": 8.889,
+          "humidity": 38.8,
+          "wind_speed": 0.0,
+          "wind_direction": 0.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T17:53:00+00:00",
+          "observed": "2018-11-09T17:53:00+00:00",
+          "flags": [],
+          "temperature": 11.111,
+          "humidity": 23.68,
+          "wind_speed": 0.0,
+          "wind_direction": 0.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T18:53:00+00:00",
+          "observed": "2018-11-09T18:53:00+00:00",
+          "flags": [],
+          "temperature": 12.778,
+          "humidity": 26.29,
+          "wind_speed": 0.0,
+          "wind_direction": 0.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T19:53:00+00:00",
+          "observed": "2018-11-09T19:53:00+00:00",
+          "flags": [],
+          "temperature": 11.667,
+          "humidity": 36.36,
+          "wind_speed": 0.0,
+          "wind_direction": 0.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T20:53:00+00:00",
+          "observed": "2018-11-09T20:53:00+00:00",
+          "flags": [],
+          "temperature": 13.333,
+          "humidity": 23.37,
+          "wind_speed": 2.572,
+          "wind_direction": 80.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T21:53:00+00:00",
+          "observed": "2018-11-09T21:53:00+00:00",
+          "flags": [],
+          "temperature": 13.333,
+          "humidity": 24.28,
+          "wind_speed": 0.0,
+          "wind_direction": 0.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T22:53:00+00:00",
+          "observed": "2018-11-09T22:53:00+00:00",
+          "flags": [],
+          "temperature": 12.222,
+          "humidity": 27.27,
+          "wind_speed": 2.058,
+          "wind_direction": 110.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T23:53:00+00:00",
+          "observed": "2018-11-09T23:53:00+00:00",
+          "flags": [],
+          "temperature": 10.556,
+          "humidity": 35.89,
+          "wind_speed": 0.0,
+          "wind_direction": 0.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-10T00:53:00+00:00",
+          "observed": "2018-11-10T00:53:00+00:00",
+          "flags": [],
+          "temperature": 10.0,
+          "humidity": 32.83,
+          "wind_speed": 1.543,
+          "wind_direction": 30.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-10T01:53:00+00:00",
+          "observed": "2018-11-10T01:53:00+00:00",
+          "flags": [],
+          "temperature": 6.667,
+          "humidity": 41.0,
+          "wind_speed": 1.543,
+          "wind_direction": 10.0,
+          "precipitation": 0.0
+        }
+      ],
+      "photos": [
+        {
+          "sheet": "Concow",
+          "row": 24,
+          "observed_at": "2018-11-08T07:24:00-08:00",
+          "latitude": 39.794663,
+          "longitude": -121.473829
+        },
+        {
+          "sheet": "Concow",
+          "row": 25,
+          "observed_at": "2018-11-08T07:24:00-08:00",
+          "latitude": 39.79391,
+          "longitude": -121.473667
+        },
+        {
+          "sheet": "Concow",
+          "row": 91,
+          "observed_at": "2018-11-08T08:37:00-08:00",
+          "latitude": 39.761672,
+          "longitude": -121.536824
+        },
+        {
+          "sheet": "Concow",
+          "row": 93,
+          "observed_at": "2018-11-08T08:37:00-08:00",
+          "latitude": 39.761672,
+          "longitude": -121.536824
+        },
+        {
+          "sheet": "Pearson Rd and Buschmann Rd",
+          "row": 26,
+          "observed_at": "2018-11-08T09:38:00-08:00",
+          "latitude": 39.74873,
+          "longitude": -121.579461
+        },
+        {
+          "sheet": "Pearson Rd and Buschmann Rd",
+          "row": 68,
+          "observed_at": "2018-11-08T11:10:00-08:00",
+          "latitude": 39.748794,
+          "longitude": -121.59351
+        },
+        {
+          "sheet": "Elliott Rd and Nunneley Rd",
+          "row": 42,
+          "observed_at": "2018-11-08T11:36:00-08:00",
+          "latitude": 39.759236,
+          "longitude": -121.606715
+        },
+        {
+          "sheet": "Elliott Rd and Nunneley Rd",
+          "row": 46,
+          "observed_at": "2018-11-08T11:36:00-08:00",
+          "latitude": 39.75654,
+          "longitude": -121.607102
+        },
+        {
+          "sheet": "Clark Rd",
+          "row": 146,
+          "observed_at": "2018-11-08T11:36:00-08:00",
+          "latitude": 39.759236,
+          "longitude": -121.606715
+        },
+        {
+          "sheet": "Clark Rd",
+          "row": 150,
+          "observed_at": "2018-11-08T11:36:00-08:00",
+          "latitude": 39.75654,
+          "longitude": -121.607102
+        },
+        {
+          "sheet": "Elliott Rd and Nunneley Rd",
+          "row": 47,
+          "observed_at": "2018-11-08T11:37:00-08:00",
+          "latitude": 39.75654,
+          "longitude": -121.607102
+        },
+        {
+          "sheet": "Clark Rd",
+          "row": 152,
+          "observed_at": "2018-11-08T11:37:00-08:00",
+          "latitude": 39.75654,
+          "longitude": -121.607102
+        },
+        {
+          "sheet": "Clark Rd",
+          "row": 230,
+          "observed_at": "2018-11-08T12:32:00-08:00",
+          "latitude": 39.746174,
+          "longitude": -121.608155
+        },
+        {
+          "sheet": "Clark Rd",
+          "row": 294,
+          "observed_at": "2018-11-08T14:12:00-08:00",
+          "latitude": 39.798164,
+          "longitude": -121.584751
+        },
+        {
+          "sheet": "Skyway",
+          "row": 221,
+          "observed_at": "2018-11-08T14:12:00-08:00",
+          "latitude": 39.798164,
+          "longitude": -121.584751
+        },
+        {
+          "sheet": "Nelson Bar Rd",
+          "row": 13,
+          "observed_at": "2018-11-08T14:14:00-08:00",
+          "latitude": 39.740353,
+          "longitude": -121.526549
+        },
+        {
+          "sheet": "Pearson Rd and Buschmann Rd",
+          "row": 163,
+          "observed_at": "2018-11-08T14:21:00-08:00",
+          "latitude": 39.750618,
+          "longitude": -121.607868
+        },
+        {
+          "sheet": "Clark Rd",
+          "row": 326,
+          "observed_at": "2018-11-08T14:21:00-08:00",
+          "latitude": 39.750618,
+          "longitude": -121.607868
+        },
+        {
+          "sheet": "Pearson Rd and Buschmann Rd",
+          "row": 190,
+          "observed_at": "2018-11-08T14:53:00-08:00",
+          "latitude": 39.752579,
+          "longitude": -121.625413
+        },
+        {
+          "sheet": "Skyway",
+          "row": 277,
+          "observed_at": "2018-11-08T14:53:00-08:00",
+          "latitude": 39.752579,
+          "longitude": -121.625413
+        },
+        {
+          "sheet": "Foothills",
+          "row": 20,
+          "observed_at": "2018-11-08T15:29:00-08:00",
+          "latitude": 39.695654,
+          "longitude": -121.628735
+        },
+        {
+          "sheet": "Elliott Rd and Nunneley Rd",
+          "row": 112,
+          "observed_at": "2018-11-08T16:03:00-08:00",
+          "latitude": 39.762275,
+          "longitude": -121.613743
+        },
+        {
+          "sheet": "Butte Creek Canyon",
+          "row": 18,
+          "observed_at": "2018-11-08T16:34:00-08:00",
+          "latitude": 39.762416,
+          "longitude": -121.679481
+        },
+        {
+          "sheet": "Nelson Bar Rd",
+          "row": 39,
+          "observed_at": "2018-11-08T17:20:00-08:00",
+          "latitude": 39.72306,
+          "longitude": -121.543448
+        },
+        {
+          "sheet": "Nelson Bar Rd",
+          "row": 40,
+          "observed_at": "2018-11-08T17:20:00-08:00",
+          "latitude": 39.723128,
+          "longitude": -121.543394
+        },
+        {
+          "sheet": "Skyway",
+          "row": 365,
+          "observed_at": "2018-11-08T17:23:00-08:00",
+          "latitude": 39.765429,
+          "longitude": -121.617552
+        },
+        {
+          "sheet": "Neal Rd",
+          "row": 94,
+          "observed_at": "2018-11-08T17:23:00-08:00",
+          "latitude": 39.735428,
+          "longitude": -121.650086
+        },
+        {
+          "sheet": "Magalia and Coutolenc Rd",
+          "row": 125,
+          "observed_at": "2018-11-09T02:09:00-08:00",
+          "latitude": 39.81885,
+          "longitude": -121.591692
+        },
+        {
+          "sheet": "Nelson Bar Rd",
+          "row": 111,
+          "observed_at": "2018-11-09T07:47:00-08:00",
+          "latitude": 39.717118,
+          "longitude": -121.520144
+        },
+        {
+          "sheet": "Nelson Bar Rd",
+          "row": 112,
+          "observed_at": "2018-11-09T07:49:00-08:00",
+          "latitude": 39.716565,
+          "longitude": -121.520843
+        }
+      ]
+    },
+    "woolsey_fire_2018": {
+      "name": "Woolsey Fire (LA / Ventura / Malibu)",
+      "start": "2018-11-08T14:24:00-08:00",
+      "start_url": "https://www.fire.ca.gov/incidents/2018/11/8/woolsey-fire",
+      "incident": "2018-CAVNC-091023",
+      "latitude": 34.235,
+      "longitude": -118.701,
+      "station_id": "VNY",
+      "station_distance_km": 19.68,
+      "station_url": "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=VNY&data=tmpf&data=relh&data=drct&data=sknt&data=p01i&data=metar&sts=2018-11-08T20%3A00Z&ets=2018-11-10T12%3A00Z&tz=UTC&format=onlycomma&report_type=3&missing=M&trace=T",
+      "weather": [
+        {
+          "valid": "2018-11-08T21:51:00+00:00",
+          "observed": "2018-11-08T21:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 28.333,
+          "humidity": 6.51,
+          "wind_speed": 8.746,
+          "wind_direction": 10.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-08T22:51:00+00:00",
+          "observed": "2018-11-08T22:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 27.222,
+          "humidity": 6.36,
+          "wind_speed": 8.746,
+          "wind_direction": 30.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-08T23:51:00+00:00",
+          "observed": "2018-11-08T23:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 26.111,
+          "humidity": 6.2,
+          "wind_speed": 9.774,
+          "wind_direction": 30.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T00:51:00+00:00",
+          "observed": "2018-11-09T00:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 24.444,
+          "humidity": 4.77,
+          "wind_speed": 9.26,
+          "wind_direction": 20.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T01:51:00+00:00",
+          "observed": "2018-11-09T01:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 23.333,
+          "humidity": 4.4,
+          "wind_speed": 7.717,
+          "wind_direction": 20.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T02:51:00+00:00",
+          "observed": "2018-11-09T02:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 22.222,
+          "humidity": 5.67,
+          "wind_speed": 9.774,
+          "wind_direction": 20.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T03:51:00+00:00",
+          "observed": "2018-11-09T03:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 21.667,
+          "humidity": 6.13,
+          "wind_speed": 6.688,
+          "wind_direction": 20.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T04:51:00+00:00",
+          "observed": "2018-11-09T04:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 21.667,
+          "humidity": 5.85,
+          "wind_speed": 8.746,
+          "wind_direction": 10.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T05:51:00+00:00",
+          "observed": "2018-11-09T05:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 21.667,
+          "humidity": 5.32,
+          "wind_speed": 10.803,
+          "wind_direction": 10.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T06:51:00+00:00",
+          "observed": "2018-11-09T06:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 21.111,
+          "humidity": 5.82,
+          "wind_speed": 10.803,
+          "wind_direction": 20.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T07:51:00+00:00",
+          "observed": "2018-11-09T07:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 21.111,
+          "humidity": 5.53,
+          "wind_speed": 11.318,
+          "wind_direction": 20.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T08:51:00+00:00",
+          "observed": "2018-11-09T08:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 20.556,
+          "humidity": 6.0,
+          "wind_speed": 8.231,
+          "wind_direction": 20.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T09:51:00+00:00",
+          "observed": "2018-11-09T09:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 20.0,
+          "humidity": 6.23,
+          "wind_speed": 8.746,
+          "wind_direction": 20.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T10:51:00+00:00",
+          "observed": "2018-11-09T10:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 20.0,
+          "humidity": 6.5,
+          "wind_speed": 9.774,
+          "wind_direction": 20.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T11:51:00+00:00",
+          "observed": "2018-11-09T11:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 20.0,
+          "humidity": 6.81,
+          "wind_speed": 10.289,
+          "wind_direction": 10.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T12:51:00+00:00",
+          "observed": "2018-11-09T12:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 19.444,
+          "humidity": 6.75,
+          "wind_speed": 9.26,
+          "wind_direction": 20.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T13:51:00+00:00",
+          "observed": "2018-11-09T13:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 19.444,
+          "humidity": 6.48,
+          "wind_speed": 9.26,
+          "wind_direction": 20.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T14:51:00+00:00",
+          "observed": "2018-11-09T14:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 19.444,
+          "humidity": 6.48,
+          "wind_speed": 8.746,
+          "wind_direction": 10.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T15:51:00+00:00",
+          "observed": "2018-11-09T15:51:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 21.667,
+          "humidity": 5.1,
+          "wind_speed": 9.774,
+          "wind_direction": 10.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T16:51:00+00:00",
+          "observed": "2018-11-09T16:51:00+00:00",
+          "flags": [],
+          "temperature": 23.333,
+          "humidity": 4.4,
+          "wind_speed": 9.26,
+          "wind_direction": 20.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T17:51:00+00:00",
+          "observed": "2018-11-09T17:51:00+00:00",
+          "flags": [],
+          "temperature": 24.444,
+          "humidity": 4.12,
+          "wind_speed": 11.318,
+          "wind_direction": 10.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T18:51:00+00:00",
+          "observed": "2018-11-09T18:51:00+00:00",
+          "flags": [],
+          "temperature": 25.556,
+          "humidity": 3.63,
+          "wind_speed": 10.803,
+          "wind_direction": 10.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T19:51:00+00:00",
+          "observed": "2018-11-09T19:51:00+00:00",
+          "flags": [],
+          "temperature": 26.111,
+          "humidity": 3.72,
+          "wind_speed": 11.318,
+          "wind_direction": 10.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T20:51:00+00:00",
+          "observed": "2018-11-09T20:51:00+00:00",
+          "flags": [],
+          "temperature": 26.667,
+          "humidity": 3.58,
+          "wind_speed": 9.26,
+          "wind_direction": 10.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T21:51:00+00:00",
+          "observed": "2018-11-09T21:51:00+00:00",
+          "flags": [],
+          "temperature": 26.111,
+          "humidity": 3.72,
+          "wind_speed": 8.746,
+          "wind_direction": 20.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T22:51:00+00:00",
+          "observed": "2018-11-09T22:51:00+00:00",
+          "flags": [],
+          "temperature": 26.111,
+          "humidity": 3.38,
+          "wind_speed": 7.717,
+          "wind_direction": 20.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-09T23:51:00+00:00",
+          "observed": "2018-11-09T23:51:00+00:00",
+          "flags": [],
+          "temperature": 25.0,
+          "humidity": 3.97,
+          "wind_speed": 8.231,
+          "wind_direction": 360.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-10T00:51:00+00:00",
+          "observed": "2018-11-10T00:51:00+00:00",
+          "flags": [],
+          "temperature": 22.778,
+          "humidity": 4.12,
+          "wind_speed": 7.202,
+          "wind_direction": 360.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-10T01:51:00+00:00",
+          "observed": "2018-11-10T01:51:00+00:00",
+          "flags": [],
+          "temperature": 21.667,
+          "humidity": 4.4,
+          "wind_speed": 5.144,
+          "wind_direction": 360.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-10T02:51:00+00:00",
+          "observed": "2018-11-10T02:51:00+00:00",
+          "flags": [],
+          "temperature": 21.111,
+          "humidity": 4.77,
+          "wind_speed": 4.63,
+          "wind_direction": 350.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-10T03:51:00+00:00",
+          "observed": "2018-11-10T03:51:00+00:00",
+          "flags": [],
+          "temperature": 20.556,
+          "humidity": 4.71,
+          "wind_speed": 5.144,
+          "wind_direction": 350.0,
+          "precipitation": 0.0
+        },
+        {
+          "valid": "2018-11-10T04:51:00+00:00",
+          "observed": "2018-11-10T04:51:00+00:00",
+          "flags": [],
+          "temperature": 20.556,
+          "humidity": 4.71,
+          "wind_speed": 6.173,
+          "wind_direction": 360.0,
+          "precipitation": 0.0
+        }
+      ]
+    }
+  },
+  "sha256": {
+    "camp_fire_2018.geojson": "56d68b03687373e4b1f68c863f70ae708f92145db04a298507176312a71ac351",
+    "woolsey_fire_2018.geojson": "62949e5b16b75953821cf08ccd9f0e424ab8ae7c6dd19df8f43215973d6e871f",
+    "landscape.npz": "8f865cb7afb7a1cfa897fee1097b68ca294c6279f2ca24e9da653a203db55679"
+  }
+}

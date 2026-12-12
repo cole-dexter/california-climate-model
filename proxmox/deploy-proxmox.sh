@@ -53,6 +53,19 @@ print_status "Cluster information:"
 kubectl cluster-info
 echo ""
 
+source ./application-image.sh
+source ./check-longhorn.sh
+print_header "Checking the existing Longhorn installation..."
+if ! require_longhorn; then
+    print_error "A ready Longhorn installation is required. See docs/deployment-3.5.md."
+    if [[ "${CCM_LOCAL_K3S:-0}" == 1 && -t 0 ]]; then
+        read -r -p "Install or repair Longhorn in another terminal, then press Enter to retry. " _
+        require_longhorn
+    else
+        exit 1
+    fi
+fi
+
 # Create namespace
 print_header "Creating namespace..."
 kubectl apply -f ../k8s/namespace.yaml
@@ -67,16 +80,6 @@ if ! require_climate_secrets; then
         exit 1
     fi
 fi
-
-# Deploy Longhorn storage
-print_header "Deploying Longhorn distributed storage..."
-kubectl apply -f storage/longhorn.yaml
-
-# Wait for Longhorn to be ready
-print_status "Waiting for Longhorn to be ready..."
-kubectl wait --for=condition=available --timeout=300s deployment/longhorn-manager -n longhorn-system || {
-    print_warning "Longhorn deployment timeout, continuing..."
-}
 
 # Deploy MetalLB
 print_header "Deploying MetalLB load balancer..."
@@ -98,18 +101,14 @@ kubectl apply -f database-proxmox.yaml
 
 # Wait for databases to be ready
 print_status "Waiting for PostgreSQL to be ready..."
-kubectl wait --for=condition=available --timeout=300s deployment/postgres -n climate-model || {
-    print_warning "PostgreSQL deployment timeout, continuing..."
-}
+kubectl wait --for=condition=available --timeout=300s deployment/postgres -n climate-model
 
 print_status "Waiting for Redis to be ready..."
-kubectl wait --for=condition=available --timeout=300s deployment/redis -n climate-model || {
-    print_warning "Redis deployment timeout, continuing..."
-}
+kubectl wait --for=condition=available --timeout=300s deployment/redis -n climate-model
 
 # Deploy Celery Beat
 print_header "Deploying Celery Beat scheduler..."
-kubectl apply -f ../k8s/beat.yaml
+apply_shared_service ../k8s/beat.yaml
 
 # Deploy workers
 print_header "Deploying workers..."
@@ -121,13 +120,11 @@ kubectl apply -f api-proxmox.yaml
 
 # Wait for API to be ready
 print_status "Waiting for API to be ready..."
-kubectl wait --for=condition=available --timeout=300s deployment/climate-api -n climate-model || {
-    print_warning "API deployment timeout, continuing..."
-}
+kubectl wait --for=condition=available --timeout=300s deployment/climate-api -n climate-model
 
 # Deploy Flower
 print_header "Deploying Flower monitoring..."
-kubectl apply -f ../k8s/flower.yaml
+apply_shared_service ../k8s/flower.yaml
 
 # Deploy monitoring stack
 print_header "Deploying monitoring stack..."
@@ -135,19 +132,13 @@ kubectl apply -f monitoring-proxmox.yaml
 
 # Wait for monitoring to be ready
 print_status "Waiting for monitoring stack to be ready..."
-kubectl wait --for=condition=available --timeout=300s deployment/prometheus -n climate-model || {
-    print_warning "Prometheus deployment timeout, continuing..."
-}
+kubectl wait --for=condition=available --timeout=300s deployment/prometheus -n climate-model
 
-kubectl wait --for=condition=available --timeout=300s deployment/grafana -n climate-model || {
-    print_warning "Grafana deployment timeout, continuing..."
-}
+kubectl wait --for=condition=available --timeout=300s deployment/grafana -n climate-model
 
 # Wait for all deployments to be ready
 print_status "Waiting for all deployments to be ready..."
-kubectl wait --for=condition=available --timeout=600s deployment --all -n climate-model || {
-    print_warning "Some deployments may not be ready, continuing..."
-}
+kubectl wait --for=condition=available --timeout=600s deployment --all -n climate-model
 
 # Get service information
 print_header "Getting service information..."

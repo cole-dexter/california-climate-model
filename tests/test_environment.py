@@ -93,21 +93,8 @@ def test_treatment_is_an_intersection_and_not_a_nearby_fuel_break():
 
 
 def test_agency_units_and_field_quality(monkeypatch):
-    station = {
-        "geometry": {"x": -118, "y": 34},
-        "attributes": {
-            "MesoWestStationID": "A",
-            "ObservedDate": 1700000000000,
-            "WindSpeedMPH": "10 mph",
-            "WindSpeedPeak": "17 mph",
-            "WindDirDegrees": "90 degrees ",
-            "AirTempStandPlace": "50 deg. F",
-            "RelativeHumidity": "107 % ",
-        },
-    }
+    station = {}
     monkeypatch.setattr(env, "_read", lambda *a, **kw: json.dumps({"features": [station]}))
-    record = env._arc("raws", 34, -118, 10, cutoff)[0]
-    assert record["values"] == dict(temperature_c=10, wind_speed_ms=4.47, wind_direction_deg=90, wind_gust_ms=7.6)
     station["geometry"] = {"coordinates": [-118, 34]}
     station["properties"] = {
         "monitoring_location_id": "USGS-0",

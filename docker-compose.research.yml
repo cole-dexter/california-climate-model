@@ -1,0 +1,19 @@
+# Optional overlay for docker-compose.yml. See docs/deployment-3.5.md.
+services:
+  api:
+    environment:
+      CLIMATE_CACHE_DIR: /var/cache/climate-model
+      CA_HAZARD_DATA_DIR: /mnt/hazard-data
+      CLIMATE_COMPARISON_WORKERS: ${CLIMATE_COMPARISON_WORKERS:-1}
+    volumes:
+      - type: bind
+        source: ${CLIMATE_CACHE_DIR:?Set CLIMATE_CACHE_DIR to a private writable host directory}
+        target: /var/cache/climate-model
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CA_HAZARD_DATA_DIR:?Set CA_HAZARD_DATA_DIR to a readable host directory}
+        target: /mnt/hazard-data
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,6 +1,6 @@
 # Proxmox k3s Setup Guide
 
-**Required before application deployment.** [Provision the database and Grafana credentials](../k8s/README.md) on your cluster, including when upgrading. On a new K3s host the installer checks for this Secret after creating the namespace.
+**Required before application deployment.** [Install and verify Longhorn](../docs/deployment-3.5.md#proxmox-and-k3s). [Provision the database and Grafana credentials](../k8s/README.md) on your cluster, including when upgrading. On a new K3s host the installer checks for this Secret after creating the namespace.
 
 This guide will help you set up a k3s cluster on Proxmox for deploying the California Climate Model.
 
@@ -295,8 +295,9 @@ Ensure nodes have:
 # Label nodes for Longhorn
 kubectl label nodes <node-name> node.longhorn.io/create-default-disk=true
 
-# Deploy Longhorn
-kubectl apply -f storage/longhorn.yaml
+# Check existing storage after installing Longhorn with its official installer
+kubectl get storageclass longhorn
+kubectl get csidriver driver.longhorn.io
 ```
 
 ## Monitoring Setup

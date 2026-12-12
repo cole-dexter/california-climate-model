@@ -9,9 +9,8 @@ set -e
 # Script configuration
 SCRIPT_VERSION="1.0.0"
 SCRIPT_NAME="California Climate Model Installer"
-GITHUB_REPO="https://github.com/coled/california-climate-model.git"
+GITHUB_REPO="https://github.com/cole-dexter/california-climate-model.git"
 K3S_VERSION="v1.28.5+k3s1"
-LONGHORN_VERSION="v1.5.3"
 METALLB_VERSION="v0.13.12"
 
 # Colors for output
@@ -265,52 +264,9 @@ build_docker_image() {
         exit 1
     fi
     
-    # Build image
-    log_info "Building Docker image..."
-    docker build -t california-climate-model:latest .
-    
-    # Tag for k3s
-    docker tag california-climate-model:latest localhost:5000/california-climate-model:latest
-    
-    # Import into k3s
-    log_info "Importing image into k3s..."
-    sudo k3s ctr images import <(docker save california-climate-model:latest)
-    
-    log_success "Docker image built and imported successfully"
-}
-
-# Deploy Longhorn storage
-deploy_longhorn() {
-    log_header "Deploying Longhorn storage..."
-    
-    # Apply Longhorn manifests
-    log_info "Applying Longhorn manifests..."
-    sudo k3s kubectl apply -f proxmox/storage/longhorn.yaml
-    
-    # Wait for Longhorn to be ready
-    log_info "Waiting for Longhorn to be ready..."
-    sudo k3s kubectl wait --for=condition=available --timeout=300s deployment/longhorn-manager -n longhorn-system || {
-        log_warning "Longhorn deployment timeout, continuing..."
-    }
-    
-    log_success "Longhorn deployed successfully"
-}
-
-# Deploy MetalLB
-deploy_metallb() {
-    log_header "Deploying MetalLB load balancer..."
-    
-    # Apply MetalLB manifests
-    log_info "Applying MetalLB manifests..."
-    sudo k3s kubectl apply -f proxmox/networking/metallb.yaml
-    
-    # Wait for MetalLB to be ready
-    log_info "Waiting for MetalLB to be ready..."
-    sudo k3s kubectl wait --for=condition=available --timeout=300s deployment/metallb-controller -n metallb-system || {
-        log_warning "MetalLB deployment timeout, continuing..."
-    }
-    
-    log_success "MetalLB deployed successfully"
+    source ./proxmox/application-image.sh
+    build_local_image
+    log_success "Docker image built and imported on this node"
 }
 
 # Deploy application
@@ -435,7 +391,7 @@ print_access_info() {
     echo "Grafana: http://$cluster_ip:3000"
     echo "Prometheus: http://$cluster_ip:9090"
     echo "Flower: http://$cluster_ip:5555"
-    echo "Longhorn UI: http://$cluster_ip:8080"
+    echo "Longhorn UI: sudo k3s kubectl port-forward svc/longhorn-frontend 8080:80 -n longhorn-system"
     
     echo ""
     echo -e "${BLUE}=== Health Checks ===${NC}"
@@ -497,14 +453,6 @@ main() {
     
     # Build Docker image
     build_docker_image
-    echo ""
-    
-    # Deploy Longhorn
-    deploy_longhorn
-    echo ""
-    
-    # Deploy MetalLB
-    deploy_metallb
     echo ""
     
     # Deploy application

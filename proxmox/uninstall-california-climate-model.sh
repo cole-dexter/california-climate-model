@@ -55,8 +55,7 @@ confirm_uninstall() {
     echo ""
     echo "The following will be removed:"
     echo "  - California Climate Model application"
-    echo "  - All persistent volumes and data"
-    echo "  - Longhorn storage system"
+    echo "  - Application volume claims and data"
     echo "  - MetalLB load balancer"
     echo "  - Monitoring stack (Prometheus, Grafana)"
     echo "  - All related Kubernetes resources"
@@ -94,7 +93,7 @@ remove_application() {
         if [[ -f "proxmox/undeploy-proxmox.sh" ]]; then
             log_info "Running undeploy script..."
             chmod +x proxmox/undeploy-proxmox.sh
-            ./proxmox/undeploy-proxmox.sh
+            CCM_LOCAL_K3S=1 ./proxmox/undeploy-proxmox.sh
         else
             log_warning "Undeploy script not found, manually removing resources..."
             
@@ -107,19 +106,6 @@ remove_application() {
     fi
     
     log_success "Application removed"
-}
-
-# Remove Longhorn storage
-remove_longhorn() {
-    log_header "Removing Longhorn storage system..."
-    
-    # Remove Longhorn namespace (this will remove all Longhorn resources)
-    sudo k3s kubectl delete namespace longhorn-system --ignore-not-found=true
-    
-    # Remove Longhorn CRDs
-    sudo k3s kubectl delete crd --all --selector=app=longhorn --ignore-not-found=true
-    
-    log_success "Longhorn removed"
 }
 
 # Remove MetalLB
@@ -161,6 +147,7 @@ cleanup_docker_images() {
     log_header "Cleaning up Docker images..."
     
     # Remove California Climate Model images
+    docker rmi ghcr.io/cole-dexter/california-climate-model:latest 2>/dev/null || true
     docker rmi california-climate-model:latest 2>/dev/null || true
     docker rmi localhost:5000/california-climate-model:latest 2>/dev/null || true
     
@@ -175,7 +162,7 @@ cleanup_k3s_images() {
     log_header "Cleaning up k3s images..."
     
     # List and remove unused images
-    sudo k3s ctr images list | grep -E "(california-climate-model|longhorn|metallb)" | while read -r image; do
+    sudo k3s ctr images list | grep -E "(california-climate-model|metallb)" | while read -r image; do
         sudo k3s ctr images rm "$image" 2>/dev/null || true
     done
     
@@ -205,8 +192,7 @@ print_completion() {
     echo ""
     echo "The following have been removed:"
     echo "  ✓ California Climate Model application"
-    echo "  ✓ All persistent volumes and data"
-    echo "  ✓ Longhorn storage system"
+    echo "  ✓ Application volume claims and data"
     echo "  ✓ MetalLB load balancer"
     echo "  ✓ Monitoring stack"
     echo "  ✓ Project directory"
@@ -236,8 +222,6 @@ main() {
     remove_application
     echo ""
     
-    remove_longhorn
-    echo ""
     
     remove_metallb
     echo ""

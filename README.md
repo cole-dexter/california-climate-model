@@ -5,15 +5,28 @@ Explore California weather, county climate history, hourly hazards and wildfire 
 [![CI](https://github.com/cole-dexter/california-climate-model/actions/workflows/ci.yml/badge.svg)](https://github.com/cole-dexter/california-climate-model/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## Observatory 3.0
+## Observatory 3.5
+
+[Get started](#quick-start) · [What changed and how to upgrade](docs/upgrade-3.5.md) · [Reproduce the validation](docs/upgrade-3.5.md#reproduce-the-results) · [Performance](docs/grid-physics.md#reproduce-offline)
+
+**Evidence** puts model errors beside the observations. Step through six [time-stamped fire maps](docs/perimeter-validation.md), compare modeled and mapped growth at the same scale, and highlight cells where the boundary matters. The last Woolsey comparison improved from 29.2% to 37.1% overlap with experimental physics. The two earlier comparisons got worse, and the Camp Fire remained badly underestimated. The default solver is unchanged.
+
+![Woolsey Fire at the third map update, with the mapped edge over the experimental two-dimensional footprint](docs/screenshots/dashboard_progression.png)
+
+- Explore [discovery probability errors](docs/calibration.md) by station and month. The regional adjustment lowered Brier score by 6.5% but overpredicted report frequency by 3.79 percentage points.
+- Check [wind and rain corrections](docs/hazard-evidence.md), [nearby weather stations and satellite detections](docs/field-observations.md), and source freshness. Corrections remain experimental.
+- Rotate the [3D terrain view](docs/terrain.md), examine elevations, fuels and coverage, and follow the selected hour’s wind. The wind animation uses the selected point’s weather.
+- Try [adaptive spacing, incremental updates, changing fuel moisture, local wind adjustments and ember travel](docs/grid-physics.md) under **Model settings → 2D**. Python supports all settings. The optional Rust 0.4.0 kernel accelerates spread calculations.
+
+![Camp Fire replay terrain with surface elevation, atmospheric conditions and input coverage](docs/screenshots/dashboard_terrain.png)
+
+### Workstation
 
 Select a location on **Map**, then open **Workstation**. Choose a weather source, adjust the timeline and experiment with fuels, ignitions or terrain. Save a run, change one assumption and compare the two results. The workstation links the selected hour to the hazard outlook and the location to its county climate history.
 
-[Get started](#quick-start) · [Upgrade guide and roadmap](docs/upgrade-3.0.md) · [Validation methods](docs/report-timing.md) · [Python and Rust performance](docs/performance.md)
-
 ![Workstation comparing October baseline weather with Diablo winds in Butte County](docs/screenshots/dashboard_workstation.png)
 
-**Save run** keeps up to 12 named comparisons in the current browser. **Export study** downloads a JSON record with the selected time, weather series, settings, county data, hazard inputs and outputs, and modeled fire geometry where applicable. Reopening a run recalculates its inputs. Live data can change.
+**Save run** keeps up to 12 named comparisons in the current browser. **Export study** downloads a JSON record with the selected time, weather series, settings, county data, hazard inputs and outputs, and modeled fire geometry where applicable. Use [Import study](docs/study-import.md) to read stored results offline or rerun the model using the stored weather. Reopening a saved run recalculates its inputs. Live data can change.
 
 ### Maps and hazards
 
@@ -92,7 +105,7 @@ python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000
 
 Open the [Observatory](http://localhost:8000/dashboard), [API reference](http://localhost:8000/docs) or [Prometheus metrics](http://localhost:8000/metrics/). The map requires WebGL 2. External tiles and current feeds need network access. County history, scenario calculations, event reconstructions and bundled perimeters work locally.
 
-**Upgrading an existing installation** requires reinstalling the Python dependencies and rebuilding the frontend. The server adds one table for prospective forecasts at startup. See the [upgrade notes](docs/upgrade-3.0.md). If you have the optional Rust extension, install version 0.3.0 with the steps below to enable the new kernels. Before rebuilding Docker images, configure the two credentials described below.
+**Upgrading an existing installation** requires reinstalling the Python dependencies and rebuilding the frontend. Version 3.5 reuses the 3.0 database schema. See the [upgrade notes](docs/upgrade-3.5.md) and [optional deployment settings](docs/deployment-3.5.md). If you have the optional Rust extension, install version 0.4.0 with the steps below to enable the new kernels. Before rebuilding Docker images, configure the two credentials described below.
 
 
 ### 2. Command-Line Interface
@@ -155,7 +168,7 @@ Check the active engine at [API status](http://localhost:8000/api/v1/status). Se
   ```bash
   pip install maturin
   maturin build --release --manifest-path rust_core/Cargo.toml -i python3
-  pip install --force-reinstall rust_core/target/wheels/ca_climate_core-0.3.0-*.whl
+  pip install --force-reinstall rust_core/target/wheels/ca_climate_core-0.4.0-*.whl
   ```
 - **Standard Kubernetes** requires [cluster secrets](k8s/README.md) before running `bash k8s/deploy.sh`.
 - **Proxmox k3s**: See [`proxmox/INSTALLATION_GUIDE.md`](proxmox/INSTALLATION_GUIDE.md) and [`proxmox/README.md`](proxmox/README.md).
@@ -193,6 +206,14 @@ Check the active engine at [API status](http://localhost:8000/api/v1/status). Se
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
+| `GET` | `/api/v1/terrain/{latitude}/{longitude}?year=2025` | Elevation, fuels and coverage for the 3D terrain scene |
+| `GET` | `/api/v1/field-observations?latitude=34.14&longitude=-118.80` | RAWS, SNOTEL and VIIRS near the selected point |
+| `GET` | `/api/v1/hazard-evidence/sources?latitude=34.14&longitude=-118.80` | Weather, gauge, watershed, smoke and burn evidence |
+| `GET` | `/api/v1/hazard-evidence/forecast-skill` | Paired wind and precipitation corrections |
+| `GET` | `/api/v1/validation/calibration` | Regional discovery adjustment, uncertainty and reporting checks |
+| `GET` | `/api/v1/validation/perimeters` | Paired overlap, cell probabilities and arrival comparisons |
+| `GET` | `/api/v1/validation/perimeters/{event_id}` | Matched GeoJSON footprints and mapping sensitivity band |
+| `GET` | `/api/v1/validation/candidate-checks` | Review criteria and per-incident scores |
 | `GET` | `/api/v1/validation/report-timing` | Published CAL FIRE updates and paired growth scores |
 | `GET` | `/api/v1/validation/resolution` | Fixed-domain replay areas and footprint overlap |
 | `GET` | `/api/v1/validation/resolution/{event_id}?terrain=mapped&cell_size_m=40` | Hourly GeoJSON at 40 m or 120 m |
