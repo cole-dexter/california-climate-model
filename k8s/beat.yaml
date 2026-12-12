@@ -30,6 +30,11 @@ spec:
             configMapKeyRef:
               name: climate-model-config
               key: DATABASE_URL
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: climate-model-secrets
+              key: postgres-password
         - name: CELERY_BROKER_URL
           valueFrom:
             configMapKeyRef:

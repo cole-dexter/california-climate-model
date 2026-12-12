@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from typing import Dict, Any, List
 
 from .models import GeographicPoint, AtmosphericConditions
+from .observatory import PACIFIC, location, weather_values
 from ..fire_risk.fire_indices import evaluate_fire_weather_indices, calculate_rothermel_spread
 
 
@@ -159,13 +160,18 @@ def run_historical_replay(event_id: str) -> Dict[str, Any]:
 
     ev = HISTORICAL_EVENTS[event_id]
     pt = GeographicPoint(ev["latitude"], ev["longitude"], ev["elevation_m"])
-    start_dt = datetime.fromisoformat(ev["start_iso"])
+    start_dt = datetime.fromisoformat(ev["start_iso"]).replace(tzinfo=PACIFIC)
+    site = location(pt)
+    # The event series supplies the weather independent of modeled climate zones.
+    site.pop("climate_zone")
+    site["vegetation_type"] = ev["vegetation_type"]
 
     timeline: List[Dict[str, Any]] = []
     peak_fwi = 0.0
     peak_ffwi = 0.0
     peak_intensity = 0.0
     red_flag_hours = 0
+    rain = 0.0
 
     for step in ev["hourly_weather"]:
         ts = start_dt + timedelta(hours=step["hour"])
@@ -180,14 +186,21 @@ def run_historical_replay(event_id: str) -> Dict[str, Any]:
             visibility=2.5 if step["precip"] > 5 else 18.0,
             uv_index=2.0 if step["precip"] > 0 else 6.0,
         )
-        indices = evaluate_fire_weather_indices(cond, month=ts.month, days_since_rain=ev["days_since_rain"])
+        # All replay sequences are shorter than one day. Count the rain that
+        # actually fell in this reconstruction, including the selected hour.
+        rain += cond.precipitation
+        indices = evaluate_fire_weather_indices(
+            cond, month=ts.month, days_since_rain=ev["days_since_rain"], rain_24h_mm=rain,
+        )
         spread = calculate_rothermel_spread(
             pt,
             cond,
             vegetation_type=ev["vegetation_type"],
             fuel_moisture_pct=max(3.0, min(28.0, 2.5 + 0.16 * step["rh"])),
-            slope_deg=16.0,
+            slope_deg=site["slope_deg"],
             time_hours=1.0,
+            days_since_rain=ev["days_since_rain"],
+            month=ts.month,
         )
 
         peak_fwi = max(peak_fwi, indices.fwi)
@@ -199,13 +212,13 @@ def run_historical_replay(event_id: str) -> Dict[str, Any]:
         timeline.append({
             "hour": step["hour"],
             "timestamp": ts.isoformat(),
-            "temperature_c": cond.temperature,
-            "humidity_pct": cond.humidity,
-            "wind_speed_ms": cond.wind_speed,
-            "wind_direction_deg": cond.wind_direction,
-            "precipitation_mm_hr": cond.precipitation,
-            "vpd_kpa": round(cond.vpd_kpa, 3),
-            "weather_condition": cond.weather_condition.value,
+            **weather_values(cond),
+            "critical_fire_weather": indices.red_flag_warning,
+            "days_since_rain": ev["days_since_rain"],
+            "rain_24h_mm": round(rain, 2),
+            "ffmc": indices.ffmc,
+            "dmc": indices.dmc,
+            "dc": indices.dc,
             "fwi": indices.fwi,
             "fosberg_ffwi": indices.fosberg_ffwi,
             "hdw_index": indices.hdw_index,
@@ -219,11 +232,9 @@ def run_historical_replay(event_id: str) -> Dict[str, Any]:
         "event_id": ev["id"],
         "name": ev["name"],
         "date": ev["date"],
-        "location": {
-            "latitude": ev["latitude"],
-            "longitude": ev["longitude"],
-            "elevation_m": ev["elevation_m"],
-        },
+        "status": "historical",
+        "source": "Historical event reconstruction",
+        "location": site,
         "documented_outcome": ev["documented_outcome"],
         "model_summary": {
             "hours_replayed": len(timeline),

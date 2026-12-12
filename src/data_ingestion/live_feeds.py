@@ -11,8 +11,11 @@ Data sources (all free, public, unauthenticated):
   - Real high-resolution terrain elevation with automatic analytical DEM fallback
 """
 
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
+from math import isfinite
 from typing import Dict, Any, List, Optional
+from zoneinfo import ZoneInfo
 import httpx
 
 from ..climate.models import AtmosphericConditions
@@ -28,6 +31,35 @@ NIFC_WFIGS_URL = (
     "WFIGS_Incident_Locations_Current/FeatureServer/0/query"
 )
 USGS_EPQS_URL = "https://epqs.nationalmap.gov/v1/json"
+PACIFIC = ZoneInfo("America/Los_Angeles")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _timestamp(value: str, default_zone=timezone.utc) -> datetime:
+    stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return stamp if stamp.tzinfo else stamp.replace(tzinfo=default_zone)
+
+
+def _current_time(value: str, default_zone=timezone.utc) -> datetime:
+    """Reject stale, future or missing data instead of using retrieval time."""
+    stamp = _timestamp(value, default_zone)
+    if not -timedelta(minutes=15) <= _now() - stamp <= timedelta(hours=3):
+        raise ValueError("Observation outside the current data window")
+    return stamp
+
+
+def _number(value: Any, low: float = -float("inf"), high: float = float("inf")) -> float:
+    value = float(value)
+    if not isfinite(value) or not low <= value <= high:
+        raise ValueError("Reading outside physical bounds")
+    return value
+
+
+def _optional(value: Any, digits: int = 1) -> Optional[float]:
+    return None if value is None or value == "" else round(_number(value), digits)
 
 
 def _nws_headers() -> Dict[str, str]:
@@ -59,30 +91,23 @@ def fetch_nws_station_observation(
         coords = data.get("geometry", {}).get("coordinates", [None, None])
 
         temp_c = _val(props.get("temperature"))
-        if temp_c is None:
-            return None
-
         rh = _val(props.get("relativeHumidity"))
-        if rh is None:
-            rh = 50.0
-
-        # NWS windSpeed is typically km/h (unitCode wmoUnit:km_h-1) or m/s
-        wind_raw = _val(props.get("windSpeed")) or 0.0
-        wind_unit = (props.get("windSpeed") or {}).get("unitCode", "")
+        wind_raw = _val(props.get("windSpeed"))
+        wind_dir = _val(props.get("windDirection"))
+        pressure_pa = _val(props.get("barometricPressure")) or _val(props.get("seaLevelPressure"))
+        precip_m = _val(props.get("precipitationLastHour"))
+        if any(v is None for v in (temp_c, rh, wind_raw, wind_dir, pressure_pa)):
+            return None
+        wind_unit = props["windSpeed"].get("unitCode", "")
         wind_ms = wind_raw / 3.6 if "km_h" in wind_unit else wind_raw
-
-        wind_dir = _val(props.get("windDirection")) or 0.0
-        pressure_pa = _val(props.get("barometricPressure")) or _val(props.get("seaLevelPressure")) or 101325.0
         pressure_hpa = pressure_pa / 100.0 if pressure_pa > 2000.0 else pressure_pa
-
         vis_m = _val(props.get("visibility"))
         visibility_km = (vis_m / 1000.0) if vis_m is not None else 16.0
-
-        precip_m = _val(props.get("precipitationLastHour"))
-        precip_mm = (precip_m * 1000.0) if precip_m is not None else 0.0
-
-        elev_m = _val(props.get("elevation")) or 0.0
-        obs_time_str = props.get("timestamp") or datetime.utcnow().isoformat()
+        precip_mm = precip_m
+        if precip_m is not None and props["precipitationLastHour"].get("unitCode") == "wmoUnit:m":
+            precip_mm = precip_m * 1000
+        elev_m = _val(props.get("elevation"))
+        obs_time_str = _current_time(props["timestamp"]).isoformat()
 
         conditions = AtmosphericConditions(
             temperature=round(float(temp_c), 2),
@@ -90,7 +115,8 @@ def fetch_nws_station_observation(
             pressure=round(float(pressure_hpa), 2),
             wind_speed=round(float(wind_ms), 2),
             wind_direction=round(float(wind_dir), 1),
-            precipitation=round(float(max(0.0, precip_mm)), 2),
+            # Partial records can show temperature and wind but cannot update FWI.
+            precipitation=round(max(0.0, precip_mm or 0.0), 2),
             cloud_cover=25.0,
             visibility=round(float(max(0.1, visibility_km)), 2),
             uv_index=5.0,
@@ -100,9 +126,11 @@ def fetch_nws_station_observation(
             "station_id": station_id.upper(),
             "observed_at": obs_time_str,
             "source": "noaa_nws",
+            "status": "live" if precip_mm is not None else "partial",
+            "precipitation_mm_hr": _optional(precip_mm, 2),
             "latitude": coords[1],
             "longitude": coords[0],
-            "elevation_m": round(float(elev_m), 1),
+            "elevation_m": _optional(elev_m),
             "text_description": props.get("textDescription") or "",
             "conditions": conditions,
         }
@@ -117,41 +145,59 @@ def fetch_nws_station_observation(
 
 def fetch_nws_california_alerts(
     timeout: Optional[float] = None,
+    *,
+    latitude: Optional[float] = None,
+    longitude: Optional[float] = None,
 ) -> Dict[str, Any]:
     """
     Fetch active National Weather Service alerts for California
     (Red Flag Warnings, Heat Advisories, High Wind Warnings, Flood Watches, etc.).
     """
     url = f"{NWS_BASE}/alerts/active"
+    if (latitude is None) != (longitude is None):
+        raise ValueError("Specify latitude and longitude together")
+    # NWS performs the geographic match, including zone-based warnings with no polygon.
+    params = {"area": "CA"} if latitude is None else {"point": f"{latitude:.4f},{longitude:.4f}"}
     try:
         resp = httpx.get(
             url,
-            params={"area": "CA"},
+            params=params,
             headers=_nws_headers(),
             timeout=timeout or config.live_data_timeout_seconds,
             follow_redirects=True,
         )
         resp.raise_for_status()
         payload = resp.json()
-        features = payload.get("features", [])
+        features = payload["features"]
 
         alerts: List[Dict[str, Any]] = []
         red_flag_count = 0
+        now = _now()
         for feat in features:
-            props = feat.get("properties", {})
-            event = props.get("event", "")
-            if "red flag" in event.lower():
+            props = feat["properties"]
+            event = props["event"]
+            if props["status"] != "Actual" or props.get("messageType") in ("Cancel", "Error", "Ack"):
+                continue
+            start = _timestamp(props.get("onset") or props["effective"])
+            end = _timestamp(props["expires"])
+            if props.get("ends"):
+                end = min(end, _timestamp(props["ends"]))
+            if not start <= now < end:
+                continue
+            if event == "Red Flag Warning":
                 red_flag_count += 1
             alerts.append({
                 "id": props.get("id"),
                 "event": event,
+                "issuer": props.get("senderName") or "National Weather Service",
+                "url": f"https://api.weather.gov/alerts/{props['id']}" if props.get("id") else url,
                 "severity": props.get("severity"),
                 "certainty": props.get("certainty"),
                 "urgency": props.get("urgency"),
                 "headline": props.get("headline"),
                 "area_desc": props.get("areaDesc"),
-                "onset": props.get("onset"),
-                "expires": props.get("expires"),
+                "onset": start.isoformat(),
+                "expires": end.isoformat(),
                 "geometry": feat.get("geometry"),
             })
 
@@ -160,7 +206,7 @@ def fetch_nws_california_alerts(
             "source": "NOAA National Weather Service (api.weather.gov)",
             "total_alerts": len(alerts),
             "red_flag_warnings": red_flag_count,
-            "fetched_at": datetime.utcnow().isoformat(),
+            "fetched_at": _now().isoformat(),
             "alerts": alerts,
         }
     except Exception as exc:
@@ -169,9 +215,9 @@ def fetch_nws_california_alerts(
             "status": "unavailable",
             "source": "NOAA National Weather Service (api.weather.gov)",
             "error": str(exc),
-            "total_alerts": 0,
-            "red_flag_warnings": 0,
-            "fetched_at": datetime.utcnow().isoformat(),
+            "total_alerts": None,
+            "red_flag_warnings": None,
+            "fetched_at": _now().isoformat(),
             "alerts": [],
         }
 
@@ -184,14 +230,14 @@ def fetch_nifc_active_california_wildfires(
     WFIGS ArcGIS REST service (no API key required).
     """
     params = {
-        "where": "POOState='US-CA' AND IncidentTypeCategory='WF'",
+        "where": "POOState='US-CA' AND IncidentTypeCategory='WF' AND ActiveFireCandidate=1 AND FireOutDateTime IS NULL",
         "outFields": (
-            "IncidentName,DailyAcres,PercentContained,FireCause,POOCounty,"
+            "IncidentName,IncidentSize,PercentContained,FireCause,POOCounty,"
             "InitialLatitude,InitialLongitude,FireDiscoveryDateTime"
         ),
         "returnGeometry": "true",
         "f": "json",
-        "resultRecordCount": 100,
+        "outSR": 4326,
     }
     try:
         resp = httpx.get(
@@ -202,8 +248,9 @@ def fetch_nifc_active_california_wildfires(
         )
         resp.raise_for_status()
         payload = resp.json()
-        features = payload.get("features", [])
-
+        if payload.get("error") or payload.get("exceededTransferLimit"):
+            raise ValueError("NIFC returned an error or an incomplete result")
+        features = payload["features"]
         incidents: List[Dict[str, Any]] = []
         for feat in features:
             attrs = feat.get("attributes", {})
@@ -211,11 +258,11 @@ def fetch_nifc_active_california_wildfires(
             lat = attrs.get("InitialLatitude") or geom.get("y")
             lon = attrs.get("InitialLongitude") or geom.get("x")
             if lat is None or lon is None:
-                continue
+                raise ValueError("Missing NIFC incident coordinates")
             incidents.append({
                 "name": attrs.get("IncidentName") or "Unnamed Incident",
                 "county": attrs.get("POOCounty"),
-                "acres": attrs.get("DailyAcres") or 0.0,
+                "acres": _optional(attrs.get("IncidentSize")),
                 "percent_contained": attrs.get("PercentContained"),
                 "cause": attrs.get("FireCause"),
                 "latitude": round(float(lat), 5),
@@ -227,7 +274,7 @@ def fetch_nifc_active_california_wildfires(
             "status": "live",
             "source": "NIFC WFIGS Public ArcGIS Feed",
             "active_incidents": len(incidents),
-            "fetched_at": datetime.utcnow().isoformat(),
+            "fetched_at": _now().isoformat(),
             "incidents": incidents,
         }
     except Exception as exc:
@@ -236,8 +283,8 @@ def fetch_nifc_active_california_wildfires(
             "status": "unavailable",
             "source": "NIFC WFIGS Public ArcGIS Feed",
             "error": str(exc),
-            "active_incidents": 0,
-            "fetched_at": datetime.utcnow().isoformat(),
+            "active_incidents": None,
+            "fetched_at": _now().isoformat(),
             "incidents": [],
         }
 
@@ -284,7 +331,7 @@ def _val(measurement: Optional[Dict[str, Any]]) -> Optional[float]:
     if not isinstance(measurement, dict):
         return None
     v = measurement.get("value")
-    return float(v) if v is not None else None
+    return _number(v) if v is not None else None
 
 
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
@@ -306,162 +353,221 @@ def _aqi_category(aqi: float) -> str:
     return "Hazardous"
 
 
+def _weather_product(
+    latitude: float,
+    longitude: float,
+    hours: List[tuple[datetime, AtmosphericConditions]],
+    current_index: int,
+    *,
+    live: bool,
+) -> Dict[str, Any]:
+    """Use the same hourly series for current, rolling 24-hour and daily estimates."""
+    from ..fire_risk.fire_indices import evaluate_fire_weather_indices
+
+    stamp, current = hours[current_index]
+    by_day: Dict[date, List[AtmosphericConditions]] = {}
+    for timestamp, conditions in hours:
+        by_day.setdefault(timestamp.date(), []).append(conditions)
+
+    # Spin up the moisture codes over ten complete local days. Do not use today's
+    # forecast rain in the current estimate or advance the daily codes every hour.
+    previous = None
+    dry_days = 0
+    outlook = []
+    for offset in range(-10, 7):
+        day = stamp.date() + timedelta(days=offset)
+        records = by_day[day]
+        if len(records) not in (23, 24, 25):  # Pacific daylight-saving transitions
+            raise ValueError("Incomplete forecast day")
+        rain = sum(c.precipitation for c in records)
+        peak = max(c.temperature for c in records)
+        rh = min(c.humidity for c in records)
+        wind = max(c.wind_speed for c in records)
+        daily = AtmosphericConditions(
+            temperature=peak, humidity=rh, wind_speed=wind, precipitation=rain / 24,
+            pressure=records[0].pressure, wind_direction=records[0].wind_direction,
+            cloud_cover=records[0].cloud_cover, visibility=records[0].visibility, uv_index=records[0].uv_index,
+        )
+        dry_days = 0 if rain >= 0.5 else dry_days + 1
+        previous = evaluate_fire_weather_indices(
+            daily, month=day.month, days_since_rain=dry_days, previous=previous, rain_24h_mm=rain,
+        )
+        if offset >= 0:
+            outlook.append({
+                "date": day.isoformat(),
+                "temp_max_c": round(peak, 1),
+                "rh_min_pct": round(rh, 1),
+                "wind_max_ms": round(wind, 1),
+                "precip_mm": round(rain, 1),
+                "fwi": round(previous.fwi, 1),
+                "ffwi": round(previous.fosberg_ffwi, 1),
+                "ffmc": previous.ffmc,
+                "dmc": previous.dmc,
+                "dc": previous.dc,
+                "days_since_rain": dry_days,
+                "critical_fire_weather": previous.red_flag_warning,
+            })
+
+    # Advance each estimate from the corresponding hour 24 elapsed hours earlier.
+    # Summing separate windows avoids counting yesterday's rain twice.
+    hourly_indices = []
+    last_rain = 0
+    timeline = []
+    for i in range(current_index + (25 if live else 1)):
+        dt, cond = hours[i]
+        if cond.precipitation >= 0.2:
+            last_rain = i
+        dry_days = (i - last_rain) // 24
+        rain = sum(c.precipitation for _, c in hours[max(0, i - 23):i + 1])
+        idx = evaluate_fire_weather_indices(
+            cond, month=dt.month, days_since_rain=dry_days,
+            previous=hourly_indices[i - 24] if i >= 24 else None, rain_24h_mm=rain,
+        )
+        hourly_indices.append(idx)
+        if i < current_index:
+            continue
+        timeline.append({
+            "hour": i - current_index,
+            "timestamp": dt.isoformat(),
+            "temperature_c": cond.temperature,
+            "humidity_pct": cond.humidity,
+            "pressure_hpa": cond.pressure,
+            "wind_speed_ms": cond.wind_speed,
+            "wind_direction_deg": cond.wind_direction,
+            "precipitation_mm_hr": cond.precipitation,
+            "rain_24h_mm": round(rain, 2),
+            "days_since_rain": dry_days,
+            "ffmc": idx.ffmc,
+            "dmc": idx.dmc,
+            "dc": idx.dc,
+            "weather_condition": cond.weather_condition.value,
+            "cloud_cover_pct": cond.cloud_cover,
+            "vpd_kpa": idx.vpd_kpa,
+            "fwi": idx.fwi,
+            "fosberg_ffwi": idx.fosberg_ffwi,
+            "critical_fire_weather": idx.red_flag_warning,
+        })
+    point = timeline[0]
+    return {
+        "status": "live" if live else "fallback",
+        "source": "Open-Meteo hourly forecast" if live else "CaliforniaWeatherEngine (offline simulation)",
+        "latitude": latitude,
+        "longitude": longitude,
+        "fetched_at": _now().isoformat(),
+        "observed_at": stamp.isoformat() if live else None,
+        "current": {
+            "timestamp": stamp.isoformat(),
+            "hour": stamp.hour,
+            "temperature": current.temperature,
+            "humidity": current.humidity,
+            "pressure": current.pressure,
+            "wind_speed": current.wind_speed,
+            "wind_direction": current.wind_direction,
+            "precipitation": current.precipitation,
+            "cloud_cover": current.cloud_cover,
+            "vpd_kpa": point["vpd_kpa"],
+            "fwi": point["fwi"],
+            "fosberg_ffwi": point["fosberg_ffwi"],
+            "critical_fire_weather": point["critical_fire_weather"],
+            "days_since_rain": point["days_since_rain"],
+            "ffmc": point["ffmc"],
+            "dmc": point["dmc"],
+            "dc": point["dc"],
+        },
+        "timeline": timeline if live else [],
+        "outlook_7d": outlook,
+    }
+
+
+@lru_cache(maxsize=64)
+def _live_weather(latitude: float, longitude: float, timeout: float, minute: int) -> Dict[str, Any]:
+    """Only successful provider responses are cached, for at most one minute."""
+    response = httpx.get(
+        OPEN_METEO_FORECAST_URL,
+        params={
+            "latitude": round(latitude, 4),
+            "longitude": round(longitude, 4),
+            "hourly": (
+                "temperature_2m,relative_humidity_2m,surface_pressure,wind_speed_10m,"
+                "wind_direction_10m,precipitation,cloud_cover,uv_index"
+            ),
+            "wind_speed_unit": "ms",
+            "past_days": 11,
+            "forecast_days": 8,
+            # UTC input preserves both occurrences of 01:00 when daylight saving ends.
+            "timezone": "GMT",
+        },
+        timeout=timeout,
+        follow_redirects=True,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    hourly = payload["hourly"]
+    current = _now().replace(minute=0, second=0, microsecond=0)
+    stamps = [_timestamp(s) for s in hourly["time"]]
+    current_index = first_forecast = stamps.index(current)
+    today = current.astimezone(PACIFIC).date()
+    if any(b - a != timedelta(hours=1) for a, b in zip(stamps, stamps[1:])):
+        raise ValueError("Nonconsecutive hourly forecast times")
+    hours = []
+    for n, stamp in enumerate(stamps):
+        day_offset = (stamp.astimezone(PACIFIC).date() - today).days
+        if day_offset < -10:
+            current_index -= 1
+            continue
+        if day_offset > 6:
+            continue
+        cond = AtmosphericConditions(
+            temperature=_number(hourly["temperature_2m"][n], -100, 70),
+            humidity=_number(hourly["relative_humidity_2m"][n], 0, 100),
+            pressure=_number(hourly["surface_pressure"][n], 300, 1200),
+            wind_speed=_number(hourly["wind_speed_10m"][n], 0, 150),
+            wind_direction=_number(hourly["wind_direction_10m"][n], 0, 360),
+            precipitation=_number(hourly["precipitation"][n], 0, 500),
+            cloud_cover=_number(hourly["cloud_cover"][n], 0, 100),
+            visibility=18.0, uv_index=6.0,  # unused by the fire indices
+        )
+        hours.append((stamp.astimezone(PACIFIC), cond))
+    report = _weather_product(latitude, longitude, hours, current_index, live=True)
+    report["location"] = {"latitude": latitude, "longitude": longitude}
+    elevation = _optional(payload.get("elevation"))
+    if elevation is not None:
+        report["location"]["elevation_m"] = elevation
+    # Preserve missing UV as null. The ellipse can use real solar drying when
+    # provided, including zero at night, without exposing a placeholder reading.
+    uv = hourly.get("uv_index") or []
+    for i, frame in enumerate(report["timeline"], start=first_forecast):
+        frame["uv_index"] = _optional(uv[i], 2) if i < len(uv) else None
+    return report
+
+
 def fetch_open_meteo_point_weather(
     latitude: float,
     longitude: float,
     timeout: Optional[float] = None,
 ) -> Dict[str, Any]:
-    """
-    Fetch free, zero-key real-time weather (HRRR/GFS blend) and 7-day daily
-    fire-weather outlook for any California coordinate from Open-Meteo,
-    falling back to CaliforniaWeatherSimulationEngine when offline.
-    """
+    """Get point weather, with a separate, explicitly marked simulation when offline."""
     from ..climate.models import GeographicPoint
-    from ..climate.weather_engine import WeatherSimulationEngine
-    from ..fire_risk.fire_indices import evaluate_fire_weather_indices
-
-    now = datetime.utcnow()
-    params = {
-        "latitude": round(latitude, 4),
-        "longitude": round(longitude, 4),
-        "current": (
-            "temperature_2m,relative_humidity_2m,surface_pressure,"
-            "wind_speed_10m,wind_direction_10m,precipitation,cloud_cover"
-        ),
-        "daily": (
-            "temperature_2m_max,relative_humidity_2m_min,"
-            "wind_speed_10m_max,precipitation_sum"
-        ),
-        "wind_speed_unit": "ms",
-        "forecast_days": 7,
-        "timezone": "America/Los_Angeles",
-    }
+    from ..climate.weather_engine import WeatherSimulationEngine, forecast_hour
 
     try:
-        resp = httpx.get(
-            OPEN_METEO_FORECAST_URL,
-            params=params,
-            timeout=timeout or min(config.live_data_timeout_seconds, 6.0),
-            follow_redirects=True,
+        return _live_weather(
+            latitude, longitude, timeout or min(config.live_data_timeout_seconds, 6.0), int(_now().timestamp() // 60),
         )
-        resp.raise_for_status()
-        payload = resp.json()
-        cur = payload.get("current") or {}
-        daily = payload.get("daily") or {}
-
-        temp = float(cur.get("temperature_2m", 22.0))
-        rh = max(4.0, min(100.0, float(cur.get("relative_humidity_2m", 45.0))))
-        pres = float(cur.get("surface_pressure", 1013.25))
-        ws = float(cur.get("wind_speed_10m", 4.0))
-        wd = float(cur.get("wind_direction_10m", 270.0))
-        precip = float(cur.get("precipitation", 0.0))
-        cloud = float(cur.get("cloud_cover", 15.0))
-
-        cond = AtmosphericConditions(
-            temperature=round(temp, 2),
-            humidity=round(rh, 1),
-            pressure=round(pres, 2),
-            wind_speed=round(ws, 2),
-            wind_direction=round(wd, 1),
-            precipitation=round(precip, 2),
-            cloud_cover=round(cloud, 1),
-            visibility=18.0,
-            uv_index=6.0,
-        )
-        cur_fwi = evaluate_fire_weather_indices(cond, month=now.month, days_since_rain=18)
-
-        dates = daily.get("time") or []
-        t_maxs = daily.get("temperature_2m_max") or []
-        rh_mins = daily.get("relative_humidity_2m_min") or []
-        w_maxs = daily.get("wind_speed_10m_max") or []
-        p_sums = daily.get("precipitation_sum") or []
-
-        outlook: List[Dict[str, Any]] = []
-        for i, d_str in enumerate(dates[:7]):
-            dt = float(t_maxs[i]) if i < len(t_maxs) and t_maxs[i] is not None else temp
-            drh = float(rh_mins[i]) if i < len(rh_mins) and rh_mins[i] is not None else rh
-            dw = float(w_maxs[i]) if i < len(w_maxs) and w_maxs[i] is not None else ws
-            dp = float(p_sums[i]) if i < len(p_sums) and p_sums[i] is not None else 0.0
-            d_cond = AtmosphericConditions(
-                temperature=dt, humidity=max(5.0, drh), pressure=pres,
-                wind_speed=dw, wind_direction=wd, precipitation=dp / 24.0,
-                cloud_cover=cloud, visibility=18.0, uv_index=6.0,
-            )
-            idx = evaluate_fire_weather_indices(d_cond, month=now.month, days_since_rain=18 + i)
-            outlook.append({
-                "date": d_str,
-                "temp_max_c": round(dt, 1),
-                "rh_min_pct": round(drh, 1),
-                "wind_max_ms": round(dw, 1),
-                "precip_mm": round(dp, 1),
-                "fwi": round(idx.fwi, 1),
-                "ffwi": round(idx.fosberg_ffwi, 1),
-                "red_flag": idx.red_flag_warning,
-            })
-
-        return {
-            "status": "live",
-            "source": "Open-Meteo HRRR/GFS (zero-key)",
-            "latitude": latitude,
-            "longitude": longitude,
-            "fetched_at": now.isoformat(),
-            "current": {
-                "temperature": cond.temperature,
-                "humidity": cond.humidity,
-                "pressure": cond.pressure,
-                "wind_speed": cond.wind_speed,
-                "wind_direction": cond.wind_direction,
-                "precipitation": cond.precipitation,
-                "cloud_cover": cond.cloud_cover,
-                "vpd_kpa": round(cond.vpd_kpa, 3),
-                "fwi": cur_fwi.fwi,
-                "fosberg_ffwi": cur_fwi.fosberg_ffwi,
-                "red_flag_warning": cur_fwi.red_flag_warning,
-            },
-            "outlook_7d": outlook,
-        }
     except Exception as exc:
-        logger.logger.warning("Open-Meteo unavailable, using local physics fallback", error=str(exc))
-        engine = WeatherSimulationEngine()
-        pt = GeographicPoint(latitude, longitude, CaliforniaGeography.estimate_elevation(latitude, longitude))
-        cond = engine.simulate_weather_conditions(pt, now, scenario="baseline")
-        cur_fwi = evaluate_fire_weather_indices(cond, month=now.month, days_since_rain=18)
-        outlook = []
-        for i in range(7):
-            d_dt = now.replace(hour=14, minute=0, second=0, microsecond=0)
-            c_i = engine.simulate_weather_conditions(pt, d_dt, scenario="baseline")
-            idx = evaluate_fire_weather_indices(c_i, month=now.month, days_since_rain=18 + i)
-            outlook.append({
-                "date": f"Day +{i + 1}",
-                "temp_max_c": round(c_i.temperature, 1),
-                "rh_min_pct": round(c_i.humidity, 1),
-                "wind_max_ms": round(c_i.wind_speed, 1),
-                "precip_mm": round(c_i.precipitation * 24.0, 1),
-                "fwi": round(idx.fwi, 1),
-                "ffwi": round(idx.fosberg_ffwi, 1),
-                "red_flag": idx.red_flag_warning,
-            })
-        return {
-            "status": "fallback",
-            "source": "CaliforniaWeatherEngine (offline fallback)",
-            "latitude": latitude,
-            "longitude": longitude,
-            "fetched_at": now.isoformat(),
-            "current": {
-                "temperature": round(cond.temperature, 2),
-                "humidity": round(cond.humidity, 1),
-                "pressure": round(cond.pressure, 2),
-                "wind_speed": round(cond.wind_speed, 2),
-                "wind_direction": round(cond.wind_direction, 1),
-                "precipitation": round(cond.precipitation, 2),
-                "cloud_cover": round(cond.cloud_cover, 1),
-                "vpd_kpa": round(cond.vpd_kpa, 3),
-                "fwi": cur_fwi.fwi,
-                "fosberg_ffwi": cur_fwi.fosberg_ffwi,
-                "red_flag_warning": cur_fwi.red_flag_warning,
-            },
-            "outlook_7d": outlook,
-        }
+        logger.logger.warning("Open-Meteo unavailable, using offline simulation", error=str(exc))
+        stamp = _now().astimezone(PACIFIC).replace(minute=0, second=0, microsecond=0)
+        midnight = stamp.replace(hour=0, fold=0)
+        start = midnight - timedelta(days=10)
+        end = midnight + timedelta(days=7)
+        # Complete local calendar days can contain 23 or 25 elapsed hours.
+        duration = int((end.timestamp() - start.timestamp()) // 3600)
+        current_index = int((stamp.timestamp() - start.timestamp()) // 3600)
+        point = GeographicPoint(latitude, longitude, CaliforniaGeography.estimate_elevation(latitude, longitude))
+        model = WeatherSimulationEngine(seed=42)
+        forecast = model.generate_weather_forecast(point, start, duration_hours=duration - 1)
+        hours = [(forecast_hour(start, i), c) for i, c in enumerate(forecast.conditions)]
+        return _weather_product(latitude, longitude, hours, current_index, live=False)
 
 
 def fetch_open_meteo_air_quality(
@@ -471,14 +577,13 @@ def fetch_open_meteo_air_quality(
 ) -> Dict[str, Any]:
     """
     Fetch free, zero-key real-time PM2.5, PM10, US AQI, and wildfire smoke/dust
-    aerosols from Open-Meteo Air Quality API, with graceful offline fallback.
+    aerosols from Open-Meteo. Missing data is unavailable, never estimated.
     """
-    now = datetime.utcnow()
     params = {
         "latitude": round(latitude, 4),
         "longitude": round(longitude, 4),
         "current": "us_aqi,pm2_5,pm10,dust,aerosol_optical_depth",
-        "timezone": "America/Los_Angeles",
+        "timezone": "GMT",
     }
     try:
         resp = httpx.get(
@@ -489,38 +594,39 @@ def fetch_open_meteo_air_quality(
         )
         resp.raise_for_status()
         cur = resp.json().get("current") or {}
-        aqi = float(cur.get("us_aqi") or 32.0)
-        pm25 = float(cur.get("pm2_5") or 7.5)
-        pm10 = float(cur.get("pm10") or 14.0)
-        dust = float(cur.get("dust") or 2.0)
-        aod = float(cur.get("aerosol_optical_depth") or 0.12)
+        stamp = _current_time(cur["time"]).astimezone(PACIFIC)
+        aqi = _number(cur["us_aqi"])
+        if aqi < 0:
+            raise ValueError("Negative AQI")
         return {
             "status": "live",
-            "source": "Open-Meteo Air Quality (zero-key)",
+            "source": "Open-Meteo Air Quality",
             "latitude": latitude,
             "longitude": longitude,
-            "fetched_at": now.isoformat(),
+            "fetched_at": _now().isoformat(),
+            "observed_at": stamp.isoformat(),
             "us_aqi": round(aqi, 1),
             "category": _aqi_category(aqi),
-            "pm2_5_ug_m3": round(pm25, 1),
-            "pm10_ug_m3": round(pm10, 1),
-            "dust_ug_m3": round(dust, 1),
-            "aerosol_optical_depth": round(aod, 3),
+            "pm2_5_ug_m3": _optional(cur.get("pm2_5")),
+            "pm10_ug_m3": _optional(cur.get("pm10")),
+            "dust_ug_m3": _optional(cur.get("dust")),
+            "aerosol_optical_depth": _optional(cur.get("aerosol_optical_depth"), 3),
         }
     except Exception as exc:
         logger.logger.warning("Open-Meteo Air Quality unavailable", error=str(exc))
         return {
-            "status": "fallback",
-            "source": "Baseline California Air Quality Estimate",
+            "status": "unavailable",
+            "source": "Open-Meteo Air Quality",
             "latitude": latitude,
             "longitude": longitude,
-            "fetched_at": now.isoformat(),
-            "us_aqi": 38.0,
-            "category": "Good",
-            "pm2_5_ug_m3": 9.1,
-            "pm10_ug_m3": 16.4,
-            "dust_ug_m3": 3.2,
-            "aerosol_optical_depth": 0.14,
+            "fetched_at": _now().isoformat(),
+            "observed_at": None,
+            "us_aqi": None,
+            "category": None,
+            "pm2_5_ug_m3": None,
+            "pm10_ug_m3": None,
+            "dust_ug_m3": None,
+            "aerosol_optical_depth": None,
         }
 
 
@@ -531,7 +637,6 @@ def fetch_calfire_active_incidents(
     Fetch live California active wildfire incidents from the public CAL FIRE
     GeoJSON API (zero API key required), with graceful offline fallback.
     """
-    now = datetime.utcnow()
     try:
         resp = httpx.get(
             CALFIRE_INCIDENTS_URL,
@@ -541,22 +646,24 @@ def fetch_calfire_active_incidents(
         )
         resp.raise_for_status()
         payload = resp.json()
-        features = payload.get("features") or []
+        features = payload["features"]
         incidents: List[Dict[str, Any]] = []
         for feat in features:
             props = feat.get("properties") or {}
+            if str(props.get("IsActive", True)).lower() in ("false", "0"):
+                continue
             geom = feat.get("geometry") or {}
             coords = geom.get("coordinates") or []
             if len(coords) < 2:
-                continue
+                raise ValueError("Missing CAL FIRE incident coordinates")
             lon, lat = float(coords[0]), float(coords[1])
             if not (32.0 <= lat <= 42.5 and -125.0 <= lon <= -113.5):
                 continue
             incidents.append({
                 "name": props.get("Name") or "Unnamed CAL FIRE Incident",
                 "county": props.get("County") or "California",
-                "acres": float(props.get("AcresBurned") or 0.0),
-                "percent_contained": float(props.get("PercentContained") or 0.0),
+                "acres": _optional(props.get("AcresBurned")),
+                "percent_contained": _optional(props.get("PercentContained")),
                 "started": props.get("Started") or "",
                 "is_active": bool(props.get("IsActive", True)),
                 "latitude": round(lat, 5),
@@ -567,7 +674,7 @@ def fetch_calfire_active_incidents(
             "status": "live",
             "source": "CAL FIRE Public Incident GeoJSON",
             "active_incidents": len(incidents),
-            "fetched_at": now.isoformat(),
+            "fetched_at": _now().isoformat(),
             "incidents": incidents,
         }
     except Exception as exc:
@@ -576,7 +683,7 @@ def fetch_calfire_active_incidents(
             "status": "unavailable",
             "source": "CAL FIRE Public Incident GeoJSON",
             "error": str(exc),
-            "active_incidents": 0,
-            "fetched_at": now.isoformat(),
+            "active_incidents": None,
+            "fetched_at": _now().isoformat(),
             "incidents": [],
         }

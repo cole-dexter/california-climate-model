@@ -7,8 +7,10 @@ from typing import Dict, Any, List, Optional
 from fastapi import APIRouter, HTTPException, BackgroundTasks, Path, Query
 from pydantic import BaseModel, Field
 
-from ...climate.weather_engine import WeatherSimulationEngine
+from ...climate.weather_engine import WeatherSimulationEngine, forecast_hour
+from ...climate.observatory import PACIFIC, location, scenario_start, scenario_steps, simulated_snapshot, state_at_hour
 from ...climate.geography import CaliforniaClimateZones
+from ...climate.statewide import with_hazard_layers
 from ...climate.models import GeographicPoint, ClimateScenario
 from ...workers.climate_worker import (
     simulate_weather,
@@ -154,17 +156,29 @@ async def get_current_diagnostics(
     longitude: float = Path(..., ge=-180, le=180, description="Longitude in degrees"),
     elevation: float = Query(default=0.0, description="Elevation in meters (0 = auto California DEM)"),
     timestamp: Optional[str] = Query(default=None, description="ISO 8601 timestamp (defaults to now)"),
-    scenario: str = Query(default=ClimateScenario.BASELINE.value, description="Weather or CMIP6 scenario"),
+    scenario: ClimateScenario = Query(default=ClimateScenario.BASELINE),
+    seed: int = Query(default=42, ge=0, le=2**32 - 1),
+    month: Optional[int] = Query(default=None, ge=1, le=12),
+    hour: int = Query(default=0, ge=0, le=24),
 ) -> Dict[str, Any]:
     """
-    Get a comprehensive real-time atmospheric physics diagnostic snapshot
+    Get a simulated atmospheric physics diagnostic snapshot
     (surface weather, VPD, wet-bulb, potential temperature, LCL, solar radiation,
     FAO-56 evapotranspiration, surface heat flux, and DEM topography).
     """
     try:
-        dt = datetime.fromisoformat(timestamp) if timestamp else datetime.now()
+        if timestamp and month is not None:
+            raise ValueError("Select a timestamp or a scenario month")
+        if timestamp:
+            dt = datetime.fromisoformat(timestamp)
+        elif month is not None:
+            dt = scenario_start(month)
+        else:
+            dt = datetime.now(PACIFIC)
         point = GeographicPoint(latitude, longitude, elevation)
-        return _weather_engine.get_point_diagnostics(point, dt, scenario=scenario)
+        return _weather_engine.get_point_diagnostics(
+            point, forecast_hour(dt, hour), scenario=scenario.value, synoptic_state=state_at_hour(seed, hour),
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
@@ -178,8 +192,9 @@ async def get_weather_forecast(
     longitude: float = Path(..., ge=-180, le=180, description="Longitude in degrees"),
     elevation: float = Query(default=0.0, description="Elevation in meters (0 = auto California DEM)"),
     hours: int = Query(default=24, ge=1, le=168, description="Forecast duration in hours"),
-    scenario: str = Query(default=ClimateScenario.BASELINE.value, description="Weather or CMIP6 scenario"),
-    seed: Optional[int] = Query(default=None, description="Optional RNG seed for reproducibility"),
+    scenario: ClimateScenario = Query(default=ClimateScenario.BASELINE),
+    seed: int = Query(default=42, ge=0, le=2**32 - 1),
+    month: Optional[int] = Query(default=None, ge=1, le=12, description="Use the observatory scenario calendar"),
 ) -> Dict[str, Any]:
     """Generate an immediate, temporally coherent hourly weather forecast for any location."""
     try:
@@ -189,15 +204,18 @@ async def get_weather_forecast(
             else _weather_engine._estimate_elevation(latitude, longitude)
         )
         point = GeographicPoint(latitude, longitude, elev)
-        now = datetime.now().replace(minute=0, second=0, microsecond=0)
+        now = scenario_start(month) if month is not None else datetime.now(PACIFIC).replace(
+            minute=0, second=0, microsecond=0
+        )
         forecast = _weather_engine.generate_weather_forecast(
-            point, now, hours, timestep_hours=1, scenario=scenario, seed=seed
+            point, now, hours, timestep_hours=1, scenario=scenario.value, seed=seed
         )
 
         conditions = []
         for i, cond in enumerate(forecast.conditions):
             conditions.append({
                 "hour": i,
+                "timestamp": forecast_hour(now, i).isoformat(),
                 "temperature": round(cond.temperature, 2),
                 "humidity": round(cond.humidity, 1),
                 "pressure": round(cond.pressure, 1),
@@ -260,40 +278,67 @@ async def get_scenarios() -> Dict[str, Any]:
 
 
 @router.get("/statewide-snapshot")
-async def get_statewide_snapshot(
-    resolution: float = Query(default=0.5, ge=0.2, le=1.0, description="Grid spacing in degrees"),
-    scenario: str = Query(default=ClimateScenario.BASELINE.value, description="Weather or CMIP6 scenario"),
-    month: Optional[int] = Query(default=None, ge=1, le=12, description="Optional month override (1-12)"),
+def get_statewide_snapshot(
+    resolution: float = Query(default=0.5, ge=0.2, le=1.0, description="Simulation spacing in degrees"),
+    scenario: ClimateScenario = Query(default=ClimateScenario.BASELINE),
+    month: Optional[int] = Query(default=None, ge=1, le=12),
+    hour: int = Query(default=0, ge=0, le=24),
+    seed: int = Query(default=42, ge=0, le=2**32 - 1),
+    live: bool = Query(default=False, description="Use the cached hourly Open-Meteo grid"),
+    use_rust: bool = Query(default=True, description="Use the optional native hazard kernel when available"),
 ) -> Dict[str, Any]:
-    """Generate an immediate California-masked spatial grid snapshot of surface weather."""
-    now = datetime.now().replace(hour=14, minute=0, second=0, microsecond=0)
-    if month is not None:
-        now = now.replace(month=month, day=15)
+    """Return one weather frame with fire and thermal screens. Live requests never use scenario values."""
+    if live:
+        from ...data_ingestion.forecast_grid import live_snapshot
+        frame = live_snapshot(hour)
+    else:
+        frame = simulated_snapshot(resolution, scenario.value, month, seed, hour)
+    return with_hazard_layers(frame, use_rust)
 
-    engine = WeatherSimulationEngine(seed=42)
-    grid = engine.create_california_grid(resolution=resolution, mask_to_state=True)
-    points_out = []
-    for pt in grid.points:
-        zone = engine.determine_climate_zone(pt)
-        cond = engine.simulate_weather_conditions(pt, now, climate_zone=zone, scenario=scenario)
-        points_out.append({
-            "lat": pt.latitude,
-            "lon": pt.longitude,
-            "elevation_m": round(pt.elevation, 1),
-            "climate_zone": zone,
-            "temperature_c": cond.temperature,
-            "humidity_pct": cond.humidity,
-            "wind_speed_ms": cond.wind_speed,
-            "vpd_kpa": round(cond.vpd_kpa, 3),
-            "weather_condition": cond.weather_condition.value,
+
+@router.get("/timeline/{latitude}/{longitude}")
+def get_point_timeline(
+    latitude: float = Path(..., ge=-90, le=90),
+    longitude: float = Path(..., ge=-180, le=180),
+    scenario: ClimateScenario = Query(default=ClimateScenario.BASELINE),
+    month: Optional[int] = Query(default=None, ge=1, le=12),
+    days_since_rain: int = Query(default=35, ge=0, le=365),
+    seed: int = Query(default=42, ge=0, le=2**32 - 1),
+    live: bool = Query(default=False),
+) -> Dict[str, Any]:
+    """Point weather and fire indices for the same clock and inputs as the map."""
+    from .fire_risk import _fire_engine
+
+    pt = GeographicPoint(latitude, longitude, _weather_engine._estimate_elevation(latitude, longitude))
+    if live:
+        from ...data_ingestion.live_feeds import fetch_open_meteo_point_weather
+        report = fetch_open_meteo_point_weather(latitude, longitude)
+        frames = report["timeline"] if report["status"] == "live" else []
+        return {
+            "location": report.get("location") or location(pt), "source": report["source"], "timeline": frames,
+            "status": "live" if frames else "unavailable",
+            "fetched_at": report["fetched_at"],
+        }
+
+    timeline = []
+    for step in scenario_steps(pt, scenario.value, month, seed, days_since_rain):
+        risk = _fire_engine.assess_fire_risk(
+            pt, step.conditions, days_since_rain=step.dry_days, assessment_time=step.time,
+            fire_indices=step.indices,
+        )
+        timeline.append({
+            **step.as_dict(),
+            "risk_score": risk.risk_score,
+            "risk_level": risk.risk_level.value,
+            "fuel_moisture_pct": risk.risk_factors.fuel_moisture,
         })
-
     return {
-        "timestamp": now.isoformat(),
-        "scenario": scenario,
-        "resolution": resolution,
-        "total_points": len(points_out),
-        "points": points_out,
+        "status": "simulated",
+        "source": "California scenario model",
+        "location": location(pt),
+        "scenario": scenario.value,
+        "seed": seed,
+        "timeline": timeline,
     }
 
 
@@ -375,21 +420,17 @@ async def simulate_tiled_endpoint(request: TiledSimulationRequest) -> Dict[str, 
 
 
 @router.get("/compare-scenarios/{latitude}/{longitude}")
-async def compare_scenarios_endpoint(
+def compare_scenarios_endpoint(
     latitude: float = Path(..., ge=-90, le=90),
     longitude: float = Path(..., ge=-180, le=180),
-    month: int = Query(default=10, ge=1, le=12),
-    days_since_rain: int = Query(default=30, ge=0, le=180),
+    month: Optional[int] = Query(default=None, ge=1, le=12),
+    days_since_rain: int = Query(default=35, ge=0, le=365),
+    hour: int = Query(default=0, ge=0, le=24),
+    seed: int = Query(default=42, ge=0, le=2**32 - 1),
+    all_scenarios: bool = Query(default=False),
 ) -> Dict[str, Any]:
-    """Compare Baseline, Santa Ana, Heat Dome, and CMIP6 projections side-by-side."""
-    from ...fire_risk.fire_indices import evaluate_fire_weather_indices
-
-    dt = datetime.now().replace(month=month, day=15, hour=15, minute=0, second=0, microsecond=0)
-    elev = _weather_engine._estimate_elevation(latitude, longitude)
-    pt = GeographicPoint(latitude, longitude, elev)
-    zone = _weather_engine.determine_climate_zone(pt)
-
-    engine = WeatherSimulationEngine(seed=42)
+    """Compare scenarios with a common weather seed, hour and initial moisture."""
+    pt = GeographicPoint(latitude, longitude, _weather_engine._estimate_elevation(latitude, longitude))
     targets = [
         ("baseline", "Baseline Normal"),
         ("santa_ana", "Santa Ana"),
@@ -397,26 +438,25 @@ async def compare_scenarios_endpoint(
         ("ssp2_45_2050", "SSP2-4.5 (2050)"),
         ("ssp5_85_2100", "SSP5-8.5 (2100)"),
     ]
+    if all_scenarios:
+        targets.extend([
+            ("diablo_wind", "Diablo Wind"),
+            ("atmospheric_river", "Atmospheric River"),
+            ("marine_layer", "Marine Layer"),
+            ("ssp5_85_2050", "SSP5-8.5 (2050)"),
+        ])
     rows = []
     for scen_id, label in targets:
-        cond = engine.simulate_weather_conditions(pt, dt, climate_zone=zone, scenario=scen_id)
-        fwi = evaluate_fire_weather_indices(cond, month=month, days_since_rain=days_since_rain)
+        step = list(scenario_steps(pt, scen_id, month, seed, days_since_rain, hours=hour))[-1]
         rows.append({
-            "scenario": scen_id,
-            "label": label,
-            "temperature_c": cond.temperature,
-            "humidity_pct": cond.humidity,
-            "wind_speed_ms": cond.wind_speed,
-            "vpd_kpa": round(cond.vpd_kpa, 2),
-            "fwi": fwi.fwi,
-            "fosberg_ffwi": fwi.fosberg_ffwi,
-            "red_flag_warning": fwi.red_flag_warning,
+            "scenario": scen_id, "label": label,
+            **step.as_dict(),
+            "red_flag_warning": step.indices.red_flag_warning,  # Legacy modeled threshold
         })
 
     return {
-        "location": {"latitude": latitude, "longitude": longitude, "elevation_m": round(elev, 1), "climate_zone": zone},
-        "month": month,
-        "comparisons": rows,
+        "location": location(pt), "month": scenario_start(month).month, "hour": hour,
+        "timestamp": rows[0]["timestamp"], "seed": seed, "comparisons": rows,
     }
 
 

@@ -4,13 +4,13 @@ homelab webhook alerting, station validation, and statewide snapshot export.
 """
 
 import time
-from datetime import datetime, date
+from datetime import datetime, timezone
 from typing import Dict, Any, List
 
 from .celery_app import celery_app
 from ..climate.weather_engine import WeatherSimulationEngine
 from ..climate.models import GeographicPoint
-from ..data_ingestion.live_feeds import fetch_nws_station_observation
+from ..data_ingestion.live_feeds import PACIFIC, fetch_nws_station_observation
 from ..db.database import (
     init_db,
     get_session,
@@ -36,11 +36,10 @@ def ingest_live_noaa_observations(self) -> Dict[str, Any]:
 
     engine = WeatherSimulationEngine()
     stations = engine.load_weather_stations()
-    now = datetime.utcnow()
-    today = date.today()
+    now = datetime.now(timezone.utc)
 
     live_count = 0
-    fallback_count = 0
+    unavailable_count = 0
     alerts_triggered = 0
     max_fwi = 0.0
     station_summaries: List[Dict[str, Any]] = []
@@ -49,17 +48,15 @@ def ingest_live_noaa_observations(self) -> Dict[str, Any]:
         for st in stations:
             sid = st["station_id"]
             obs = fetch_nws_station_observation(sid)
-            if obs is not None:
-                conditions = obs["conditions"]
-                source = "noaa_nws"
-                desc = obs.get("text_description", "")
-                live_count += 1
-            else:
-                pt = GeographicPoint(st["latitude"], st["longitude"], st.get("elevation", 0.0))
-                conditions = engine.simulate_weather_conditions(pt, now)
-                source = "model_fallback"
-                desc = conditions.weather_condition.value
-                fallback_count += 1
+            if obs is None or obs["status"] != "live":
+                unavailable_count += 1
+                station_summaries.append({"station_id": sid, "status": obs["status"] if obs else "unavailable", "fwi": None})
+                continue
+            conditions = obs["conditions"]
+            source = "noaa_nws"
+            observed = datetime.fromisoformat(obs["observed_at"])
+            desc = obs.get("text_description", "")
+            live_count += 1
 
             save_station_observation(
                 session=session,
@@ -68,18 +65,18 @@ def ingest_live_noaa_observations(self) -> Dict[str, Any]:
                 longitude=st["longitude"],
                 elevation_m=st.get("elevation", 0.0),
                 conditions=conditions,
-                observed_at=now,
+                observed_at=observed.astimezone(timezone.utc).replace(tzinfo=None),
                 source=source,
                 description=desc,
             )
 
-            fwi_row = update_daily_fwi_state(session, sid, conditions, obs_date=today)
+            fwi_row = update_daily_fwi_state(session, sid, conditions, obs_date=observed.astimezone(PACIFIC).date())
             max_fwi = max(max_fwi, fwi_row.fwi)
 
             if should_trigger_alert(fwi_row.risk_level, fwi_row.red_flag_warning):
                 alerts_triggered += 1
                 title = (
-                    f"RED FLAG WARNING: {st['name']} ({sid})"
+                    f"Modeled critical fire weather at {st['name']} ({sid})"
                     if fwi_row.red_flag_warning
                     else f"{fwi_row.risk_level.upper()} Fire Risk: {st['name']} ({sid})"
                 )
@@ -98,7 +95,7 @@ def ingest_live_noaa_observations(self) -> Dict[str, Any]:
                 record_alert_event(
                     session,
                     station_id=sid,
-                    alert_type="red_flag" if fwi_row.red_flag_warning else "high_fire_risk",
+                    alert_type="critical_fire_weather" if fwi_row.red_flag_warning else "high_fire_risk",
                     severity=fwi_row.risk_level,
                     message=msg,
                     fwi=fwi_row.fwi,
@@ -111,19 +108,23 @@ def ingest_live_noaa_observations(self) -> Dict[str, Any]:
                 "source": source,
                 "fwi": fwi_row.fwi,
                 "risk_level": fwi_row.risk_level,
-                "red_flag_warning": fwi_row.red_flag_warning,
+                "critical_fire_weather": fwi_row.red_flag_warning,
+                "status": "live",
+                "observed_at": observed.isoformat(),
             })
 
     elapsed = round(time.perf_counter() - t0, 3)
-    prom_metrics.update_model_accuracy("statewide_max_fwi", max_fwi)
-    logger.log_data_ingestion("noaa_live_observations", live_count + fallback_count, 0)
+    if live_count:
+        prom_metrics.update_model_accuracy("statewide_max_fwi", max_fwi)
+    logger.log_data_ingestion("noaa_live_observations", live_count, unavailable_count)
 
     return {
-        "status": "success",
+        "status": "unavailable" if not live_count else "partial" if unavailable_count else "success",
         "live_stations": live_count,
-        "fallback_stations": fallback_count,
+        "fallback_stations": 0,
+        "unavailable_stations": unavailable_count,
         "alerts_triggered": alerts_triggered,
-        "statewide_max_fwi": round(max_fwi, 2),
+        "statewide_max_fwi": round(max_fwi, 2) if live_count else None,
         "duration_seconds": elapsed,
         "stations": station_summaries,
         "timestamp": now.isoformat(),

@@ -1,0 +1,49 @@
+name: Observatory
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install API dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Test the Homebridge integration
+        run: node --test integrations/homebridge-california-climate/index.test.js
+      - name: Build the production dashboard
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Exercise desktop and phone workflows
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Save browser traces and screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: observatory-traces
+          path: frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7

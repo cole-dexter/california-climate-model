@@ -1,0 +1,257 @@
+.hv-heading .hz-tools {
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+.hv-heading select {
+  margin: 0;
+  width: min(340px, 60vw);
+  min-width: 0;
+  height: 38px;
+  text-overflow: ellipsis;
+}
+.hv-coverage,
+.hv-workspace {
+  display: grid;
+  gap: 16px;
+}
+.hv-coverage {
+  grid-template-columns: 1fr 1.6fr 1fr;
+  color: var(--soft);
+  font-size: 13px;
+}
+.hv-coverage > div + div {
+  border-left: 1px solid #315060;
+  padding-left: 20px;
+}
+.hv-coverage strong {
+  display: block;
+  margin: 4px 0;
+  color: #f2f8f9;
+  font-weight: 610;
+  font-size: 17px;
+}
+.hv-coverage em {
+  color: var(--teal);
+  font-style: normal;
+}
+.hv-workspace {
+  grid-template-columns: minmax(0, 1.28fr) minmax(410px, 1fr);
+}
+.hv-workspace small,
+.hv-coverage small {
+  display: block;
+  font-size: 12px;
+  color: var(--soft);
+  line-height: 1.5;
+}
+.hv-key,
+.hv-key span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hv-key {
+  gap: 18px;
+  margin: 12px 0;
+  color: var(--soft);
+  font-size: 12px;
+}
+.hv-hit {
+  background: #41c7b5;
+}
+.hv-miss {
+  background: repeating-linear-gradient(120deg, #ffb46a 0 4px, #ce7840 4px 6px);
+}
+.hv-false {
+  background: #af9ae8;
+}
+.hv-row {
+  display: grid;
+  width: 100%;
+  gap: 12px;
+  grid-template-columns: minmax(125px, 26%) 1fr;
+  border: 1px solid transparent;
+  border-top-color: var(--line);
+  align-items: center;
+  text-align: left;
+  padding: 12px;
+  font-size: 14px;
+}
+.hv-row:hover,
+.hv-row[aria-pressed="true"] {
+  border-radius: 8px;
+  background: #142d3b;
+}
+.hv-row[aria-pressed="true"] {
+  border-color: #367a75;
+  background: #123434;
+}
+.hv-row[aria-pressed="true"] .hv-name {
+  color: var(--teal);
+}
+.hv-name {
+  font-weight: 610;
+}
+.hv-pair {
+  display: grid;
+  gap: 5px;
+}
+.hv-track {
+  display: grid;
+  grid-template-columns: 58px 1fr 40px;
+  gap: 8px;
+  align-items: center;
+}
+.hv-track,
+.hv-empty {
+  font-size: 12px;
+  color: var(--soft);
+}
+.hv-track b {
+  color: #edf7f8;
+  text-align: right;
+}
+.hv-bar {
+  display: flex;
+  height: 10px;
+  background: #243d48;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.hv-detail strong {
+  color: #ffc18a;
+}
+.hv-detail table {
+  width: 100%;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.hv-detail th {
+  font-weight: 500;
+  color: var(--soft);
+}
+.hv-detail th:first-child {
+  text-align: left;
+}
+.hv-detail thead th {
+  font-size: 12px;
+}
+.hv-matrix {
+  text-align: center;
+  table-layout: fixed;
+  border-spacing: 4px;
+  border-collapse: separate;
+}
+.hv-matrix td {
+  padding: 8px 2px;
+  border-radius: 6px;
+  background: #1a303f;
+  font-size: 19px;
+  font-weight: 580;
+}
+.hv-matrix small {
+  color: inherit;
+}
+.hv-matrix .hv-yes {
+  color: var(--teal);
+  background: #123b3a;
+}
+.hv-matrix .hv-no {
+  color: #ffbf80;
+  background: #432f21;
+}
+.hv-matrix .hv-wrong {
+  color: #ccbafc;
+  background: #302d4a;
+}
+.hv-scores {
+  margin: 14px 0;
+  text-align: right;
+}
+.hv-scores :is(th, td) {
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.hv-scores tbody td {
+  white-space: nowrap;
+}
+.hv-method {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 940px) {
+  .hv-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hv-coverage {
+    grid-template-columns: 1fr 1fr;
+  }
+  .hv-coverage > div:nth-child(2) {
+    grid-column: 1/-1;
+    grid-row: 2;
+    border: none;
+    border-top: 1px solid var(--line);
+    padding: 10px 0 0;
+  }
+}
+@media (max-width: 580px) {
+  .hv-heading .hz-tools {
+    width: 100%;
+  }
+  .hv-heading select {
+    flex: 1;
+    font-size: 13px;
+  }
+  .hv-coverage {
+    font-size: 12px;
+    gap: 10px;
+  }
+  .hv-coverage strong {
+    font-size: 15px;
+  }
+  .hv-coverage > div:last-child {
+    padding-left: 12px;
+  }
+  .hv-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    padding: 9px;
+  }
+  .hv-name {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    font-size: 13px;
+    gap: 6px;
+  }
+  .hv-name small {
+    text-align: right;
+  }
+  .hv-pair {
+    gap: 1px;
+  }
+  .hv-track {
+    grid-template-columns: 55px 1fr 36px;
+  }
+  .hv-scores tbody td {
+    white-space: normal;
+  }
+  .hv-detail table {
+    font-size: 12px;
+  }
+}
+.hz > .switcher button {
+  white-space: nowrap;
+  padding-inline: 13px;
+}
+.hv-coverage em {
+  white-space: nowrap;
+}
+.hv-return {
+  display: none;
+}
+@media (max-width: 940px) {
+  .hv-return {
+    display: flex;
+    margin-top: 14px;
+  }
+}

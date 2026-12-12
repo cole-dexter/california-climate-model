@@ -1,0 +1,3387 @@
+{
+  "raws": [
+    {
+      "source": "raws",
+      "site": "VTOC1",
+      "latitude": 34.18523,
+      "longitude": -118.88533,
+      "observed_at": "2026-12-12T07:05:17+00:00",
+      "values": {
+        "wind_speed_ms": 1.341,
+        "wind_gust_ms": 3.576,
+        "wind_direction_deg": 106.0,
+        "humidity_pct": 74.0,
+        "temperature_c": 9.444
+      }
+    },
+    {
+      "source": "raws",
+      "site": "CEEC1",
+      "latitude": 34.18658,
+      "longitude": -118.71956,
+      "observed_at": "2026-12-12T06:38:04+00:00",
+      "values": {
+        "wind_speed_ms": 1.341,
+        "wind_gust_ms": 3.129,
+        "wind_direction_deg": 31.0,
+        "humidity_pct": 42.0,
+        "temperature_c": 11.667
+      }
+    },
+    {
+      "source": "raws",
+      "site": "MBCC1",
+      "latitude": 34.08394,
+      "longitude": -118.70345,
+      "observed_at": "2026-12-12T06:56:14+00:00",
+      "values": {
+        "wind_speed_ms": 0.447,
+        "wind_gust_ms": 1.788,
+        "wind_direction_deg": 34.0,
+        "humidity_pct": 95.0,
+        "temperature_c": 5.556
+      }
+    },
+    {
+      "source": "raws",
+      "site": "TT578",
+      "latitude": 34.24306,
+      "longitude": -118.8325,
+      "observed_at": "2026-12-12T07:09:04+00:00",
+      "values": {
+        "wind_speed_ms": 2.235,
+        "wind_gust_ms": 5.364,
+        "wind_direction_deg": 113.0,
+        "humidity_pct": 53.0,
+        "temperature_c": 11.667
+      }
+    },
+    {
+      "source": "raws",
+      "site": "PPEC1",
+      "latitude": 34.04811,
+      "longitude": -118.71589,
+      "observed_at": "2026-12-12T06:31:09+00:00",
+      "values": {
+        "wind_speed_ms": 7.153,
+        "wind_gust_ms": 10.282,
+        "wind_direction_deg": 10.0,
+        "humidity_pct": 32.0,
+        "temperature_c": 16.111
+      }
+    },
+    {
+      "source": "raws",
+      "site": "LCBC1",
+      "latitude": 34.04511,
+      "longitude": -118.93599,
+      "observed_at": "2026-12-12T06:55:54+00:00",
+      "values": {
+        "wind_speed_ms": 4.917,
+        "wind_gust_ms": 6.706,
+        "wind_direction_deg": 357.0,
+        "humidity_pct": 64.0,
+        "temperature_c": 13.889
+      }
+    },
+    {
+      "source": "raws",
+      "site": "MBUC1",
+      "latitude": 34.06156,
+      "longitude": -118.64522,
+      "observed_at": "2026-12-12T06:56:04+00:00",
+      "values": {
+        "wind_speed_ms": 4.47,
+        "wind_gust_ms": 8.047,
+        "wind_direction_deg": 337.0,
+        "humidity_pct": 35.0,
+        "temperature_c": 13.889
+      }
+    },
+    {
+      "source": "raws",
+      "site": "TPGC1",
+      "latitude": 34.13624,
+      "longitude": -118.606,
+      "observed_at": "2026-12-12T06:57:54+00:00",
+      "values": {
+        "wind_speed_ms": 2.235,
+        "wind_gust_ms": 4.47,
+        "wind_direction_deg": 153.0,
+        "humidity_pct": 46.0,
+        "temperature_c": 10.556
+      }
+    },
+    {
+      "source": "raws",
+      "site": "MLXC1",
+      "latitude": 34.14838,
+      "longitude": -119.01106,
+      "observed_at": "2026-12-12T07:09:24+00:00",
+      "values": {
+        "wind_speed_ms": 3.576,
+        "wind_gust_ms": 5.364,
+        "wind_direction_deg": 69.0,
+        "humidity_pct": 46.0,
+        "temperature_c": 13.333
+      }
+    },
+    {
+      "source": "raws",
+      "site": "VCMC1",
+      "latitude": 34.22165,
+      "longitude": -119.04062,
+      "observed_at": "2026-12-12T07:05:27+00:00",
+      "values": {
+        "wind_speed_ms": 2.235,
+        "wind_gust_ms": 4.917,
+        "wind_direction_deg": 57.0,
+        "humidity_pct": 51.0,
+        "temperature_c": 12.778
+      }
+    },
+    {
+      "source": "raws",
+      "site": "WLYC1",
+      "latitude": 34.37167,
+      "longitude": -118.84083,
+      "observed_at": "2026-12-12T05:49:34+00:00",
+      "values": {
+        "wind_speed_ms": 8.494,
+        "wind_gust_ms": 12.517,
+        "wind_direction_deg": 76.0,
+        "humidity_pct": 47.0,
+        "temperature_c": 11.111
+      }
+    },
+    {
+      "source": "raws",
+      "site": "PHCC1",
+      "latitude": 34.30339,
+      "longitude": -118.57661,
+      "observed_at": "2026-12-12T06:48:24+00:00",
+      "values": {
+        "wind_speed_ms": 4.917,
+        "wind_gust_ms": 14.752,
+        "wind_direction_deg": 59.0,
+        "humidity_pct": 36.0,
+        "temperature_c": 12.222
+      }
+    },
+    {
+      "source": "raws",
+      "site": "NHPC1",
+      "latitude": 34.33697,
+      "longitude": -118.5205,
+      "observed_at": "2026-12-12T06:56:24+00:00",
+      "values": {
+        "wind_speed_ms": 4.47,
+        "wind_gust_ms": 12.517,
+        "wind_direction_deg": 318.0,
+        "humidity_pct": 58.0,
+        "temperature_c": 7.778
+      }
+    },
+    {
+      "source": "raws",
+      "site": "DLVC1",
+      "latitude": 34.42972,
+      "longitude": -118.66712,
+      "observed_at": "2026-12-12T06:55:34+00:00",
+      "values": {
+        "wind_speed_ms": 0.447,
+        "wind_gust_ms": 1.341,
+        "wind_direction_deg": 326.0,
+        "humidity_pct": 68.0,
+        "temperature_c": 7.778
+      }
+    },
+    {
+      "source": "raws",
+      "site": "VPHC1",
+      "latitude": 34.15055,
+      "longitude": -119.19807,
+      "observed_at": "2026-12-12T07:05:22+00:00",
+      "values": {
+        "wind_speed_ms": 4.023,
+        "wind_gust_ms": 6.259,
+        "wind_direction_deg": 1.0,
+        "humidity_pct": 54.0,
+        "temperature_c": 12.222
+      }
+    },
+    {
+      "source": "raws",
+      "site": "BVRC1",
+      "latitude": 34.12486,
+      "longitude": -118.41257,
+      "observed_at": "2026-12-12T06:55:04+00:00",
+      "values": {
+        "wind_speed_ms": 5.812,
+        "wind_gust_ms": 7.6,
+        "wind_direction_deg": 328.0,
+        "humidity_pct": 41.0,
+        "temperature_c": 11.111
+      }
+    },
+    {
+      "source": "raws",
+      "site": "JBGC1",
+      "latitude": 39.73591,
+      "longitude": -121.48898,
+      "observed_at": "2026-12-12T06:13:44+00:00",
+      "values": {
+        "wind_speed_ms": 12.07,
+        "wind_gust_ms": 21.905,
+        "wind_direction_deg": 27.0,
+        "humidity_pct": 33.0,
+        "temperature_c": 6.111
+      }
+    },
+    {
+      "source": "raws",
+      "site": "TR179",
+      "latitude": 39.6522,
+      "longitude": -121.34197,
+      "observed_at": "2026-12-12T06:27:54+00:00",
+      "values": {
+        "wind_speed_ms": 2.682,
+        "wind_gust_ms": 7.6,
+        "wind_direction_deg": 15.0,
+        "humidity_pct": 36.0,
+        "temperature_c": 3.889
+      }
+    },
+    {
+      "source": "raws",
+      "site": "CSTC1",
+      "latitude": 39.87184,
+      "longitude": -121.76898,
+      "observed_at": "2026-12-12T06:51:14+00:00",
+      "values": {
+        "wind_speed_ms": 4.917,
+        "wind_gust_ms": 8.941,
+        "wind_direction_deg": 351.0,
+        "humidity_pct": 28.0,
+        "temperature_c": 7.778
+      }
+    },
+    {
+      "source": "raws",
+      "site": "TR170",
+      "latitude": 40.021,
+      "longitude": -121.222,
+      "observed_at": "2026-12-12T06:59:54+00:00",
+      "values": {
+        "wind_speed_ms": 0.0,
+        "wind_gust_ms": 0.894,
+        "wind_direction_deg": 112.0,
+        "humidity_pct": 88.0,
+        "temperature_c": -0.556
+      }
+    },
+    {
+      "source": "raws",
+      "site": "CICC1",
+      "latitude": 39.58983,
+      "longitude": -121.63516,
+      "observed_at": "2026-12-12T06:54:59+00:00",
+      "values": {
+        "wind_speed_ms": 3.576,
+        "wind_gust_ms": 7.153,
+        "wind_direction_deg": 330.0,
+        "humidity_pct": 56.0,
+        "temperature_c": 6.667
+      }
+    },
+    {
+      "source": "raws",
+      "site": "CDEC1",
+      "latitude": 40.06866,
+      "longitude": -121.584,
+      "observed_at": "2026-12-12T06:54:49+00:00",
+      "values": {
+        "wind_speed_ms": 0.894,
+        "wind_gust_ms": 4.023,
+        "wind_direction_deg": 81.0,
+        "humidity_pct": 49.0,
+        "temperature_c": -1.667
+      }
+    },
+    {
+      "source": "raws",
+      "site": "HMRC1",
+      "latitude": 40.10952,
+      "longitude": -121.3827,
+      "observed_at": "2026-12-12T06:21:14+00:00",
+      "values": {
+        "wind_speed_ms": 3.576,
+        "wind_gust_ms": 6.706,
+        "wind_direction_deg": 63.0,
+        "humidity_pct": 72.0,
+        "temperature_c": -7.778
+      }
+    },
+    {
+      "source": "raws",
+      "site": "CBXC1",
+      "latitude": 40.14564,
+      "longitude": -121.5225,
+      "observed_at": "2026-12-12T06:27:24+00:00",
+      "values": {
+        "wind_speed_ms": 4.917,
+        "wind_gust_ms": 12.07,
+        "wind_direction_deg": 56.0,
+        "humidity_pct": 55.0,
+        "temperature_c": -4.444
+      }
+    },
+    {
+      "source": "raws",
+      "site": "PKCC1",
+      "latitude": 39.47469,
+      "longitude": -121.20241,
+      "observed_at": "2026-12-12T07:10:04+00:00",
+      "values": {
+        "wind_speed_ms": 8.047,
+        "wind_gust_ms": 11.623,
+        "wind_direction_deg": 61.0,
+        "humidity_pct": 40.0,
+        "temperature_c": 2.778
+      }
+    },
+    {
+      "source": "raws",
+      "site": "QYRC1",
+      "latitude": 39.97333,
+      "longitude": -120.94194,
+      "observed_at": "2026-12-12T06:15:54+00:00",
+      "values": {
+        "wind_speed_ms": 0.0,
+        "wind_gust_ms": 0.894,
+        "wind_direction_deg": 302.0,
+        "humidity_pct": 51.0,
+        "temperature_c": 0.0
+      }
+    },
+    {
+      "source": "raws",
+      "site": "BNGC1",
+      "latitude": 39.38075,
+      "longitude": -121.38623,
+      "observed_at": "2026-12-12T06:51:04+00:00",
+      "values": {
+        "wind_speed_ms": 0.447,
+        "wind_gust_ms": 2.235,
+        "wind_direction_deg": 329.0,
+        "humidity_pct": 57.0,
+        "temperature_c": 6.111
+      }
+    },
+    {
+      "source": "raws",
+      "site": "CHAC1",
+      "latitude": 40.00194,
+      "longitude": -120.915,
+      "observed_at": "2026-12-12T06:47:24+00:00",
+      "values": {
+        "wind_speed_ms": 2.682,
+        "wind_gust_ms": 5.364,
+        "wind_direction_deg": 270.0,
+        "humidity_pct": 49.0,
+        "temperature_c": 0.0
+      }
+    },
+    {
+      "source": "raws",
+      "site": "SLEC1",
+      "latitude": 39.63614,
+      "longitude": -120.86399,
+      "observed_at": "2026-12-12T06:18:04+00:00",
+      "values": {
+        "wind_speed_ms": 8.494,
+        "wind_gust_ms": 10.282,
+        "wind_direction_deg": 55.0,
+        "humidity_pct": 53.0,
+        "temperature_c": -3.889
+      }
+    },
+    {
+      "source": "raws",
+      "site": "CESC1",
+      "latitude": 40.29261,
+      "longitude": -121.24394,
+      "observed_at": "2026-12-12T07:02:14+00:00",
+      "values": {
+        "wind_speed_ms": 0.447,
+        "wind_gust_ms": 1.788,
+        "wind_direction_deg": 317.0,
+        "humidity_pct": 79.0,
+        "temperature_c": -5.556
+      }
+    },
+    {
+      "source": "raws",
+      "site": "PSWC1",
+      "latitude": 40.24212,
+      "longitude": -121.77573,
+      "observed_at": "2026-12-12T06:21:04+00:00",
+      "values": {
+        "wind_speed_ms": 0.447,
+        "wind_gust_ms": 1.341,
+        "wind_direction_deg": 115.0,
+        "humidity_pct": 58.0,
+        "temperature_c": 0.0
+      }
+    },
+    {
+      "source": "raws",
+      "site": "RRRC1",
+      "latitude": 39.30351,
+      "longitude": -121.11725,
+      "observed_at": "2026-12-12T06:13:34+00:00",
+      "values": {
+        "wind_speed_ms": 0.0,
+        "wind_gust_ms": 0.894,
+        "wind_direction_deg": 104.0,
+        "humidity_pct": 79.0,
+        "temperature_c": 3.889
+      }
+    },
+    {
+      "source": "raws",
+      "site": "UNDC1",
+      "latitude": 38.03839,
+      "longitude": -119.16936,
+      "observed_at": "2026-12-12T06:23:04+00:00",
+      "values": {
+        "wind_speed_ms": 1.341,
+        "wind_gust_ms": 2.682,
+        "wind_direction_deg": 205.0,
+        "humidity_pct": 79.0,
+        "temperature_c": -6.111
+      }
+    },
+    {
+      "source": "raws",
+      "site": "CRVC1",
+      "latitude": 37.73745,
+      "longitude": -118.99658,
+      "observed_at": "2026-12-12T06:53:14+00:00",
+      "values": {
+        "wind_speed_ms": 0.0,
+        "wind_gust_ms": 1.341,
+        "wind_direction_deg": 172.0,
+        "humidity_pct": 62.0,
+        "temperature_c": -6.667
+      }
+    },
+    {
+      "source": "raws",
+      "site": "WWRC1",
+      "latitude": 37.85942,
+      "longitude": -119.65167,
+      "observed_at": "2026-12-12T06:53:04+00:00",
+      "values": {
+        "wind_speed_ms": 0.447,
+        "wind_gust_ms": 1.341,
+        "wind_direction_deg": 53.0,
+        "humidity_pct": 33.0,
+        "temperature_c": -6.667
+      }
+    },
+    {
+      "source": "raws",
+      "site": "BPOC1",
+      "latitude": 38.27194,
+      "longitude": -119.28917,
+      "observed_at": "2026-12-12T06:49:04+00:00",
+      "values": {
+        "wind_speed_ms": 0.447,
+        "wind_gust_ms": 1.341,
+        "wind_direction_deg": 224.0,
+        "humidity_pct": 80.0,
+        "temperature_c": -5.0
+      }
+    },
+    {
+      "source": "raws",
+      "site": "DEXC1",
+      "latitude": 37.83888,
+      "longitude": -118.77189,
+      "observed_at": "2026-12-12T06:53:24+00:00",
+      "values": {
+        "wind_speed_ms": 0.447,
+        "wind_gust_ms": 1.788,
+        "wind_direction_deg": 137.0,
+        "humidity_pct": 76.0,
+        "temperature_c": -7.222
+      }
+    },
+    {
+      "source": "raws",
+      "site": "CNFC1",
+      "latitude": 37.75947,
+      "longitude": -119.82056,
+      "observed_at": "2026-12-12T07:00:04+00:00",
+      "values": {
+        "wind_speed_ms": 1.788,
+        "wind_gust_ms": 2.235,
+        "wind_direction_deg": 266.0,
+        "humidity_pct": 41.0,
+        "temperature_c": 1.111
+      }
+    },
+    {
+      "source": "raws",
+      "site": "TT939",
+      "latitude": 38.31819,
+      "longitude": -119.53161,
+      "observed_at": "2026-12-12T06:35:49+00:00",
+      "values": {
+        "wind_speed_ms": 0.0,
+        "wind_gust_ms": 0.894,
+        "wind_direction_deg": 177.0,
+        "humidity_pct": 88.0,
+        "temperature_c": -7.778
+      }
+    },
+    {
+      "source": "raws",
+      "site": "EPWC1",
+      "latitude": 37.67533,
+      "longitude": -119.78792,
+      "observed_at": "2026-12-12T07:02:56+00:00",
+      "values": {
+        "wind_speed_ms": 0.0,
+        "wind_gust_ms": 0.0,
+        "wind_direction_deg": 287.0,
+        "humidity_pct": 87.0,
+        "temperature_c": 6.111
+      }
+    },
+    {
+      "source": "raws",
+      "site": "WWNC1",
+      "latitude": 37.53447,
+      "longitude": -119.64497,
+      "observed_at": "2026-12-12T06:51:34+00:00",
+      "values": {
+        "wind_speed_ms": 0.0,
+        "wind_gust_ms": 0.894,
+        "wind_direction_deg": 93.0,
+        "humidity_pct": 96.0,
+        "temperature_c": -1.667
+      }
+    },
+    {
+      "source": "raws",
+      "site": "MTTC1",
+      "latitude": 37.40715,
+      "longitude": -119.34585,
+      "observed_at": "2026-12-12T06:59:34+00:00",
+      "values": {
+        "wind_speed_ms": 0.0,
+        "wind_gust_ms": 1.788,
+        "wind_direction_deg": 349.0,
+        "humidity_pct": 52.0,
+        "temperature_c": 2.222
+      }
+    },
+    {
+      "source": "raws",
+      "site": "MMTC1",
+      "latitude": 37.37642,
+      "longitude": -119.17927,
+      "observed_at": "2026-12-12T06:52:14+00:00",
+      "values": {
+        "wind_speed_ms": 3.129,
+        "wind_gust_ms": 4.47,
+        "wind_direction_deg": 215.0,
+        "humidity_pct": 13.0,
+        "temperature_c": -1.667
+      }
+    },
+    {
+      "source": "raws",
+      "site": "TR172",
+      "latitude": 37.40113,
+      "longitude": -119.54047,
+      "observed_at": "2026-12-12T06:45:04+00:00",
+      "values": {
+        "wind_speed_ms": 0.447,
+        "wind_gust_ms": 0.894,
+        "wind_direction_deg": 300.0,
+        "humidity_pct": 23.0,
+        "temperature_c": 2.222
+      }
+    },
+    {
+      "source": "raws",
+      "site": "RCEC1",
+      "latitude": 37.55983,
+      "longitude": -118.67841,
+      "observed_at": "2026-12-12T07:04:14+00:00",
+      "values": {
+        "wind_speed_ms": 0.894,
+        "wind_gust_ms": 2.682,
+        "wind_direction_deg": 275.0,
+        "humidity_pct": 52.0,
+        "temperature_c": -3.889
+      }
+    },
+    {
+      "source": "raws",
+      "site": "JSDC1",
+      "latitude": 37.54373,
+      "longitude": -119.8397,
+      "observed_at": "2026-12-12T06:47:54+00:00",
+      "values": {
+        "wind_speed_ms": 0.447,
+        "wind_gust_ms": 1.788,
+        "wind_direction_deg": 100.0,
+        "humidity_pct": 100.0,
+        "temperature_c": 1.667
+      }
+    }
+  ],
+  "nfmd": [
+    {
+      "source": "nfmd",
+      "site": "Los Robles, Thousand Oaks · Chamise",
+      "latitude": 34.171,
+      "longitude": -118.882,
+      "observed_at": "2024-02-01T13:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 71.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Circle X, Malibu · Chamise",
+      "latitude": 34.11,
+      "longitude": -118.937,
+      "observed_at": "2024-02-01T13:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 88.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Tapo Canyon, Simi Valley · Chamise",
+      "latitude": 34.306,
+      "longitude": -118.71,
+      "observed_at": "2024-02-01T13:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 83.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Oak Flat · Chamise, Old Growth",
+      "latitude": 34.471,
+      "longitude": -118.91,
+      "observed_at": "2024-02-28T13:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 75.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Oak Flat · Chamise, New Growth",
+      "latitude": 34.471,
+      "longitude": -118.91,
+      "observed_at": "2024-02-28T13:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 113.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Oak Flat · Chamise",
+      "latitude": 34.471,
+      "longitude": -118.91,
+      "observed_at": "2024-02-28T13:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 94.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Upper Ojai Valley · Chamise",
+      "latitude": 34.441,
+      "longitude": -119.098,
+      "observed_at": "2024-02-01T13:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 82.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Lake Hughes · Chamise, Old Growth",
+      "latitude": 34.543,
+      "longitude": -118.561,
+      "observed_at": "2023-10-01T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 76.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Lake Hughes · Chamise",
+      "latitude": 34.543,
+      "longitude": -118.561,
+      "observed_at": "2023-10-01T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 86.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Lake Hughes · Chamise, New Growth",
+      "latitude": 34.543,
+      "longitude": -118.561,
+      "observed_at": "2023-10-01T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 96.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Rose Valley · Chamise",
+      "latitude": 34.55,
+      "longitude": -119.176,
+      "observed_at": "2024-05-13T20:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 94.49
+      },
+      "available_at": "2024-05-26T03:44:04.759000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Rose Valley · Chamise, New Growth",
+      "latitude": 34.55,
+      "longitude": -119.176,
+      "observed_at": "2024-05-01T20:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 109.93
+      },
+      "available_at": "2024-05-26T03:42:01.297000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Rose Valley · Chamise, Old Growth",
+      "latitude": 34.55,
+      "longitude": -119.176,
+      "observed_at": "2024-05-01T20:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 79.06
+      },
+      "available_at": "2024-05-26T03:45:14.228000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Laguna Ridge, Casitas · Chamise",
+      "latitude": 34.4,
+      "longitude": -119.378,
+      "observed_at": "2024-02-01T13:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 88.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Los Alamos · Chamise",
+      "latitude": 34.701,
+      "longitude": -118.818,
+      "observed_at": "2024-04-28T23:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 149.0
+      },
+      "available_at": "2024-05-26T03:56:08.751000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Los Alamos · Chamise, Old Growth",
+      "latitude": 34.701,
+      "longitude": -118.818,
+      "observed_at": "2024-04-28T23:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 86.0
+      },
+      "available_at": "2024-05-26T03:59:05.593000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "De Sabla · Manzanita, Greenleaf",
+      "latitude": 39.871,
+      "longitude": -121.615,
+      "observed_at": "2024-01-23T13:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 118.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Pike County · 1000-Hour",
+      "latitude": 39.503,
+      "longitude": -121.212,
+      "observed_at": "2023-08-31T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 9.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Pike County · Manzanita, Greenleaf",
+      "latitude": 39.503,
+      "longitude": -121.212,
+      "observed_at": "2023-08-31T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 93.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Pike County · 100-Hour",
+      "latitude": 39.503,
+      "longitude": -121.212,
+      "observed_at": "2022-10-18T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 4.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Quincy RD · 1000-Hour",
+      "latitude": 39.973,
+      "longitude": -120.941,
+      "observed_at": "2024-06-12T06:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 12.11
+      },
+      "available_at": "2024-06-13T08:20:47.361000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Quincy RD · Manzanita, Whiteleaf",
+      "latitude": 39.973,
+      "longitude": -120.941,
+      "observed_at": "2024-06-12T06:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 186.34
+      },
+      "available_at": "2024-06-13T08:17:52.296000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Quincy RD · Douglas-Fir",
+      "latitude": 39.973,
+      "longitude": -120.941,
+      "observed_at": "2024-06-12T06:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 102.0
+      },
+      "available_at": "2024-06-13T08:19:05.061000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "N. Yuba Brandy City · 1000-Hour",
+      "latitude": 39.539,
+      "longitude": -121.023,
+      "observed_at": "2024-06-24T04:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 9.99333
+      },
+      "available_at": "2024-06-25T21:10:54.837000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "N. Yuba Brandy City · Tanoak",
+      "latitude": 39.539,
+      "longitude": -121.023,
+      "observed_at": "2024-06-24T04:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 74.8633
+      },
+      "available_at": "2024-06-25T21:08:23.865000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "N. Yuba Brandy City · 100-Hour",
+      "latitude": 39.539,
+      "longitude": -121.023,
+      "observed_at": "2024-06-24T04:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 9.69667
+      },
+      "available_at": "2024-06-25T21:09:46.895000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "N. Yuba 25 Road · Pine, Ponderosa",
+      "latitude": 39.539,
+      "longitude": -121.001,
+      "observed_at": "2024-06-24T03:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 102.22
+      },
+      "available_at": "2024-06-25T21:13:53.189000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "N. Yuba 25 Road · Manzanita, Whiteleaf",
+      "latitude": 39.539,
+      "longitude": -121.001,
+      "observed_at": "2024-06-24T03:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 132.38
+      },
+      "available_at": "2024-06-25T21:12:40.429000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Prattville · 1000-Hour",
+      "latitude": 40.201,
+      "longitude": -121.147,
+      "observed_at": "2022-10-04T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 20.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Prattville · Manzanita, Greenleaf",
+      "latitude": 40.201,
+      "longitude": -121.147,
+      "observed_at": "2022-10-04T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 109.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Prattville · Fir, Grand",
+      "latitude": 40.201,
+      "longitude": -121.147,
+      "observed_at": "2022-10-04T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 155.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Oregon House · Manzanita, Greenleaf",
+      "latitude": 39.329,
+      "longitude": -121.26,
+      "observed_at": "2024-01-23T13:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 115.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "SCE-Lee Vining June Lake · Sagebrush, Mountain Big",
+      "latitude": 37.863,
+      "longitude": -119.088,
+      "observed_at": "2024-06-18T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 209.7
+      },
+      "available_at": "2024-06-27T00:10:20.284000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "SCE-Bridgeport · Sagebrush, Mountain Big",
+      "latitude": 38.125,
+      "longitude": -119.181,
+      "observed_at": "2024-06-18T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 115.8
+      },
+      "available_at": "2024-06-27T00:09:13.471000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Crestview 1000 hour · 1000-Hour",
+      "latitude": 37.735,
+      "longitude": -119.0,
+      "observed_at": "2023-10-29T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 10.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Crestview 1000 hour · Pine, Ponderosa",
+      "latitude": 37.735,
+      "longitude": -119.0,
+      "observed_at": "2023-10-29T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 10.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Crestview 1000 hour · Pine, Sierra Lodgepole",
+      "latitude": 37.735,
+      "longitude": -119.0,
+      "observed_at": "2023-10-29T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 10.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Crestview sagebrush new growth · Sagebrush, Mountain Big",
+      "latitude": 37.735,
+      "longitude": -119.0,
+      "observed_at": "2023-10-29T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 84.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Crestview sagebrush old growth · Sagebrush, Mountain Big",
+      "latitude": 37.735,
+      "longitude": -119.0,
+      "observed_at": "2023-10-29T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 81.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Crestview sagebrush combined averages · Sagebrush, California",
+      "latitude": 37.735,
+      "longitude": -119.0,
+      "observed_at": "2023-10-29T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 82.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Combined · Sagebrush, Mountain Big",
+      "latitude": 37.735,
+      "longitude": -119.0,
+      "observed_at": "2022-10-17T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 84.0
+      },
+      "available_at": "2024-03-16T02:50:44.979000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Yosemite Valley · Fir, White",
+      "latitude": 37.721,
+      "longitude": -119.604,
+      "observed_at": "2024-05-01T02:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 28.08
+      },
+      "available_at": "2024-06-01T04:03:44.546000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Yosemite Valley · Pine, Ponderosa",
+      "latitude": 37.721,
+      "longitude": -119.604,
+      "observed_at": "2024-05-01T02:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 65.2633
+      },
+      "available_at": "2024-06-01T04:02:27.552000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Yosemite Valley · Cedar, Incense",
+      "latitude": 37.721,
+      "longitude": -119.604,
+      "observed_at": "2024-04-30T14:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 19.12
+      },
+      "available_at": "2024-06-01T04:00:58.537000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Summit · Fir, California Red",
+      "latitude": 37.671,
+      "longitude": -119.657,
+      "observed_at": "2024-06-14T01:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 28.6833
+      },
+      "available_at": "2024-06-19T06:12:18.052000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Foresta - New · Manzanita, Whiteleaf",
+      "latitude": 37.702,
+      "longitude": -119.744,
+      "observed_at": "2024-06-13T00:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 90.94
+      },
+      "available_at": "2024-06-19T06:44:10.963000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "Foresta - New · Pine, Ponderosa",
+      "latitude": 37.702,
+      "longitude": -119.744,
+      "observed_at": "2024-06-13T00:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 8.395
+      },
+      "available_at": "2024-06-19T06:46:32.289000+00:00"
+    },
+    {
+      "source": "nfmd",
+      "site": "SCE-Mammoth Airport · Sagebrush, Mountain Big",
+      "latitude": 37.62,
+      "longitude": -118.84,
+      "observed_at": "2024-06-18T12:00:00+00:00",
+      "values": {
+        "fuel_moisture_pct": 216.4
+      },
+      "available_at": "2024-06-27T00:11:02.440000+00:00"
+    }
+  ],
+  "firms": [
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.29139,
+      "longitude": -118.80323,
+      "observed_at": "2026-12-11T10:36:00+00:00",
+      "values": {
+        "frp_mw": 0.89
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.29403,
+      "longitude": -118.80646,
+      "observed_at": "2026-12-11T08:56:00+00:00",
+      "values": {
+        "frp_mw": 0.48
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.33451,
+      "longitude": -118.51963,
+      "observed_at": "2026-12-11T10:36:00+00:00",
+      "values": {
+        "frp_mw": 1.19
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.33628,
+      "longitude": -118.51874,
+      "observed_at": "2026-12-11T10:36:00+00:00",
+      "values": {
+        "frp_mw": 1.0
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 33.85422,
+      "longitude": -118.33621,
+      "observed_at": "2026-12-11T08:56:00+00:00",
+      "values": {
+        "frp_mw": 1.77
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 33.85558,
+      "longitude": -118.33494,
+      "observed_at": "2026-12-11T10:36:00+00:00",
+      "values": {
+        "frp_mw": 1.39
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15505,
+      "longitude": -118.19693,
+      "observed_at": "2026-12-11T08:56:00+00:00",
+      "values": {
+        "frp_mw": 0.44
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15491,
+      "longitude": -118.19517,
+      "observed_at": "2026-12-11T10:36:00+00:00",
+      "values": {
+        "frp_mw": 1.06
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15365,
+      "longitude": -118.19387,
+      "observed_at": "2026-12-11T10:36:00+00:00",
+      "values": {
+        "frp_mw": 0.96
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 33.82129,
+      "longitude": -118.24657,
+      "observed_at": "2026-12-11T10:36:00+00:00",
+      "values": {
+        "frp_mw": 1.12
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 33.8145,
+      "longitude": -118.24059,
+      "observed_at": "2026-12-11T10:36:00+00:00",
+      "values": {
+        "frp_mw": 1.52
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 33.81379,
+      "longitude": -118.24012,
+      "observed_at": "2026-12-11T10:36:00+00:00",
+      "values": {
+        "frp_mw": 1.38
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.96218,
+      "longitude": -121.9933,
+      "observed_at": "2026-12-11T21:57:00+00:00",
+      "values": {
+        "frp_mw": 2.57
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.96622,
+      "longitude": -121.99312,
+      "observed_at": "2026-12-11T20:16:00+00:00",
+      "values": {
+        "frp_mw": 10.46
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.96195,
+      "longitude": -121.99747,
+      "observed_at": "2026-12-11T21:57:00+00:00",
+      "values": {
+        "frp_mw": 2.57
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.96127,
+      "longitude": -122.01006,
+      "observed_at": "2026-12-11T21:57:00+00:00",
+      "values": {
+        "frp_mw": 1.35
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.87817,
+      "longitude": -122.0837,
+      "observed_at": "2026-12-11T21:57:00+00:00",
+      "values": {
+        "frp_mw": 3.1
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15644,
+      "longitude": -118.79466,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 0.74
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15616,
+      "longitude": -118.79072,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 0.74
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15913,
+      "longitude": -118.79604,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 2.3
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15887,
+      "longitude": -118.79214,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 2.3
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15588,
+      "longitude": -118.78671,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 0.89
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15862,
+      "longitude": -118.78822,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 24.77
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15559,
+      "longitude": -118.7826,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 0.89
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16472,
+      "longitude": -118.79886,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 1.2
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15835,
+      "longitude": -118.7841,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 24.77
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16447,
+      "longitude": -118.79497,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 2.3
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16423,
+      "longitude": -118.79121,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 2.3
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.1553,
+      "longitude": -118.77853,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 0.65
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15809,
+      "longitude": -118.77991,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 93.9
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16397,
+      "longitude": -118.78735,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 24.77
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.1637,
+      "longitude": -118.78307,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 24.77
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15501,
+      "longitude": -118.77451,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 0.65
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.17007,
+      "longitude": -118.79784,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 1.11
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15783,
+      "longitude": -118.77587,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 93.9
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16982,
+      "longitude": -118.79404,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 1.87
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16959,
+      "longitude": -118.79043,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 1.87
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16342,
+      "longitude": -118.77879,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 93.9
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16933,
+      "longitude": -118.78657,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 12.59
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15757,
+      "longitude": -118.77192,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 10.41
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16905,
+      "longitude": -118.78217,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 12.59
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.17519,
+      "longitude": -118.79341,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 1.87
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16878,
+      "longitude": -118.77792,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 56.71
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16291,
+      "longitude": -118.771,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 10.41
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.17496,
+      "longitude": -118.78986,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 1.87
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.17471,
+      "longitude": -118.78602,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 12.59
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16852,
+      "longitude": -118.77404,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 56.71
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16267,
+      "longitude": -118.76728,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 10.41
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.17443,
+      "longitude": -118.78172,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 12.59
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16827,
+      "longitude": -118.77027,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 21.72
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.17416,
+      "longitude": -118.77752,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 56.71
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16243,
+      "longitude": -118.76355,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 24.65
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.18034,
+      "longitude": -118.78932,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 1.3
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16804,
+      "longitude": -118.76662,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 21.72
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.1739,
+      "longitude": -118.77359,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 56.71
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.18009,
+      "longitude": -118.78548,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 2.31
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.17981,
+      "longitude": -118.78139,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 2.31
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16217,
+      "longitude": -118.75961,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 24.65
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15656,
+      "longitude": -118.7562,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 148.57
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.17365,
+      "longitude": -118.76976,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 21.72
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16779,
+      "longitude": -118.76292,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 2.98
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.17955,
+      "longitude": -118.77729,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 15.36
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.1734,
+      "longitude": -118.76604,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 21.72
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16191,
+      "longitude": -118.75548,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 148.57
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.17928,
+      "longitude": -118.77328,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 15.36
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.16754,
+      "longitude": -118.75897,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 2.98
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 34.15628,
+      "longitude": -118.75199,
+      "observed_at": "2018-11-09T08:59:00+00:00",
+      "values": {
+        "frp_mw": 148.57
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.81134,
+      "longitude": -121.43612,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 70.88
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.811,
+      "longitude": -121.43716,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 26.01
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.8087,
+      "longitude": -121.43604,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 28.4
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.80815,
+      "longitude": -121.43634,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 17.48
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.80804,
+      "longitude": -121.43633,
+      "observed_at": "2018-11-08T21:30:00+00:00",
+      "values": {
+        "frp_mw": 8.11
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81219,
+      "longitude": -121.43773,
+      "observed_at": "2018-11-08T21:30:00+00:00",
+      "values": {
+        "frp_mw": 16.57
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.80758,
+      "longitude": -121.43517,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 13.97
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.81212,
+      "longitude": -121.43171,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 41.76
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81272,
+      "longitude": -121.43182,
+      "observed_at": "2018-11-08T21:30:00+00:00",
+      "values": {
+        "frp_mw": 21.57
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.81482,
+      "longitude": -121.43791,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 26.01
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81569,
+      "longitude": -121.43674,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 38.68
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.80639,
+      "longitude": -121.44112,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 5.1
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81085,
+      "longitude": -121.42819,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 17.48
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.8162,
+      "longitude": -121.43654,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 28.4
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81126,
+      "longitude": -121.42818,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 29.81
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.8159,
+      "longitude": -121.43259,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 41.76
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.81409,
+      "longitude": -121.44217,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 12.38
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81382,
+      "longitude": -121.44241,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 37.05
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81435,
+      "longitude": -121.44218,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 28.4
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.81375,
+      "longitude": -121.44314,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 26.01
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81634,
+      "longitude": -121.43932,
+      "observed_at": "2018-11-08T21:30:00+00:00",
+      "values": {
+        "frp_mw": 16.57
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.81621,
+      "longitude": -121.43159,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 70.88
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81688,
+      "longitude": -121.43314,
+      "observed_at": "2018-11-08T21:30:00+00:00",
+      "values": {
+        "frp_mw": 21.57
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.80614,
+      "longitude": -121.44391,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 28.4
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.8055,
+      "longitude": -121.44431,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 14.46
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81762,
+      "longitude": -121.43095,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 38.68
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.80266,
+      "longitude": -121.43996,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 5.1
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.8181,
+      "longitude": -121.43073,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 29.81
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81581,
+      "longitude": -121.44542,
+      "observed_at": "2018-11-08T21:30:00+00:00",
+      "values": {
+        "frp_mw": 16.57
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.81788,
+      "longitude": -121.44299,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 73.33
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.81297,
+      "longitude": -121.44777,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 12.38
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.81755,
+      "longitude": -121.44398,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 20.64
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.80522,
+      "longitude": -121.44698,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 5.1
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.81258,
+      "longitude": -121.44888,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 9.21
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81194,
+      "longitude": -121.44958,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 13.13
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81125,
+      "longitude": -121.45012,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 37.05
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.80148,
+      "longitude": -121.44586,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 5.1
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.81679,
+      "longitude": -121.44844,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 73.33
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.81641,
+      "longitude": -121.44953,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 57.12
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81533,
+      "longitude": -121.45079,
+      "observed_at": "2018-11-08T21:30:00+00:00",
+      "values": {
+        "frp_mw": 13.74
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81997,
+      "longitude": -121.44676,
+      "observed_at": "2018-11-08T21:30:00+00:00",
+      "values": {
+        "frp_mw": 25.35
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.80356,
+      "longitude": -121.45179,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 13.13
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.80407,
+      "longitude": -121.45273,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 10.87
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.80297,
+      "longitude": -121.45193,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 14.46
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.81131,
+      "longitude": -121.45509,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 9.21
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.82024,
+      "longitude": -121.45023,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 57.12
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.81946,
+      "longitude": -121.45251,
+      "observed_at": "2018-11-08T21:30:00+00:00",
+      "values": {
+        "frp_mw": 27.1
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.80033,
+      "longitude": -121.4516,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 10.87
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N20 VIIRS",
+      "latitude": 39.81517,
+      "longitude": -121.45558,
+      "observed_at": "2018-11-08T20:39:00+00:00",
+      "values": {
+        "frp_mw": 57.12
+      }
+    },
+    {
+      "source": "firms",
+      "site": "N VIIRS",
+      "latitude": 39.79707,
+      "longitude": -121.44817,
+      "observed_at": "2018-11-08T19:50:00+00:00",
+      "values": {
+        "frp_mw": 12.67
+      }
+    }
+  ],
+  "goes": [
+    {
+      "source": "goes",
+      "site": "G18 ABI",
+      "latitude": 34.088676,
+      "longitude": -118.543558,
+      "observed_at": "2025-01-07T22:03:54.500000+00:00",
+      "values": {
+        "fire_mask": 30,
+        "frp_mw": 504.927
+      },
+      "available_at": "2025-01-07T22:04:14.600000+00:00"
+    },
+    {
+      "source": "goes",
+      "site": "G18 ABI",
+      "latitude": 34.063331,
+      "longitude": -118.574497,
+      "observed_at": "2025-01-07T22:03:54.500000+00:00",
+      "values": {
+        "fire_mask": 30,
+        "frp_mw": 630.466
+      },
+      "available_at": "2025-01-07T22:04:14.600000+00:00"
+    },
+    {
+      "source": "goes",
+      "site": "G18 ABI",
+      "latitude": 34.064123,
+      "longitude": -118.550019,
+      "observed_at": "2025-01-07T22:03:54.500000+00:00",
+      "values": {
+        "fire_mask": 30,
+        "frp_mw": 2387.32
+      },
+      "available_at": "2025-01-07T22:04:14.600000+00:00"
+    },
+    {
+      "source": "goes",
+      "site": "G18 ABI",
+      "latitude": 34.064917,
+      "longitude": -118.525535,
+      "observed_at": "2025-01-07T22:03:54.500000+00:00",
+      "values": {
+        "fire_mask": 30,
+        "frp_mw": 1336.119
+      },
+      "available_at": "2025-01-07T22:04:14.600000+00:00"
+    }
+  ],
+  "glm": [
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 38.522263,
+      "longitude": -120.115311,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 5.928491282190224e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 35.999062,
+      "longitude": -115.258957,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 6.928487262411218e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 36.056637,
+      "longitude": -113.585106,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 3.628500527681937e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 38.964699,
+      "longitude": -120.002289,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 3.928499321748235e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 39.071686,
+      "longitude": -117.245003,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 6.728488066367019e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 39.819572,
+      "longitude": -115.162125,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 1.528508969217849e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 38.028488,
+      "longitude": -114.106728,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 7.528484850543815e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 38.562473,
+      "longitude": -120.118279,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 8.28511783063153e-15
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 35.454887,
+      "longitude": -117.676224,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 4.2284981158145334e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 37.440804,
+      "longitude": -112.280975,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 2.1285065573504455e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 36.258755,
+      "longitude": -117.130928,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 4.2284981158145334e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 35.184582,
+      "longitude": -113.423393,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 2.212842616177033e-13
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 36.356983,
+      "longitude": -113.041702,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 6.285125870189541e-15
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 39.732056,
+      "longitude": -120.054741,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 4.528496909880832e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 34.87896,
+      "longitude": -117.812065,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 1.162846836944989e-13
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 38.562008,
+      "longitude": -120.115425,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 5.4284932920797266e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 31.578419,
+      "longitude": -111.797432,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 7.285121850410535e-15
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 38.256237,
+      "longitude": -119.902489,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 8.22848203669851e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 36.935223,
+      "longitude": -116.271919,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 9.728476007030002e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 34.884018,
+      "longitude": -113.188354,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 3.0285029395493403e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 37.272217,
+      "longitude": -119.161057,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 1.2285101751515506e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 36.068935,
+      "longitude": -116.885391,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 2.5285049494388432e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 35.44426,
+      "longitude": -112.684174,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 2.3285057533946443e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 36.939003,
+      "longitude": -116.084976,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 9.285113810852524e-15
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 35.426426,
+      "longitude": -113.707314,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 3.3285017336156386e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 38.699684,
+      "longitude": -115.104126,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 1.2285101751515506e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 37.579937,
+      "longitude": -118.930237,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 1.1128470379339394e-13
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 37.258949,
+      "longitude": -119.063759,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 2.5285049494388432e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 38.892403,
+      "longitude": -120.022255,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 7.228486056477516e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 35.592327,
+      "longitude": -113.645905,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 1.2285101751515506e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 37.873436,
+      "longitude": -119.700256,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 6.285125870189541e-15
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 35.829697,
+      "longitude": -113.799515,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 1.2285101751515506e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 36.167583,
+      "longitude": -116.55751,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 1.8285077632841472e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 38.095387,
+      "longitude": -114.67627,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 1.2628464349670885e-13
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 37.364693,
+      "longitude": -119.101868,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 3.0285029395493403e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 35.751587,
+      "longitude": -113.737556,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 2.372841973012392e-13
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 38.568623,
+      "longitude": -120.035408,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 8.28511783063153e-15
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 37.274643,
+      "longitude": -119.159782,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 8.28511783063153e-15
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    },
+    {
+      "source": "glm",
+      "site": "G18 GLM",
+      "latitude": 35.042389,
+      "longitude": -113.309578,
+      "observed_at": "2024-07-13T23:00:40+00:00",
+      "values": {
+        "flash_energy_j": 1.4285093711957495e-14
+      },
+      "available_at": "2024-07-13T23:00:41.700000+00:00"
+    }
+  ],
+  "scar": [],
+  "treatment": [
+    {
+      "source": "treatment",
+      "site": "Long Canyon · RX Herbiviory",
+      "latitude": 34.230949,
+      "longitude": -118.791157,
+      "observed_at": "2026-04-30T07:00:00+00:00",
+      "values": {
+        "treated_acres": 39.4
+      },
+      "available_at": "2026-10-27T07:00:00+00:00"
+    }
+  ],
+  "usgs": [
+    {
+      "source": "usgs",
+      "site": "USGS-11109000",
+      "latitude": 34.403606,
+      "longitude": -118.739241,
+      "observed_at": "2026-12-12T07:15:00+00:00",
+      "values": {
+        "streamflow_cms": 2.9166
+      },
+      "available_at": "2026-12-12T07:21:13.117751+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11092450",
+      "latitude": 34.161672,
+      "longitude": -118.466749,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 1.4215
+      },
+      "available_at": "2026-12-12T07:09:13.618004+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11113000",
+      "latitude": 34.441659,
+      "longitude": -118.927302,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 1.3875
+      },
+      "available_at": "2026-12-12T07:19:12.768808+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11109800",
+      "latitude": 34.460271,
+      "longitude": -118.75202,
+      "observed_at": "2026-12-12T06:45:00+00:00",
+      "values": {
+        "streamflow_cms": 0.205
+      },
+      "available_at": "2026-12-12T07:02:15.885714+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11113500",
+      "latitude": 34.41333,
+      "longitude": -119.082327,
+      "observed_at": "2026-12-12T06:30:00+00:00",
+      "values": {
+        "streamflow_cms": 0.4729
+      },
+      "available_at": "2026-12-12T06:42:13.484658+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11097000",
+      "latitude": 34.253614,
+      "longitude": -118.38897,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 0.0
+      },
+      "available_at": "2026-12-12T07:05:14.280588+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11109600",
+      "latitude": 34.523047,
+      "longitude": -118.757021,
+      "observed_at": "2026-12-12T07:15:00+00:00",
+      "values": {
+        "streamflow_cms": 3.1998
+      },
+      "available_at": "2026-12-12T07:22:11.691223+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11118500",
+      "latitude": 34.352214,
+      "longitude": -119.308422,
+      "observed_at": "2026-12-12T07:15:00+00:00",
+      "values": {
+        "streamflow_cms": 0.8495
+      },
+      "available_at": "2026-12-12T07:22:11.593613+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11098000",
+      "latitude": 34.222226,
+      "longitude": -118.177558,
+      "observed_at": "2026-12-12T07:15:00+00:00",
+      "values": {
+        "streamflow_cms": 0.1158
+      },
+      "available_at": "2026-12-12T07:25:14.553586+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11111500",
+      "latitude": 34.577766,
+      "longitude": -119.257335,
+      "observed_at": "2026-12-12T06:40:00+00:00",
+      "values": {
+        "streamflow_cms": 0.085
+      },
+      "available_at": "2026-12-12T06:48:19.626217+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11105510",
+      "latitude": 34.043333,
+      "longitude": -118.684167,
+      "observed_at": "2012-10-29T06:45:00+00:00",
+      "values": {
+        "streamflow_cms": 0.0
+      },
+      "available_at": "2025-08-13T00:46:48.840772+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11106550",
+      "latitude": 34.17945,
+      "longitude": -119.039824,
+      "observed_at": "2016-11-01T07:55:00+00:00",
+      "values": {
+        "streamflow_cms": 0.1877
+      },
+      "available_at": "2025-08-12T09:49:15.101836+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11118400",
+      "latitude": 34.358331,
+      "longitude": -119.310669,
+      "observed_at": "2007-10-01T06:45:00+00:00",
+      "values": {
+        "streamflow_cms": 0.0736
+      },
+      "available_at": "2025-08-11T18:00:10.842275+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11109550",
+      "latitude": 34.630822,
+      "longitude": -118.74841,
+      "observed_at": "2023-05-01T07:45:00+00:00",
+      "values": {
+        "streamflow_cms": 4.644
+      },
+      "available_at": "2026-06-02T16:25:01.091236+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11114495",
+      "latitude": 34.502766,
+      "longitude": -119.357314,
+      "observed_at": "2025-10-01T08:00:00+00:00",
+      "values": {
+        "streamflow_cms": 0.0246
+      },
+      "available_at": "2026-03-06T15:47:21.920652+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11390000",
+      "latitude": 39.725995,
+      "longitude": -121.708864,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 4.8139
+      },
+      "available_at": "2026-12-12T07:17:12.414468+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11401920",
+      "latitude": 39.945833,
+      "longitude": -120.9425,
+      "observed_at": "2026-12-12T06:30:00+00:00",
+      "values": {
+        "streamflow_cms": 0.9911
+      },
+      "available_at": "2026-12-12T06:37:18.709408+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11402000",
+      "latitude": 40.00292,
+      "longitude": -120.954371,
+      "observed_at": "2026-12-12T06:30:00+00:00",
+      "values": {
+        "streamflow_cms": 1.8463
+      },
+      "available_at": "2026-12-12T06:42:18.342468+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11383500",
+      "latitude": 40.014021,
+      "longitude": -121.948287,
+      "observed_at": "2026-12-12T06:15:00+00:00",
+      "values": {
+        "streamflow_cms": 4.1059
+      },
+      "available_at": "2026-12-12T06:33:13.301203+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11413000",
+      "latitude": 39.524871,
+      "longitude": -120.937975,
+      "observed_at": "2026-12-12T06:45:00+00:00",
+      "values": {
+        "streamflow_cms": 4.9554
+      },
+      "available_at": "2026-12-12T06:59:17.853488+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11381500",
+      "latitude": 40.054602,
+      "longitude": -122.024154,
+      "observed_at": "2026-12-12T06:45:00+00:00",
+      "values": {
+        "streamflow_cms": 4.7006
+      },
+      "available_at": "2026-12-12T06:53:13.060639+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-10290500",
+      "latitude": 38.172142,
+      "longitude": -119.324603,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 0.1481
+      },
+      "available_at": "2026-12-12T07:06:17.618725+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11264500",
+      "latitude": 37.731304,
+      "longitude": -119.559024,
+      "observed_at": "2026-12-12T06:30:00+00:00",
+      "values": {
+        "streamflow_cms": 1.4357
+      },
+      "available_at": "2026-12-12T06:43:15.424162+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-10265100",
+      "latitude": 37.750278,
+      "longitude": -118.939444,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 0.5493
+      },
+      "available_at": "2026-12-12T07:12:23.818322+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11224000",
+      "latitude": 37.631944,
+      "longitude": -119.086389,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 0.3455
+      },
+      "available_at": "2026-12-12T07:05:15.172521+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11274790",
+      "latitude": 37.916577,
+      "longitude": -119.659863,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 1.7188
+      },
+      "available_at": "2026-12-12T07:17:11.805979+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11266500",
+      "latitude": 37.716278,
+      "longitude": -119.665667,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 2.4239
+      },
+      "available_at": "2026-12-12T07:09:13.878242+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-10265150",
+      "latitude": 37.668811,
+      "longitude": -118.817615,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 0.9288
+      },
+      "available_at": "2026-12-12T07:12:14.235476+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11276500",
+      "latitude": 37.937409,
+      "longitude": -119.7982,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 1.3054
+      },
+      "available_at": "2026-12-12T07:18:16.081799+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-10293000",
+      "latitude": 38.327696,
+      "longitude": -119.214876,
+      "observed_at": "2026-12-12T07:10:00+00:00",
+      "values": {
+        "streamflow_cms": 0.6315
+      },
+      "available_at": "2026-12-12T07:18:22.037799+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11278000",
+      "latitude": 37.969074,
+      "longitude": -119.882092,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 0.1807
+      },
+      "available_at": "2026-12-12T07:18:16.125854+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11277300",
+      "latitude": 37.967685,
+      "longitude": -119.91737,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 0.2039
+      },
+      "available_at": "2026-12-12T07:17:14.702228+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11276600",
+      "latitude": 37.879353,
+      "longitude": -119.947092,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 1.4725
+      },
+      "available_at": "2026-12-12T07:16:12.399709+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11278300",
+      "latitude": 37.894353,
+      "longitude": -119.962648,
+      "observed_at": "2026-12-12T07:15:00+00:00",
+      "values": {
+        "streamflow_cms": 0.5239
+      },
+      "available_at": "2026-12-12T07:25:18.170057+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11278400",
+      "latitude": 37.890186,
+      "longitude": -119.969871,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 7.7022
+      },
+      "available_at": "2026-12-12T07:20:14.044048+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-11276900",
+      "latitude": 37.881575,
+      "longitude": -119.970148,
+      "observed_at": "2026-12-12T07:00:00+00:00",
+      "values": {
+        "streamflow_cms": 1.2912
+      },
+      "available_at": "2026-12-12T07:16:12.387356+00:00"
+    },
+    {
+      "source": "usgs",
+      "site": "USGS-10295500",
+      "latitude": 38.360748,
+      "longitude": -119.444887,
+      "observed_at": "2008-10-01T06:45:00+00:00",
+      "values": {
+        "streamflow_cms": 0.2832
+      },
+      "available_at": "2025-08-29T13:43:46.710333+00:00"
+    }
+  ],
+  "cdec": [
+    {
+      "source": "cdec",
+      "site": "FOR",
+      "latitude": 39.81278,
+      "longitude": -121.32168,
+      "observed_at": "2026-12-11T13:00:00+00:00",
+      "values": {
+        "snow_water_equivalent_mm": 100.58
+      }
+    },
+    {
+      "source": "cdec",
+      "site": "BKL",
+      "latitude": 39.85292,
+      "longitude": -121.25135,
+      "observed_at": "2026-12-11T13:00:00+00:00",
+      "values": {
+        "snow_water_equivalent_mm": 155.45
+      }
+    },
+    {
+      "source": "cdec",
+      "site": "DAN",
+      "latitude": 37.898045,
+      "longitude": -119.258808,
+      "observed_at": "2026-12-11T13:00:00+00:00",
+      "values": {
+        "snow_water_equivalent_mm": 171.96
+      }
+    },
+    {
+      "source": "cdec",
+      "site": "TNY",
+      "latitude": 37.83725,
+      "longitude": -119.450185,
+      "observed_at": "2026-12-11T13:00:00+00:00",
+      "values": {
+        "snow_water_equivalent_mm": 168.4
+      }
+    },
+    {
+      "source": "cdec",
+      "site": "SLI",
+      "latitude": 38.091234,
+      "longitude": -119.431881,
+      "observed_at": "2026-12-11T13:00:00+00:00",
+      "values": {
+        "snow_water_equivalent_mm": 211.58
+      }
+    },
+    {
+      "source": "cdec",
+      "site": "MHP",
+      "latitude": 37.6124,
+      "longitude": -119.031746,
+      "observed_at": "2026-12-11T13:00:00+00:00",
+      "values": {
+        "snow_water_equivalent_mm": 155.45
+      }
+    },
+    {
+      "source": "cdec",
+      "site": "GRM",
+      "latitude": 37.549599,
+      "longitude": -119.232559,
+      "observed_at": "2026-12-11T12:00:00+00:00",
+      "values": {
+        "snow_water_equivalent_mm": 123.44
+      }
+    },
+    {
+      "source": "cdec",
+      "site": "PDS",
+      "latitude": 38.046117,
+      "longitude": -119.671748,
+      "observed_at": "2026-12-11T13:00:00+00:00",
+      "values": {
+        "snow_water_equivalent_mm": 269.75
+      }
+    },
+    {
+      "source": "cdec",
+      "site": "HRS",
+      "latitude": 38.158,
+      "longitude": -119.662,
+      "observed_at": "2026-12-11T13:00:00+00:00",
+      "values": {
+        "snow_water_equivalent_mm": 286.26
+      }
+    },
+    {
+      "source": "cdec",
+      "site": "GIN",
+      "latitude": 37.766887,
+      "longitude": -119.774907,
+      "observed_at": "2026-12-11T13:00:00+00:00",
+      "values": {
+        "snow_water_equivalent_mm": 128.02
+      }
+    },
+    {
+      "source": "cdec",
+      "site": "LVT",
+      "latitude": 38.282,
+      "longitude": -119.621,
+      "observed_at": "2026-12-11T09:00:00+00:00",
+      "values": {
+        "snow_water_equivalent_mm": 320.04
+      }
+    }
+  ],
+  "_sources": {
+    "retrieved": "2026-12-12T07:28:03.344615+00:00",
+    "satellite_archives": {
+      "goes": "https://noaa-goes18.s3.amazonaws.com/ABI-L2-FDCC/2025/007/22/OR_ABI-L2-FDCC-M6_G18_s20250072201172_e20250072203545_c20250072204146.nc",
+      "glm": "https://noaa-goes18.s3.amazonaws.com/GLM-L2-LCFA/2024/195/23/OR_GLM-L2-LCFA_G18_s20241952300200_e20241952300400_c20241952300417.nc",
+      "viirs": "https://firms.modaps.eosdis.nasa.gov/data/country/viirs-jpss1/2018/viirs-jpss1_2018_United_States.csv",
+      "snpp": "https://firms.modaps.eosdis.nasa.gov/data/country/viirs-snpp/2018/viirs-snpp_2018_United_States.csv"
+    },
+    "station_catalogue": "https://cdec.water.ca.gov/dynamicapp/staMeta?station_id=STATION_ID",
+    "endpoints": {
+      "raws": "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/PublicView_RAWS/FeatureServer/1",
+      "nfmd": "https://services.arcgis.com/BLN4oKB0N1YSgvY8/arcgis/rest/services/FEMS_-_Fuel_Moisture_Data_view/FeatureServer/0",
+      "firms": "https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_USA_contiguous_and_Hawaii_24h.csv",
+      "goes": "https://noaa-goes18.s3.amazonaws.com/?prefix=ABI-L2-FDCC/",
+      "glm": "https://noaa-goes18.s3.amazonaws.com/?prefix=GLM-L2-LCFA/",
+      "scar": "https://services1.arcgis.com/jUJYIo9tSA7EHvfZ/arcgis/rest/services/California_Fire_Perimeters_last_5_years/FeatureServer/1",
+      "treatment": "https://services1.arcgis.com/jUJYIo9tSA7EHvfZ/arcgis/rest/services/CMDash_v3_view/FeatureServer/2",
+      "usgs": "https://api.waterdata.usgs.gov/ogcapi/v0/collections/latest-continuous/items",
+      "cdec": "https://cdec.water.ca.gov/dynamicapp/req/CSVDataServlet"
+    }
+  }
+}

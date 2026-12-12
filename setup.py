@@ -2,6 +2,8 @@
 Setup script for California Climate Model.
 """
 
+from pathlib import Path
+
 from setuptools import setup, find_packages
 
 with open("README.md", "r", encoding="utf-8") as fh:
@@ -14,9 +16,16 @@ with open("requirements.txt", "r", encoding="utf-8") as fh:
         if line.strip() and not line.startswith("#")
     ]
 
+# Match the paths used by the API and the climate archives in a source checkout.
+packages = find_packages(include=["src", "src.*"]) + ["data"]
+package_data = {"data": ["*.json", "*.npz", "*.csv", "*/*.json", "*/*.csv", "*/*.csv.gz", "*/*.npz", "*/*.geojson"], "src.api": ["static/*.html"]}
+if Path("frontend/dist/index.html").is_file():
+    packages.append("frontend")
+    package_data["frontend"] = ["dist/index.html", "dist/assets/*"]
+
 setup(
     name="california-climate-model",
-    version="2.1.0",
+    version="3.0.0",
     author="Cole Dexter",
     description=(
         "Physics-based California climate simulation, atmospheric diagnostics, "
@@ -25,7 +34,7 @@ setup(
     long_description=long_description,
     long_description_content_type="text/markdown",
     url="https://github.com/cole-dexter/california-climate-model",
-    packages=find_packages(),
+    packages=packages,
     classifiers=[
         "Development Status :: 4 - Beta",
         "Intended Audience :: Science/Research",
@@ -56,8 +65,5 @@ setup(
             "california-climate=src.cli:cli",
         ],
     },
-    include_package_data=True,
-    package_data={
-        "": ["data/*.json", "src/api/static/*.html", "docker/*", "k8s/*"],
-    },
+    package_data=package_data,
 )

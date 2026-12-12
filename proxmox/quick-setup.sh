@@ -214,7 +214,7 @@ run_quick_installation() {
     # Deploy application
     log_info "Deploying application..."
     chmod +x proxmox/deploy-proxmox.sh
-    ./proxmox/deploy-proxmox.sh
+    CCM_LOCAL_K3S=1 ./proxmox/deploy-proxmox.sh
     
     log_success "Quick installation completed"
 }
@@ -235,7 +235,7 @@ run_application_only() {
     # Deploy application
     log_info "Deploying application..."
     chmod +x proxmox/deploy-proxmox.sh
-    ./proxmox/deploy-proxmox.sh
+    CCM_LOCAL_K3S=1 ./proxmox/deploy-proxmox.sh
     
     log_success "Application deployment completed"
 }
@@ -252,7 +252,7 @@ show_access_info() {
     echo "Cluster IP: $cluster_ip"
     echo ""
     echo "API Server: http://$cluster_ip:8000"
-    echo "Grafana: http://$cluster_ip:3000 (admin/admin)"
+    echo "Grafana: http://$cluster_ip:3000"
     echo "Prometheus: http://$cluster_ip:9090"
     echo "Flower: http://$cluster_ip:5555"
     echo "Longhorn UI: http://$cluster_ip:8080"

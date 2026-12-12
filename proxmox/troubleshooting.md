@@ -131,7 +131,7 @@ kubectl port-forward svc/prometheus-service 9090:9090 -n climate-model
 
 # Check Grafana datasources
 kubectl port-forward svc/grafana-service 3000:3000 -n climate-model
-# Open http://localhost:3000 (admin/admin)
+# Open http://localhost:3000
 ```
 
 **Common fixes**:

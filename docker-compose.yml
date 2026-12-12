@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # Redis for message broker and caching
   redis:
@@ -25,7 +23,7 @@ services:
     environment:
       POSTGRES_DB: climate_model
       POSTGRES_USER: climate
-      POSTGRES_PASSWORD: climate_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
       - "5432:5432"
     volumes:
@@ -48,7 +46,8 @@ services:
       - "8000:8000"
     environment:
       - REDIS_URL=redis://redis:6379/0
-      - DATABASE_URL=postgresql://climate:climate_password@postgres:5432/climate_model
+      - DATABASE_URL=postgresql+psycopg://climate@postgres:5432/climate_model
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - API_HOST=0.0.0.0
@@ -73,11 +72,14 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: climate-worker
     command: ["./entrypoint.sh", "worker"]
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A src.workers.celery_app inspect ping -d worker@$$HOSTNAME --timeout 5"]
+      timeout: 15s
     environment:
       - REDIS_URL=redis://redis:6379/0
-      - DATABASE_URL=postgresql://climate:climate_password@postgres:5432/climate_model
+      - DATABASE_URL=postgresql+psycopg://climate@postgres:5432/climate_model
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - WORKER_CONCURRENCY=4
@@ -98,11 +100,14 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: fire-risk-worker
     command: ["./entrypoint.sh", "worker"]
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A src.workers.celery_app inspect ping -d worker@$$HOSTNAME --timeout 5"]
+      timeout: 15s
     environment:
       - REDIS_URL=redis://redis:6379/0
-      - DATABASE_URL=postgresql://climate:climate_password@postgres:5432/climate_model
+      - DATABASE_URL=postgresql+psycopg://climate@postgres:5432/climate_model
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - WORKER_CONCURRENCY=4
@@ -125,9 +130,13 @@ services:
       dockerfile: Dockerfile
     container_name: data-worker
     command: ["./entrypoint.sh", "worker"]
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A src.workers.celery_app inspect ping -d worker@$$HOSTNAME --timeout 5"]
+      timeout: 15s
     environment:
       - REDIS_URL=redis://redis:6379/0
-      - DATABASE_URL=postgresql://climate:climate_password@postgres:5432/climate_model
+      - DATABASE_URL=postgresql+psycopg://climate@postgres:5432/climate_model
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - WORKER_CONCURRENCY=2
@@ -150,9 +159,12 @@ services:
       dockerfile: Dockerfile
     container_name: climate-beat
     command: ["./entrypoint.sh", "beat"]
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 $$(cat /tmp/celerybeat.pid)"]
     environment:
       - REDIS_URL=redis://redis:6379/0
-      - DATABASE_URL=postgresql://climate:climate_password@postgres:5432/climate_model
+      - DATABASE_URL=postgresql+psycopg://climate@postgres:5432/climate_model
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - LOG_LEVEL=INFO
@@ -171,6 +183,8 @@ services:
       dockerfile: Dockerfile
     container_name: climate-flower
     command: ["./entrypoint.sh", "flower"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5555/"]
     ports:
       - "5555:5555"
     environment:
@@ -209,7 +223,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:?Set GF_SECURITY_ADMIN_PASSWORD in .env}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./docker/grafana/dashboards:/etc/grafana/provisioning/dashboards

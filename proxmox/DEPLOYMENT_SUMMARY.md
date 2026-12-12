@@ -136,7 +136,7 @@ This document provides a complete summary of the California Climate Model deploy
 
 ### Access Control
 - RBAC for Kubernetes resources
-- Secrets management for sensitive data
+- [Pre-provisioned Kubernetes Secret](../k8s/README.md) for PostgreSQL and Grafana
 - Regular security updates
 
 ## Monitoring and Alerting

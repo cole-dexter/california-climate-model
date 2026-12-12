@@ -1,5 +1,7 @@
 # Proxmox Scripts for California Climate Model
 
+**Required before application deployment.** [Provision the database and Grafana credentials](../k8s/README.md) on your cluster, including when upgrading. On a new K3s host the installer checks for this Secret after creating the namespace.
+
 This directory contains automated scripts for deploying the California Climate Model on a Proxmox k3s cluster. These scripts are designed to be similar to the popular tteck Proxmox helper scripts, providing a streamlined installation experience.
 
 ## Scripts Overview
@@ -279,7 +281,7 @@ The scripts automatically configure UFW with:
 
 ### Data Security
 - Persistent volumes are encrypted by Longhorn
-- Database passwords are stored in Kubernetes secrets
+- PostgreSQL and Grafana read passwords from the externally managed Kubernetes Secret.
 - API keys are managed via environment variables
 
 ## Performance Tuning

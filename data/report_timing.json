@@ -1,0 +1,572 @@
+{
+  "retrieved_utc": "2026-12-12",
+  "no_indexed_updates": [
+    "camp_fire_2018",
+    "woolsey_fire_2018",
+    "thomas_fire_2017",
+    "glass_fire_2020",
+    "valley_fire_2015"
+  ],
+  "cases": {
+    "palisades_fire_2025": {
+      "incident_start": "2025-01-07T10:30:00-08:00",
+      "incident_url": "https://www.fire.ca.gov/incidents/2025/1/7/palisades-fire",
+      "additional_reports": [
+        {
+          "reported_at": "2025-01-07T13:24:00-08:00",
+          "reported_acres": 200,
+          "report_url": "https://www.fire.ca.gov/incidents/2025/1/7/palisades-fire/updates/51d5995e-b2b6-4933-a735-c3e3b795524a",
+          "page_sha256": "470e499e453c12f5d6eb98f8b061c379aa684c3795a097a856ef7e6914462b24"
+        },
+        {
+          "reported_at": "2025-01-07T16:28:00-08:00",
+          "reported_acres": 1262,
+          "report_url": "https://www.fire.ca.gov/incidents/2025/1/7/palisades-fire/updates/7beb45b4-707f-43a3-b963-0430fff85c65",
+          "page_sha256": "adb205ed83607f9839e77a0506141787ce59cf2efb4c217c8934b967de90478a"
+        }
+      ],
+      "initial": {
+        "station": "SMO",
+        "url": "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=SMO&data=tmpf&data=relh&data=drct&data=sknt&data=p01i&data=metar&sts=2025-01-07T16%3A00Z&ets=2025-01-07T19%3A00Z&tz=UTC&format=onlycomma&report_type=3&missing=M&trace=T",
+        "sample": {
+          "valid": "2025-01-07T17:51:00+00:00",
+          "observed": "2025-01-07T17:51:00+00:00",
+          "flags": [],
+          "temperature": 18.333,
+          "humidity": 32.72,
+          "wind_speed": 8.746,
+          "wind_direction": 10.0,
+          "precipitation": 0.0
+        }
+      },
+      "observed": {
+        "station": "SMO",
+        "url": "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=SMO&data=tmpf&data=relh&data=drct&data=sknt&data=p01i&data=metar&sts=2025-01-08T06%3A00Z&ets=2025-01-08T10%3A00Z&tz=UTC&format=onlycomma&report_type=3&missing=M&trace=T",
+        "rows": [
+          {
+            "valid": "2025-01-08T07:00:00+00:00",
+            "observed": "2025-01-08T06:51:00+00:00",
+            "flags": [
+              "maintenance_indicator"
+            ],
+            "temperature": 17.222,
+            "humidity": 4.55,
+            "wind_speed": 7.717,
+            "wind_direction": 360.0,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2025-01-08T08:00:00+00:00",
+            "observed": "2025-01-08T07:51:00+00:00",
+            "flags": [
+              "maintenance_indicator"
+            ],
+            "temperature": 16.667,
+            "humidity": 5.74,
+            "wind_speed": 6.173,
+            "wind_direction": 360.0,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2025-01-08T09:00:00+00:00",
+            "observed": "2025-01-08T08:51:00+00:00",
+            "flags": [
+              "maintenance_indicator"
+            ],
+            "temperature": 16.111,
+            "humidity": 5.95,
+            "wind_speed": 5.659,
+            "wind_direction": 360.0,
+            "precipitation": 0.0
+          }
+        ]
+      },
+      "forecast": {
+        "cycle_time": "2025-01-07T12:00:00+00:00",
+        "published": {
+          "19": "2025-01-07T13:16:13+00:00",
+          "20": "2025-01-07T13:18:05+00:00",
+          "21": "2025-01-07T13:18:04+00:00"
+        },
+        "url": "https://hrrrzarr.s3.amazonaws.com/sfc/20250107/20250107_12z_fcst.zarr/",
+        "rows": [
+          {
+            "valid": "2025-01-08T07:00:00+00:00",
+            "temperature": 11.111,
+            "humidity": 16.3,
+            "wind_speed": 13.925,
+            "wind_direction": 13.35,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2025-01-08T08:00:00+00:00",
+            "temperature": 10.612,
+            "humidity": 17.4,
+            "wind_speed": 14.079,
+            "wind_direction": 15.75,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2025-01-08T09:00:00+00:00",
+            "temperature": 10.408,
+            "humidity": 18.5,
+            "wind_speed": 14.272,
+            "wind_direction": 16.59,
+            "precipitation": 0.0
+          }
+        ]
+      }
+    },
+    "eaton_fire_2025": {
+      "incident_start": "2025-01-07T18:18:00-08:00",
+      "incident_url": "https://www.fire.ca.gov/incidents/2025/1/7/eaton-fire",
+      "additional_reports": [
+        {
+          "reported_at": "2025-01-07T21:11:00-08:00",
+          "reported_acres": 400,
+          "report_url": "https://www.fire.ca.gov/incidents/2025/1/7/eaton-fire/updates/71ef873d-6f0f-4c1b-81f3-9219cd34b225",
+          "page_sha256": "bf74f84e29aaf9881588ac109fd4f778ff9e776de7cecd0d95ce1b48cf2d097b"
+        },
+        {
+          "reported_at": "2025-01-08T00:07:00-08:00",
+          "reported_acres": 1000,
+          "report_url": "https://www.fire.ca.gov/incidents/2025/1/7/eaton-fire/updates/ad32e1dd-8593-4b8e-afc4-690463bb4eaa",
+          "page_sha256": "ad99ecbcf8fa63e2cd84b80145fc06739a3ac6b682ddb15f57d8678718d46820"
+        }
+      ],
+      "initial": {
+        "station": "BUR",
+        "url": "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=BUR&data=tmpf&data=relh&data=drct&data=sknt&data=p01i&data=metar&sts=2025-01-08T00%3A00Z&ets=2025-01-08T03%3A00Z&tz=UTC&format=onlycomma&report_type=3&missing=M&trace=T",
+        "sample": {
+          "valid": "2025-01-08T01:53:00+00:00",
+          "observed": "2025-01-08T01:53:00+00:00",
+          "flags": [
+            "maintenance_indicator"
+          ],
+          "temperature": 17.222,
+          "humidity": 14.6,
+          "wind_speed": 14.919,
+          "wind_direction": 10.0,
+          "precipitation": 0.0
+        }
+      },
+      "observed": {
+        "station": "BUR",
+        "url": "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=BUR&data=tmpf&data=relh&data=drct&data=sknt&data=p01i&data=metar&sts=2025-01-08T14%3A00Z&ets=2025-01-08T16%3A00Z&tz=UTC&format=onlycomma&report_type=3&missing=M&trace=T",
+        "rows": [
+          {
+            "valid": "2025-01-08T15:00:00+00:00",
+            "observed": "2025-01-08T14:53:00+00:00",
+            "flags": [
+              "maintenance_indicator"
+            ],
+            "temperature": 15.0,
+            "humidity": 14.74,
+            "wind_speed": 3.601,
+            "wind_direction": 10.0,
+            "precipitation": 0.0
+          }
+        ]
+      },
+      "forecast": {
+        "cycle_time": "2025-01-07T18:00:00+00:00",
+        "published": {
+          "21": "2025-01-07T19:16:43+00:00"
+        },
+        "url": "https://hrrrzarr.s3.amazonaws.com/sfc/20250107/20250107_18z_fcst.zarr/",
+        "rows": [
+          {
+            "valid": "2025-01-08T15:00:00+00:00",
+            "temperature": 8.112,
+            "humidity": 17.6,
+            "wind_speed": 20.709,
+            "wind_direction": 18.92,
+            "precipitation": 0.0
+          }
+        ]
+      }
+    },
+    "park_fire_2024": {
+      "incident_start": "2024-07-24T14:52:00-07:00",
+      "incident_url": "https://www.fire.ca.gov/incidents/2024/7/24/park-fire",
+      "additional_reports": [
+        {
+          "reported_at": "2024-07-24T17:45:00-07:00",
+          "reported_acres": 40,
+          "report_url": "https://www.fire.ca.gov/incidents/2024/7/24/park-fire/updates/aa7088f4-09da-493f-a854-5c02308ae8f2",
+          "page_sha256": "7953f73f1c9592d87437677c581afcab0d8df1c85849f24df3f433205af70d78"
+        },
+        {
+          "reported_at": "2024-07-24T20:06:00-07:00",
+          "reported_acres": 1500,
+          "report_url": "https://www.fire.ca.gov/incidents/2024/7/24/park-fire/updates/1adf5fe6-f73b-4bde-b340-2c17e9d6d013",
+          "page_sha256": "81a7a27830d7a9ef33d01461c11565a8b4e780af0c9a626d0e4e3e7a01e7c1e7"
+        },
+        {
+          "reported_at": "2024-07-24T23:26:00-07:00",
+          "reported_acres": 6465,
+          "report_url": "https://www.fire.ca.gov/incidents/2024/7/24/park-fire/updates/5440492b-6512-4a74-98e3-05c46da1a299",
+          "page_sha256": "ed54fb9c488a4b509ddea5032da63c8d10a4c53035096daad9b4b5341fb29f23"
+        },
+        {
+          "reported_at": "2024-07-25T07:22:00-07:00",
+          "reported_acres": 45550,
+          "report_url": "https://www.fire.ca.gov/incidents/2024/7/24/park-fire/updates/9c329c6f-6ec2-4200-9a3e-bb54cee2fc0c",
+          "page_sha256": "1c16094c884a2aa2850e42770a4b1499fb6ad3bd88ad8e8432d18058167dd4cb"
+        }
+      ],
+      "initial": {
+        "station": "OVE",
+        "url": "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=OVE&data=tmpf&data=relh&data=drct&data=sknt&data=p01i&data=metar&sts=2024-07-24T19%3A00Z&ets=2024-07-24T22%3A00Z&tz=UTC&format=onlycomma&report_type=3&missing=M&trace=T",
+        "sample": {
+          "valid": "2024-07-24T20:53:00+00:00",
+          "observed": "2024-07-24T20:53:00+00:00",
+          "flags": [],
+          "temperature": 41.111,
+          "humidity": 13.46,
+          "wind_speed": 5.659,
+          "wind_direction": 160.0,
+          "precipitation": 0.0
+        }
+      },
+      "observed": {
+        "station": "OVE",
+        "url": "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=OVE&data=tmpf&data=relh&data=drct&data=sknt&data=p01i&data=metar&sts=2024-07-25T21%3A00Z&ets=2024-07-26T01%3A00Z&tz=UTC&format=onlycomma&report_type=3&missing=M&trace=T",
+        "rows": [
+          {
+            "valid": "2024-07-25T22:00:00+00:00",
+            "observed": "2024-07-25T21:53:00+00:00",
+            "flags": [],
+            "temperature": 39.444,
+            "humidity": 13.64,
+            "wind_speed": 4.116,
+            "wind_direction": 190.0,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2024-07-25T23:00:00+00:00",
+            "observed": "2024-07-25T22:53:00+00:00",
+            "flags": [],
+            "temperature": 40.0,
+            "humidity": 11.35,
+            "wind_speed": 6.173,
+            "wind_direction": 150.0,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2024-07-26T00:00:00+00:00",
+            "observed": "2024-07-25T23:53:00+00:00",
+            "flags": [],
+            "temperature": 40.0,
+            "humidity": 12.74,
+            "wind_speed": 5.144,
+            "wind_direction": 180.0,
+            "precipitation": 0.0
+          }
+        ]
+      },
+      "forecast": {
+        "cycle_time": "2024-07-24T18:00:00+00:00",
+        "published": {
+          "28": "2024-07-24T19:27:16+00:00",
+          "29": "2024-07-24T19:29:37+00:00",
+          "30": "2024-07-24T19:29:38+00:00"
+        },
+        "url": "https://hrrrzarr.s3.amazonaws.com/sfc/20240724/20240724_18z_fcst.zarr/",
+        "rows": [
+          {
+            "valid": "2024-07-25T22:00:00+00:00",
+            "temperature": 39.48,
+            "humidity": 12.3,
+            "wind_speed": 6.114,
+            "wind_direction": 155.42,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2024-07-25T23:00:00+00:00",
+            "temperature": 39.834,
+            "humidity": 11.9,
+            "wind_speed": 6.026,
+            "wind_direction": 156.48,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2024-07-26T00:00:00+00:00",
+            "temperature": 39.623,
+            "humidity": 12.2,
+            "wind_speed": 6.266,
+            "wind_direction": 156.62,
+            "precipitation": 0.0
+          }
+        ]
+      }
+    },
+    "mckinney_fire_2022": {
+      "incident_start": "2022-07-29T14:16:00-07:00",
+      "incident_url": "https://www.fire.ca.gov/incidents/2022/7/29/mckinney-fire",
+      "additional_reports": [
+        {
+          "reported_at": "2022-07-29T16:43:00-07:00",
+          "reported_acres": 40,
+          "report_url": "https://www.fire.ca.gov/incidents/2022/7/29/mckinney-fire/updates/07060f35-f1b1-4728-a64a-b42cfb4977e8",
+          "page_sha256": "1d9b7ff7f6d6bb6775f2843cca4f14c1fb447c8a45ea2788a7ef872b6fe07c62"
+        }
+      ],
+      "initial": {
+        "station": "SIY",
+        "url": "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=SIY&data=tmpf&data=relh&data=drct&data=sknt&data=p01i&data=metar&sts=2022-07-29T19%3A00Z&ets=2022-07-29T22%3A00Z&tz=UTC&format=onlycomma&report_type=3&missing=M&trace=T",
+        "sample": {
+          "valid": "2022-07-29T20:53:00+00:00",
+          "observed": "2022-07-29T20:53:00+00:00",
+          "flags": [],
+          "temperature": 42.222,
+          "humidity": 8.96,
+          "wind_speed": 1.543,
+          "wind_direction": 320.0,
+          "precipitation": 0.0
+        }
+      }
+    },
+    "corral_grass_fire_2024": {
+      "incident_start": "2024-06-01T14:39:00-07:00",
+      "incident_url": "https://www.fire.ca.gov/incidents/2024/6/1/corral-fire",
+      "additional_reports": [
+        {
+          "reported_at": "2024-06-01T17:33:00-07:00",
+          "reported_acres": 946,
+          "report_url": "https://www.fire.ca.gov/incidents/2024/6/1/corral-fire/updates/c5543d3d-9c5f-4df6-ad1c-d39ebb6fd16c",
+          "page_sha256": "dda7a314f427ce682818e054b0511d0fb170971c0b66e491b0a77128dfb7a95f"
+        },
+        {
+          "reported_at": "2024-06-01T19:50:00-07:00",
+          "reported_acres": 4940,
+          "report_url": "https://www.fire.ca.gov/incidents/2024/6/1/corral-fire/updates/647e7467-ed4b-49d8-b7f5-9108f3765248",
+          "page_sha256": "f07c0b9083116c138bc16b3ec93bbc06be9672e77c1102b44e2ee6293f26750c"
+        }
+      ],
+      "initial": {
+        "station": "C83",
+        "url": "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=C83&data=tmpf&data=relh&data=drct&data=sknt&data=p01i&data=metar&sts=2024-06-01T19%3A00Z&ets=2024-06-01T22%3A00Z&tz=UTC&format=onlycomma&report_type=3&missing=M&trace=T",
+        "sample": {
+          "valid": "2024-06-01T20:55:00+00:00",
+          "observed": "2024-06-01T20:55:00+00:00",
+          "flags": [],
+          "temperature": 25.0,
+          "humidity": 31.62,
+          "wind_speed": 11.832,
+          "wind_direction": 230.0,
+          "precipitation": 0.0
+        }
+      },
+      "observed": {
+        "station": "C83",
+        "url": "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=C83&data=tmpf&data=relh&data=drct&data=sknt&data=p01i&data=metar&sts=2024-06-02T09%3A00Z&ets=2024-06-02T16%3A00Z&tz=UTC&format=onlycomma&report_type=3&missing=M&trace=T",
+        "rows": [
+          {
+            "valid": "2024-06-02T10:00:00+00:00",
+            "observed": "2024-06-02T09:55:00+00:00",
+            "flags": [],
+            "temperature": 14.0,
+            "humidity": 87.74,
+            "wind_speed": 16.462,
+            "wind_direction": 230.0,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2024-06-02T11:00:00+00:00",
+            "observed": "2024-06-02T10:55:00+00:00",
+            "flags": [],
+            "temperature": 14.0,
+            "humidity": 82.12,
+            "wind_speed": 14.404,
+            "wind_direction": 230.0,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2024-06-02T12:00:00+00:00",
+            "observed": "2024-06-02T11:55:00+00:00",
+            "flags": [],
+            "temperature": 14.0,
+            "humidity": 82.12,
+            "wind_speed": 14.919,
+            "wind_direction": 230.0,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2024-06-02T13:00:00+00:00",
+            "observed": "2024-06-02T12:55:00+00:00",
+            "flags": [],
+            "temperature": 14.0,
+            "humidity": 82.12,
+            "wind_speed": 14.404,
+            "wind_direction": 230.0,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2024-06-02T14:00:00+00:00",
+            "observed": "2024-06-02T13:55:00+00:00",
+            "flags": [],
+            "temperature": 15.0,
+            "humidity": 76.98,
+            "wind_speed": 12.861,
+            "wind_direction": 230.0,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2024-06-02T15:00:00+00:00",
+            "observed": "2024-06-02T14:55:00+00:00",
+            "flags": [],
+            "temperature": 16.0,
+            "humidity": 72.2,
+            "wind_speed": 10.803,
+            "wind_direction": 230.0,
+            "precipitation": 0.0
+          }
+        ]
+      },
+      "forecast": {
+        "cycle_time": "2024-06-01T18:00:00+00:00",
+        "published": {
+          "16": "2024-06-01T19:13:10+00:00",
+          "17": "2024-06-01T19:16:11+00:00",
+          "18": "2024-06-01T19:16:18+00:00",
+          "19": "2024-06-01T19:19:16+00:00",
+          "20": "2024-06-01T19:19:16+00:00",
+          "21": "2024-06-01T19:19:16+00:00"
+        },
+        "url": "https://hrrrzarr.s3.amazonaws.com/sfc/20240601/20240601_18z_fcst.zarr/",
+        "rows": [
+          {
+            "valid": "2024-06-02T10:00:00+00:00",
+            "temperature": 14.438,
+            "humidity": 60.8,
+            "wind_speed": 10.896,
+            "wind_direction": 257.95,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2024-06-02T11:00:00+00:00",
+            "temperature": 14.024,
+            "humidity": 63.0,
+            "wind_speed": 10.271,
+            "wind_direction": 259.32,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2024-06-02T12:00:00+00:00",
+            "temperature": 13.743,
+            "humidity": 64.3,
+            "wind_speed": 10.371,
+            "wind_direction": 259.62,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2024-06-02T13:00:00+00:00",
+            "temperature": 13.68,
+            "humidity": 63.9,
+            "wind_speed": 10.206,
+            "wind_direction": 260.57,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2024-06-02T14:00:00+00:00",
+            "temperature": 15.287,
+            "humidity": 57.6,
+            "wind_speed": 10.287,
+            "wind_direction": 260.23,
+            "precipitation": 0.0
+          },
+          {
+            "valid": "2024-06-02T15:00:00+00:00",
+            "temperature": 16.723,
+            "humidity": 53.9,
+            "wind_speed": 10.502,
+            "wind_direction": 261.52,
+            "precipitation": 0.0
+          }
+        ]
+      }
+    },
+    "airport_fire_2024": {
+      "incident_start": "2024-09-09T13:21:00-07:00",
+      "incident_url": "https://www.fire.ca.gov/incidents/2024/9/9/airport-fire",
+      "additional_reports": [
+        {
+          "reported_at": "2024-09-09T15:41:00-07:00",
+          "reported_acres": 292,
+          "report_url": "https://www.fire.ca.gov/incidents/2024/9/9/airport-fire/updates/a8c2c81d-e85b-4f6d-92a7-e6fde5c76bb5",
+          "page_sha256": "b6a15b154400763e75b31013b9c94511f50c96d4a03a71015cf6de95a257adf2"
+        },
+        {
+          "reported_at": "2024-09-09T19:59:00-07:00",
+          "reported_acres": 1900,
+          "report_url": "https://www.fire.ca.gov/incidents/2024/9/9/airport-fire/updates/28f968f8-1f16-4105-bbcd-c530d86ab68e",
+          "page_sha256": "2982c429db700bbf9b8d9e819eda25da2241121d9a4b4b892c2b5f4572ebd316"
+        }
+      ],
+      "initial": {
+        "station": "SNA",
+        "url": "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=SNA&data=tmpf&data=relh&data=drct&data=sknt&data=p01i&data=metar&sts=2024-09-09T18%3A00Z&ets=2024-09-09T21%3A00Z&tz=UTC&format=onlycomma&report_type=3&missing=M&trace=T",
+        "sample": {
+          "valid": "2024-09-09T19:53:00+00:00",
+          "observed": "2024-09-09T19:53:00+00:00",
+          "flags": [],
+          "temperature": 32.778,
+          "humidity": 36.8,
+          "wind_speed": 3.601,
+          "wind_direction": 220.0,
+          "precipitation": 0.0
+        }
+      },
+      "observed": {
+        "station": "SNA",
+        "url": "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=SNA&data=tmpf&data=relh&data=drct&data=sknt&data=p01i&data=metar&sts=2024-09-10T20%3A00Z&ets=2024-09-10T22%3A00Z&tz=UTC&format=onlycomma&report_type=3&missing=M&trace=T",
+        "rows": [
+          {
+            "valid": "2024-09-10T21:00:00+00:00",
+            "observed": "2024-09-10T20:53:00+00:00",
+            "flags": [],
+            "temperature": 26.667,
+            "humidity": 50.51,
+            "wind_speed": 4.116,
+            "wind_direction": 250.0,
+            "precipitation": 0.0
+          }
+        ]
+      },
+      "forecast": {
+        "cycle_time": "2024-09-09T12:00:00+00:00",
+        "published": {
+          "33": "2024-09-09T13:35:16+00:00"
+        },
+        "url": "https://hrrrzarr.s3.amazonaws.com/sfc/20240909/20240909_12z_fcst.zarr/",
+        "rows": [
+          {
+            "valid": "2024-09-10T21:00:00+00:00",
+            "temperature": 35.245,
+            "humidity": 24.2,
+            "wind_speed": 5.498,
+            "wind_direction": 277.31,
+            "precipitation": 0.0
+          }
+        ]
+      }
+    }
+  },
+  "bracket_sha256": {
+    "https://www.fire.ca.gov/incidents/2024/6/1/corral-fire/updates/fa8caef6-6162-4280-b75b-946d1d8571a0": "a455bf2a5c0764357dbe50d6dc73a52c0110353d5de6c79e74af45d4f04cefce",
+    "https://www.fire.ca.gov/incidents/2024/6/1/corral-fire/updates/4f5f6c24-e693-45be-9623-bdcdcdec2e00": "ad4548b0d9cf878cd9c4558bcebfc498ebe3d24b964a0b31bfb89140649781cc",
+    "https://www.fire.ca.gov/incidents/2024/7/24/park-fire/updates/eaf52f33-d412-48bb-b3cb-78b243aa40f0": "dd2732b819971887689fc8d27be6f240c692094cb4b056e122a30de6934a6726",
+    "https://www.fire.ca.gov/incidents/2024/7/24/park-fire/updates/b87f8b79-373e-42f1-be9d-904966096c19": "4ba38f41ad22b3c9785b2310c73df828fc25f01161da2c035a40b61c3acd616c",
+    "https://www.fire.ca.gov/incidents/2024/9/5/line-fire/updates/12f255af-bbba-4430-8fbd-8e7f364d78c8": "04399865c770499a2bbd472d960f7f265df4cf6dcff723c2b791bb751b83155e",
+    "https://www.fire.ca.gov/incidents/2024/9/5/line-fire/updates/27b8b127-817c-4f6f-bc92-db3af532957f": "bc16f914f2b2dbfaf026950d298a2251cea8a679594f11430ce5fd9ee3eb700f",
+    "https://www.fire.ca.gov/incidents/2024/9/9/airport-fire/updates/489ca0c6-7835-4432-81ba-a30912d32b5c": "3e8d8133c3d12765ec760f05144e509a10f9d6b9e22b2f9cf8ba78f9ddc87c99",
+    "https://www.fire.ca.gov/incidents/2024/9/9/airport-fire/updates/b3719b46-30e6-4713-ae1d-4a4ec611ac01": "491c01746621bcc22f191e8a7b000b0e357077060807eff322ff036be3394fd0",
+    "https://www.fire.ca.gov/incidents/2024/9/8/bridge-fire/updates/839694d4-f960-417b-a415-dabb12a16168": "0d4678408812598d487f54ba62924898fe8e1f770dcd762715fa1aaacc7b1a36",
+    "https://www.fire.ca.gov/incidents/2024/9/8/bridge-fire/updates/69dd7564-362d-4cf3-a49f-c4363371ecde": "82bbd1f8faf00c94a49c48888a341b06717e33cc164432eab9127efa2bc3e972",
+    "https://www.fire.ca.gov/incidents/2025/1/7/palisades-fire/updates/edda6a19-bb87-4248-969f-83b8faf7f4c1": "c14432b86a64c19ab85babcb284eb13ec2076de6b286d43483a0ff15457a0f13",
+    "https://www.fire.ca.gov/incidents/2025/1/7/palisades-fire/updates/32251c3b-8f86-4885-ba17-eb043f1a3b01": "2f4d6aea5cdb5bd7d182ad4291a95e243986ea42b2cec786c0d57fc5975268d3",
+    "https://www.fire.ca.gov/incidents/2025/1/7/eaton-fire/updates/22e585c2-8b5b-43db-b4a8-aa92469fd816": "cc435c547e03928858db0d8abec953e85ef7a4ee72fdb5749a7e64aa726b3272",
+    "https://www.fire.ca.gov/incidents/2025/1/7/eaton-fire/updates/b67a41ef-480f-4ba7-88a1-c7c9f42c8284": "34f0994c5f7792993b99f0a47defad67009db73707ab53ef2d8b03752d080c65"
+  }
+}

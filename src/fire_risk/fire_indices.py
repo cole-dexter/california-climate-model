@@ -5,7 +5,7 @@ Implements:
 - Canadian Forest Fire Weather Index (FWI) System (Van Wagner 1987):
   FFMC, DMC, DC, ISI, BUI, FWI, and Daily Severity Rating (DSR)
 - Fosberg Fire Weather Index (FFWI) (Fosberg 1978)
-- Hot-Dry-Windy Index (HDW) (Srock et al. 2018) & NWS Red Flag Warning criteria
+- Hot-Dry-Windy Index (HDW) (Srock et al. 2018) & modeled critical fire weather
 - Multi-timelag Dead (1h, 10h, 100h) & Seasonal Live Woody Fuel Moisture
 - Full Dead + Live Rothermel (1972) & Albini (1976) Surface Fire Spread Model
 - Van Wagner (1977) Crown Fire Initiation & Cruz et al. (2005) Crown Spread Rate
@@ -445,14 +445,21 @@ def evaluate_fire_weather_indices(
     conditions: AtmosphericConditions,
     month: int = 9,
     days_since_rain: int = 14,
+    *,
+    previous: Optional[FireWeatherIndices] = None,
+    rain_24h_mm: Optional[float] = None,
+    initial_dry_days: Optional[int] = None,
 ) -> FireWeatherIndices:
-    """Compute the full suite of standard fire weather indices."""
+    """Advance moisture codes from the previous day or a pre-rain dry spell."""
     wind_kmh = conditions.wind_speed * 3.6
-    rain_24h = conditions.precipitation * 24.0
+    rain_24h = conditions.precipitation * 24.0 if rain_24h_mm is None else rain_24h_mm
 
-    prev_ffmc = min(96.0, 72.0 + days_since_rain * 0.9)
-    prev_dmc = min(220.0, 15.0 + days_since_rain * 3.2)
-    prev_dc = min(750.0, 80.0 + days_since_rain * 7.5)
+    # Use the dry spell *before* the supplied rainfall to initialize the codes.
+    # Current dry days can already be zero and still inform the fire-weather flag.
+    initial = days_since_rain if initial_dry_days is None else initial_dry_days
+    prev_ffmc = previous.ffmc if previous else min(96.0, 72.0 + initial * 0.9)
+    prev_dmc = previous.dmc if previous else min(220.0, 15.0 + initial * 3.2)
+    prev_dc = previous.dc if previous else min(750.0, 80.0 + initial * 7.5)
 
     ffmc = calculate_ffmc(conditions.temperature, conditions.humidity, wind_kmh, rain_24h, prev_ffmc)
     dmc = calculate_dmc(conditions.temperature, conditions.humidity, rain_24h, month, prev_dmc)
@@ -464,7 +471,7 @@ def evaluate_fire_weather_indices(
     ffwi = calculate_fosberg_ffwi(conditions.temperature, conditions.humidity, conditions.wind_speed)
     hdw = calculate_hdw_index(conditions.vpd_kpa, conditions.wind_speed)
 
-    # Official NWS California Red Flag Warning criteria:
+    # Modeled threshold only. Issued NWS alerts are retrieved independently.
     # Sustained 10m wind >= 11.2 m/s (25 mph) with RH <= 15%,
     # or >= 13.5 m/s (30 mph) with RH <= 20% and dry fuels
     red_flag = bool(
@@ -503,12 +510,15 @@ def calculate_rothermel_spread(
     days_since_rain: int = 21,
     month: int = 9,
     dead_fuel_multiplier: float = 1.0,
+    *,
+    include_perimeter: bool = True,
 ) -> Dict[str, Any]:
     """
     Calculate wildfire spread rate, crown fire transition (Van Wagner 1977),
     spotting distance (Albini 1979), Haines Index / PyroCb plume amplification,
     NFDRS ERC, Byram fireline intensity, flame length, NWCG suppression difficulty,
-    and Anderson (1983) elliptical perimeter.
+    and Anderson (1983) elliptical perimeter. Grid and hourly calculations can
+    skip the GeoJSON by setting include_perimeter=False. All rates are unchanged.
     """
     fuel = ROTHERMEL_FUEL_MODELS.get(vegetation_type, ROTHERMEL_FUEL_MODELS["chaparral"])
 
@@ -696,7 +706,8 @@ def calculate_rothermel_spread(
     eccentricity = math.sqrt(max(0.0, 1.0 - 1.0 / (lb_ratio ** 2)))
 
     back_spread_rate_ms = head_spread_rate_ms * ((1.0 - eccentricity) / (1.0 + eccentricity))
-    flank_spread_rate_ms = head_spread_rate_ms / lb_ratio
+    # Ignition is at the focus. The semi-major axis is half the full length.
+    flank_spread_rate_ms = 0.5 * (head_spread_rate_ms + back_spread_rate_ms) / lb_ratio
 
     duration_s = time_hours * 3600.0
     head_dist_m = head_spread_rate_ms * duration_s
@@ -714,9 +725,11 @@ def calculate_rothermel_spread(
     )
 
     spread_bearing_deg = (conditions.wind_direction + 180.0) % 360.0
-    perimeter_geojson = _build_elliptical_perimeter_geojson(
-        ignition_point, head_dist_m, back_dist_m, semi_minor_m, spread_bearing_deg
-    )
+    perimeter_geojson = None
+    if include_perimeter:
+        perimeter_geojson = _build_elliptical_perimeter_geojson(
+            ignition_point, head_dist_m, back_dist_m, semi_minor_m, spread_bearing_deg
+        )
 
     return {
         "fuel_model": fuel.code,
@@ -795,6 +808,7 @@ def simulate_multi_hour_fire_spread(
             days_since_rain=days_since_rain,
             month=month,
             dead_fuel_multiplier=dead_fuel_multiplier,
+            include_perimeter=False,
         )
         landscape_eff = max(0.35, 1.0 - containment_drag * (hr_idx / max(len(hourly_conditions), 1)))
         head_total_m += step["spread_distance_m"] * landscape_eff
@@ -846,8 +860,12 @@ def _build_elliptical_perimeter_geojson(
     num_vertices: int = 36,
 ) -> Dict[str, Any]:
     """Generate a GeoJSON Polygon feature for the predicted elliptical fire perimeter."""
-    a = max(10.0, 0.5 * (head_m + back_m))
-    b = max(10.0, flank_m)
+    a = 0.5 * (head_m + back_m)
+    b = flank_m
+    properties = {"bearing_deg": round(bearing_deg, 1), "head_distance_m": round(head_m, 1)}
+    if round(math.pi * a * b, 1) == 0.0:
+        return {"type": "Feature", "properties": properties, "geometry": None}
+
     center_offset = 0.5 * (head_m - back_m)
 
     theta = math.radians(bearing_deg)
@@ -857,7 +875,8 @@ def _build_elliptical_perimeter_geojson(
 
     coords: List[List[float]] = []
     for i in range(num_vertices + 1):
-        ang = 2.0 * math.pi * (i % num_vertices) / num_vertices
+        # Traverse counterclockwise in GeoJSON's east/north coordinates.
+        ang = -2.0 * math.pi * (i % num_vertices) / num_vertices
         fwd = center_offset + a * math.cos(ang)
         right = b * math.sin(ang)
 
@@ -866,14 +885,11 @@ def _build_elliptical_perimeter_geojson(
 
         lon = ignition.longitude + dx / meters_per_deg_lon
         lat = ignition.latitude + dy / meters_per_deg_lat
-        coords.append([round(lon, 5), round(lat, 5)])
+        coords.append([round(lon, 9), round(lat, 9)])
 
     return {
         "type": "Feature",
-        "properties": {
-            "bearing_deg": round(bearing_deg, 1),
-            "head_distance_m": round(head_m, 1),
-        },
+        "properties": properties,
         "geometry": {
             "type": "Polygon",
             "coordinates": [coords],

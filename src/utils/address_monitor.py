@@ -5,22 +5,25 @@ live threat evaluation for monitored California addresses.
 """
 
 import math
-from datetime import datetime
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 import httpx
 
-from .alerts import dispatch_homelab_alert, should_trigger_alert
+from .. import __version__
+from .alerts import RISK_ORDER, dispatch_homelab_alert
 from .logging import ClimateModelLogger
 
 logger = ClimateModelLogger("address_monitor")
 
 NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
-USER_AGENT = "california-climate-model/2.2 (https://github.com/cole-dexter/california-climate-model)"
+USER_AGENT = f"california-climate-model/{__version__} (https://github.com/cole-dexter/california-climate-model)"
 
 # Incident-specific recommended default monitoring radii (miles)
 INCIDENT_DEFAULT_RADII_MILES: Dict[str, Dict[str, Any]] = {
     "wildfire": {
         "default_miles": 25.0,
+        "uses_radius": True,
         "min_miles": 1.0,
         "max_miles": 200.0,
         "rationale": (
@@ -30,31 +33,25 @@ INCIDENT_DEFAULT_RADII_MILES: Dict[str, Dict[str, Any]] = {
     },
     "red_flag": {
         "default_miles": 35.0,
+        "uses_radius": False,
         "min_miles": 5.0,
         "max_miles": 200.0,
-        "rationale": (
-            "NWS Red Flag Warnings and offshore wind events act at basin/county scale; "
-            "35 miles captures local and adjacent ridge fire-weather hazards."
-        ),
+        "rationale": "Active warnings matched to this point by the National Weather Service.",
     },
     "smoke_aqi": {
         "default_miles": 50.0,
+        "uses_radius": False,
         "min_miles": 5.0,
         "max_miles": 250.0,
         "default_aqi_threshold": 100.0,
-        "rationale": (
-            "Wildfire smoke plumes routinely degrade PM2.5/US AQI 50+ miles downwind; "
-            "default US AQI >= 100 alerts when air becomes Unhealthy for Sensitive Groups."
-        ),
+        "rationale": "AQI threshold evaluated at the address.",
     },
     "heat_flood": {
         "default_miles": 30.0,
+        "uses_radius": False,
         "min_miles": 5.0,
         "max_miles": 200.0,
-        "rationale": (
-            "Atmospheric rivers, flash floods, and heat domes span mesoscale corridors "
-            "of ~30 miles around a residence."
-        ),
+        "rationale": "Active advisories, watches and warnings matched to this point by the National Weather Service.",
     },
 }
 
@@ -171,8 +168,10 @@ def evaluate_monitored_address(
     against a monitored address's configured radius and threshold preferences.
     """
     from ..data_ingestion.live_feeds import (
+        PACIFIC,
         fetch_calfire_active_incidents,
         fetch_nifc_active_california_wildfires,
+        fetch_nws_california_alerts,
         fetch_open_meteo_air_quality,
         fetch_open_meteo_point_weather,
     )
@@ -182,56 +181,67 @@ def evaluate_monitored_address(
     wf_radius = float(monitor["wildfire_radius_miles"])
     aqi_thresh = float(monitor["aqi_threshold"])
 
-    # 1. Gather active wildfires (CAL FIRE + NIFC merged) if not pre-supplied
-    if wildfires is None:
-        cf = fetch_calfire_active_incidents()
-        nifc = fetch_nifc_active_california_wildfires()
-        seen_names = set()
-        merged: List[Dict[str, Any]] = []
-        for inc in (cf.get("incidents") or []) + (nifc.get("incidents") or []):
-            key = str(inc.get("name", "")).strip().lower()
-            if key and key not in seen_names:
-                seen_names.add(key)
-                merged.append(inc)
-        wildfires = merged
+    # Keep each provider's validity alongside its values. An empty list is meaningful
+    # only when its provider answered successfully.
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        futures = {
+            "weather": pool.submit(fetch_open_meteo_point_weather, lat, lon),
+            "air_quality": pool.submit(fetch_open_meteo_air_quality, lat, lon),
+            "nws": pool.submit(fetch_nws_california_alerts, latitude=lat, longitude=lon),
+        }
+        if wildfires is None:
+            futures["calfire"] = pool.submit(fetch_calfire_active_incidents)
+            futures["nifc"] = pool.submit(fetch_nifc_active_california_wildfires)
+        data = {key: job.result() for key, job in futures.items()}
 
-    nearby_fires: List[Dict[str, Any]] = []
+    # A malformed response may have succeeded at the HTTP layer.
+    if data["weather"].get("status") == "live" and (
+        (data["weather"].get("current") or {}).get("fwi") is None or not data["weather"].get("observed_at")
+    ):
+        data["weather"] = {**data["weather"], "status": "unavailable"}
+    if data["air_quality"].get("us_aqi") is None:
+        data["air_quality"] = {**data["air_quality"], "status": "unavailable"}
+    feeds = {
+        key: {field: result.get(field) for field in ("status", "source", "observed_at", "fetched_at")}
+        for key, result in data.items()
+    }
+    if wildfires is None:
+        wildfires = [
+            incident for key in ("calfire", "nifc") if feeds[key]["status"] == "live"
+            for incident in data[key]["incidents"]
+        ]
+
+    nearby_fires = []
     for inc in wildfires:
-        ilat, ilon = inc.get("latitude"), inc.get("longitude")
-        if ilat is None or ilon is None:
+        if inc.get("is_active") is False or inc.get("latitude") is None or inc.get("longitude") is None:
             continue
-        dist_mi = haversine_miles(lat, lon, float(ilat), float(ilon))
-        if dist_mi <= wf_radius:
-            nearby_fires.append({
-                "name": inc.get("name", "Wildfire"),
-                "county": inc.get("county", "California"),
-                "acres": inc.get("acres", 0.0),
-                "percent_contained": inc.get("percent_contained"),
-                "distance_miles": round(dist_mi, 1),
-                "latitude": ilat,
-                "longitude": ilon,
-            })
+        ilat, ilon = float(inc["latitude"]), float(inc["longitude"])
+        dist_mi = haversine_miles(lat, lon, ilat, ilon)
+        if dist_mi > wf_radius:
+            continue
+        # Never suppress a local incident solely because a distant fire shares a name.
+        if any(
+            fire["name"].casefold() == inc["name"].casefold()
+            and haversine_miles(ilat, ilon, fire["latitude"], fire["longitude"]) < 1
+            for fire in nearby_fires
+        ):
+            continue
+        nearby_fires.append({
+            "name": inc["name"],
+            "county": inc.get("county"),
+            "acres": inc.get("acres"),
+            "percent_contained": inc.get("percent_contained"),
+            "distance_miles": round(dist_mi, 1),
+            "latitude": ilat,
+            "longitude": ilon,
+        })
     nearby_fires.sort(key=lambda x: x["distance_miles"])
 
-    # 2. Live point weather + FWI + Red Flag Warning
-    weather = fetch_open_meteo_point_weather(lat, lon)
-    cur = weather.get("current") or {}
-    fwi_val = float(cur.get("fwi") or 0.0)
-    red_flag = bool(cur.get("red_flag_warning", False))
-    risk_level = (
-        "extreme" if fwi_val >= 50 or red_flag
-        else "very_high" if fwi_val >= 30
-        else "high" if fwi_val >= 18
-        else "moderate" if fwi_val >= 8
-        else "low"
-    )
-
-    # 3. Live Smoke / Air Quality
-    aq = fetch_open_meteo_air_quality(lat, lon)
-    us_aqi = float(aq.get("us_aqi") or 0.0)
-    smoke_alert = us_aqi >= aqi_thresh
-
-    # Assemble triggered alerts
+    weather = data["weather"]
+    cur = weather["current"] if weather["status"] == "live" else {}
+    fwi_val = cur.get("fwi")
+    aq = data["air_quality"] if feeds["air_quality"]["status"] == "live" else {}
+    us_aqi = aq.get("us_aqi")
     triggered: List[Dict[str, Any]] = []
     if nearby_fires:
         closest = nearby_fires[0]
@@ -239,32 +249,58 @@ def evaluate_monitored_address(
             "type": "wildfire_proximity",
             "severity": "extreme" if closest["distance_miles"] <= 10.0 else "very_high",
             "message": (
-                f"{len(nearby_fires)} active wildfire(s) within {wf_radius:.0f} mi of "
-                f"{monitor['label']}: closest is {closest['name']} ({closest['distance_miles']} mi away, "
-                f"{closest['acres']:,.0f} ac)."
-            ),
-        })
-    if should_trigger_alert(risk_level, red_flag):
-        triggered.append({
-            "type": "red_flag_warning" if red_flag else "fire_danger",
-            "severity": "extreme" if red_flag else risk_level,
-            "message": (
-                f"{'RED FLAG WARNING' if red_flag else 'Elevated Fire Danger'} at {monitor['label']}: "
-                f"FWI {fwi_val:.1f}, Temp {cur.get('temperature')}°C, RH {cur.get('humidity')}%, "
-                f"Wind {cur.get('wind_speed')} m/s."
-            ),
-        })
-    if smoke_alert:
-        triggered.append({
-            "type": "smoke_aqi",
-            "severity": "very_high" if us_aqi >= 150 else "high",
-            "message": (
-                f"Wildfire Smoke / Air Quality Alert at {monitor['label']}: "
-                f"US AQI {us_aqi:.0f} ({aq.get('category')}), PM2.5 {aq.get('pm2_5_ug_m3')} µg/m³ "
-                f"(threshold {aqi_thresh:.0f})."
+                f"{len(nearby_fires)} reported wildfire(s) within {wf_radius:g} mi of "
+                f"{monitor['label']}. Closest is {closest['name']} ({closest['distance_miles']} mi away)."
             ),
         })
 
+    if feeds["nws"]["status"] == "live":
+        for alert in data["nws"]["alerts"]:
+            event = alert["event"]
+            if event == "Red Flag Warning":
+                alert_type = "red_flag_warning"
+            elif ("Heat" in event or "Flood" in event) and event.endswith(("Warning", "Advisory", "Watch")):
+                alert_type = "heat_flood"
+            else:
+                continue
+            expiry = datetime.fromisoformat(alert["expires"]).astimezone(PACIFIC).strftime("%b %d, %I:%M %p %Z")
+            triggered.append({
+                "type": alert_type,
+                "severity": "extreme" if event.endswith("Warning") else "high",
+                "message": f"{alert['issuer']} issued a {event} for {monitor['label']} until {expiry}.",
+                "issuer": alert["issuer"],
+                "expires": alert["expires"],
+                "url": alert["url"],
+            })
+
+    if fwi_val is not None:
+        risk_level = (
+            "extreme" if fwi_val >= 50 or cur.get("critical_fire_weather")
+            else "very_high" if fwi_val >= 30
+            else "high" if fwi_val >= 18
+            else "moderate" if fwi_val >= 8
+            else "low"
+        )
+        if RISK_ORDER[risk_level] >= RISK_ORDER.get(monitor.get("min_fire_risk"), RISK_ORDER["very_high"]):
+            valid_at = datetime.fromisoformat(weather["observed_at"]).astimezone(PACIFIC).strftime("%b %d, %I:%M %p %Z")
+            triggered.append({
+                "type": "fire_danger",
+                "severity": risk_level,
+                "message": (
+                    f"Modeled fire danger at {monitor['label']} is {risk_level.replace('_', ' ')}. "
+                    f"FWI {fwi_val:.1f} from {weather['source']} at {valid_at}."
+                ),
+            })
+    if us_aqi is not None and us_aqi >= aqi_thresh:
+        triggered.append({
+            "type": "smoke_aqi",
+            "severity": "very_high" if us_aqi >= 150 else "high",
+            "message": f"Air quality at {monitor['label']} reached US AQI {us_aqi:.0f} (threshold {aqi_thresh:g}).",
+        })
+
+    successes = sum(feed["status"] == "live" for feed in feeds.values())
+    complete = successes == len(feeds)
+    status = "clear" if complete else "partial" if successes else "unavailable"
     deliveries: List[Dict[str, Any]] = []
     if send_notifications and triggered:
         for alert in triggered:
@@ -287,8 +323,10 @@ def evaluate_monitored_address(
         "address": monitor["address"],
         "latitude": lat,
         "longitude": lon,
-        "evaluated_at": datetime.utcnow().isoformat(),
-        "status": "alert" if triggered else "clear",
+        "evaluated_at": datetime.now(timezone.utc).isoformat(),
+        "status": "alert" if triggered else status,
+        "feeds": feeds,
+        "coverage_complete": complete,
         "triggered_count": len(triggered),
         "triggered_alerts": triggered,
         "nearby_wildfires": nearby_fires,

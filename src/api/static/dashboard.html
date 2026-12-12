@@ -52,6 +52,13 @@
     .nav-links a { color: var(--accent); text-decoration: none; font-weight: 500; }
     .nav-links a:hover { text-decoration: underline; }
 
+    .fallback { margin: 0 0 12px; font-size: .82rem; color: var(--muted); }
+    .fallback code { color: var(--accent); overflow-wrap: anywhere; }
+    .replaying .controls > :not(.replay-field), .replaying .kpi-strip,
+    .replaying #redFlagBanner, .replaying .map-wrap, .replaying .scenario-only { display: none !important; }
+    .replaying .layout, .replaying .bottom-grid { grid-template-columns: 1fr; }
+    .replaying .chart-box { height: 320px; }
+
     /* Top KPI Strip */
     .kpi-strip {
       display: grid;
@@ -230,6 +237,9 @@
     </div>
   </header>
 
+  <p class="fallback"><strong>Basic dashboard.</strong> The map simulates a scenario. For the full React dashboard,
+    run <code>cd frontend &amp;&amp; npm ci &amp;&amp; npm run build</code> from the repository root and restart the API.</p>
+
   <div class="kpi-strip">
     <div class="kpi">
       <div class="label">Climate Zone</div>
@@ -259,7 +269,7 @@
     <div class="kpi">
       <div class="label">Fire Risk / ML Ensemble</div>
       <div class="val" id="kpiRisk">—</div>
-      <div class="sub" id="kpiMl">ML R² 0.96+ • Conf —%</div>
+      <div class="sub" id="kpiMl">Model score —</div>
     </div>
   </div>
 
@@ -307,10 +317,10 @@
       <label for="hoursSlider">Spread Hours: <span id="hoursVal">4h</span></label>
       <input id="hoursSlider" type="range" min="1" max="10" value="4" />
     </div>
-    <div class="field">
+    <div class="field replay-field">
       <label for="replaySelect">Historical Event Replay</label>
       <select id="replaySelect">
-        <option value="">— Live / Scenario Mode —</option>
+        <option value="">Scenario simulation</option>
         <option value="camp_fire_2018">2018 Camp Fire (Paradise)</option>
         <option value="woolsey_fire_2018">2018 Woolsey Fire (Malibu)</option>
         <option value="august_complex_2020">2020 August Complex</option>
@@ -318,11 +328,11 @@
       </select>
     </div>
     <button id="runPointBtn">Update</button>
-    <button id="liveFeedsBtn" class="secondary">Live NOAA / NIFC</button>
+    <button id="liveFeedsBtn" class="secondary">Check statewide feeds</button>
   </div>
 
   <div id="redFlagBanner" class="red-flag">
-    <span>⚠ RED FLAG WARNING ACTIVE — Critical California Fire Weather Thresholds Exceeded (Low RH + High Offshore Wind)</span>
+    <span>⚠ SIMULATION — Critical fire weather in the selected scenario</span>
     <span id="redFlagBadge" class="badge extreme">EXTREME</span>
   </div>
 
@@ -339,11 +349,11 @@
 
     <div class="panel-stack">
       <div class="card">
-        <h2 id="chartTitle">24-Hour Atmospheric Forecast <span id="chartBadge" class="badge low">AR(1) Coherent</span></h2>
+        <h2 id="chartTitle">24-hour simulation <span id="chartBadge" class="badge low">AR(1) Coherent</span></h2>
         <div class="chart-box"><canvas id="mainChart"></canvas></div>
       </div>
 
-      <div class="card">
+      <div class="card scenario-only">
         <h2>Scenario Comparison (Selected Point) <span class="badge moderate">Baseline vs Extreme vs CMIP6</span></h2>
         <table class="cmp">
           <thead>
@@ -353,7 +363,7 @@
         </table>
       </div>
 
-      <div class="card">
+      <div class="card scenario-only">
         <h2>Atmospheric Thermodynamics &amp; Energy Balance</h2>
         <div id="thermoKv" class="kv-grid"></div>
       </div>
@@ -361,14 +371,14 @@
   </div>
 
   <div class="bottom-grid">
-    <div class="card">
-      <h2>Actionable CAL FIRE / NWCG Recommendations</h2>
+    <div class="card scenario-only">
+      <h2>Simulation notes</h2>
       <ul id="recsList" class="list"></ul>
     </div>
     <div class="card">
-      <h2>Live NOAA Alerts / Historical Replay Telemetry</h2>
-      <ul id="alertsList" class="list">
-        <li>Click anywhere in California on the map to move the ignition/diagnostic point, or select a Historical Event Replay.</li>
+      <h2 id="feedTitle">Statewide reports</h2>
+      <ul id="alertsList" class="list" aria-live="polite">
+        <li>Select “Check statewide feeds” to load NWS alerts and NIFC wildfire reports.</li>
       </ul>
     </div>
   </div>
@@ -378,6 +388,9 @@
     let selectedLon = -118.8062;
     let mainChart = null;
     let activeReplay = null;
+    let pointRequest = 0;
+    let feedRequest = 0;
+    let heatmapRequest = 0;
 
     const map = L.map('map', { zoomControl: true }).setView([36.8, -119.5], 6);
     const darkOsm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -425,6 +438,7 @@
     }
 
     async function loadStatewideHeatmap() {
+      const request = ++heatmapRequest;
       heatmapLayer.clearLayers();
       const mode = document.getElementById('heatmapMode').value;
       const legend = document.getElementById('mapLegend');
@@ -437,6 +451,7 @@
       const month = Number(document.getElementById('month').value);
       const snap = await fetch(`/api/v1/climate/statewide-snapshot?resolution=0.45&scenario=${scenario}&month=${month}`).then(r => r.json());
 
+      if (request !== heatmapRequest || activeReplay) return;
       const cfg = {
         temperature_c: { title: 'Statewide Temperature (°C)', min: 5, max: 42, labels: ['5°C', '23°C', '42°C'], inv: false },
         vpd_kpa: { title: 'Vapor Pressure Deficit (kPa)', min: 0.2, max: 5.5, labels: ['0.2', '2.8', '5.5 kPa'], inv: false },
@@ -487,7 +502,7 @@
       const vpds = fc.conditions.map(c => c.vpd_kpa);
 
       document.getElementById('chartTitle').innerHTML =
-        `24-Hour Atmospheric Forecast <span class="badge low">${fc.scenario}</span>`;
+        `24-hour simulation <span class="badge low">${fc.scenario}</span>`;
 
       if (mainChart) mainChart.destroy();
       mainChart = new Chart(document.getElementById('mainChart'), {
@@ -547,19 +562,22 @@
     }
 
     async function analyzeSelectedPoint() {
+      if (activeReplay) return;
+      const request = ++pointRequest;
       clickMarker.setLatLng([selectedLat, selectedLon]);
       const scenario = document.getElementById('scenario').value;
       const month = Number(document.getElementById('month').value);
       const mode = document.getElementById('spreadMode').value;
       const hours = Number(document.getElementById('hoursSlider').value);
-      const ts = `2025-${String(month).padStart(2, '0')}-15T15:00:00`;
 
       const [diag, fwi, cmp, fc] = await Promise.all([
-        fetch(`/api/v1/climate/current/${selectedLat}/${selectedLon}?scenario=${scenario}&timestamp=${ts}`).then(r => r.json()),
-        fetch(`/api/v1/fire-risk/fwi/${selectedLat}/${selectedLon}?scenario=${scenario}&month=${month}&days_since_rain=30`).then(r => r.json()),
-        fetch(`/api/v1/climate/compare-scenarios/${selectedLat}/${selectedLon}?month=${month}`).then(r => r.json()),
-        fetch(`/api/v1/climate/forecast/${selectedLat}/${selectedLon}?hours=24&scenario=${scenario}&seed=42`).then(r => r.json())
+        fetch(`/api/v1/climate/current/${selectedLat}/${selectedLon}?scenario=${scenario}&month=${month}`).then(r => r.json()),
+        fetch(`/api/v1/fire-risk/fwi/${selectedLat}/${selectedLon}?scenario=${scenario}&month=${month}&days_since_rain=35`).then(r => r.json()),
+        fetch(`/api/v1/climate/compare-scenarios/${selectedLat}/${selectedLon}?month=${month}&all_scenarios=true`).then(r => r.json()),
+        fetch(`/api/v1/climate/forecast/${selectedLat}/${selectedLon}?hours=24&scenario=${scenario}&month=${month}&seed=42`).then(r => r.json())
       ]);
+
+      if (request !== pointRequest) return;
 
       // Update KPIs
       document.getElementById('kpiZone').textContent = diag.location.climate_zone.replaceAll('_', ' ');
@@ -573,7 +591,7 @@
       document.getElementById('kpiRisk').innerHTML = `<span class="badge ${fwi.risk_level}">${fwi.risk_level} (${(fwi.risk_score * 100).toFixed(0)}%)</span>`;
       document.getElementById('kpiMl').textContent = `ML Score ${(fwi.ml_risk_score * 100).toFixed(0)}% • Conf ${(fwi.confidence * 100).toFixed(0)}%`;
 
-      document.getElementById('redFlagBanner').style.display = fwi.fire_indices.red_flag_warning ? 'flex' : 'none';
+      document.getElementById('redFlagBanner').style.display = fwi.critical_fire_weather ? 'flex' : 'none';
 
       // Render thermodynamics
       document.getElementById('thermoKv').innerHTML = [
@@ -616,9 +634,11 @@
             humidity: fwi.simulated_weather.humidity_pct,
             wind_speed: fwi.simulated_weather.wind_speed_ms,
             wind_direction: fwi.simulated_weather.wind_direction_deg,
+            precipitation: fwi.simulated_weather.precipitation_mm_hr,
             time_hours: hours
           })
         }).then(r => r.json());
+        if (request !== pointRequest) return;
         document.getElementById('kpiAcres').textContent = `${sp.burned_area_acres.toLocaleString()} ac`;
         document.getElementById('kpiFlame').textContent = `${hours}h 2D Terrain • Flame ${sp.max_flame_length_m} m`;
         L.geoJSON(sp.perimeter_geojson, {
@@ -634,9 +654,11 @@
             humidity: fwi.simulated_weather.humidity_pct,
             wind_speed: fwi.simulated_weather.wind_speed_ms,
             wind_direction: fwi.simulated_weather.wind_direction_deg,
+            precipitation: fwi.simulated_weather.precipitation_mm_hr,
             time_hours: hours, n_members: 18
           })
         }).then(r => r.json());
+        if (request !== pointRequest) return;
         document.getElementById('kpiAcres').textContent = `${mc.burned_area_acres_stats.p50_median.toLocaleString()} ac`;
         document.getElementById('kpiFlame').textContent = `MC P10 ${mc.burned_area_acres_stats.p10} • P90 ${mc.burned_area_acres_stats.p90} ac`;
         const styles = {
@@ -659,9 +681,11 @@
             humidity: fwi.simulated_weather.humidity_pct,
             wind_speed: fwi.simulated_weather.wind_speed_ms,
             wind_direction: fwi.simulated_weather.wind_direction_deg,
+            precipitation: fwi.simulated_weather.precipitation_mm_hr,
             time_hours: hours
           })
         }).then(r => r.json());
+        if (request !== pointRequest) return;
         document.getElementById('kpiAcres').textContent = `${sp.spread_area_acres.toLocaleString()} ac`;
         document.getElementById('kpiFlame').textContent = `Flame ${sp.flame_length_m} m • ${sp.fuel_model}`;
         L.geoJSON(sp.perimeter_geojson, {
@@ -670,44 +694,105 @@
       }
     }
 
-    async function loadLiveFeeds() {
-      const list = document.getElementById('alertsList');
-      list.innerHTML = '<li>Querying live NOAA/NWS alerts & NIFC active wildfires...</li>';
+    function loadLiveFeeds() {
+      if (activeReplay) return;
+      const request = ++feedRequest;
       liveLayer.clearLayers();
-      const [alerts, fires] = await Promise.all([
-        fetch('/api/v1/live/alerts').then(r => r.json()),
-        fetch('/api/v1/live/wildfires').then(r => r.json())
-      ]);
-      const items = [
-        `<b>NWS Alerts (${alerts.status}):</b> ${alerts.total_alerts} active (${alerts.red_flag_warnings} Red Flag)`,
-        `<b>NIFC Active CA Wildfires (${fires.status}):</b> ${fires.active_incidents} incidents`
-      ];
-      for (const a of (alerts.alerts || []).slice(0, 5)) {
-        items.push(`[${a.severity}] ${a.event} — ${a.area_desc || ''}`);
+      const list = document.getElementById('alertsList');
+      list.replaceChildren();
+
+      // Each source owns a row. A failed or slow provider cannot erase the other result.
+      async function update(key, label) {
+        const row = document.createElement('li');
+        list.append(row);
+        row.textContent = `${label} · Checking…`;
+        const unavailable = () => {
+          if (request !== feedRequest) return;
+          row.textContent = `${label} · Data unavailable. Check again for current reports.`;
+          if (key === 'wildfires') liveLayer.clearLayers();
+        };
+        try {
+          const res = await fetch('/api/v1/live/' + key, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+          if (!res.ok) return unavailable();
+          const data = await res.json();
+          if (request !== feedRequest) return;
+          const checked = new Date(data.fetched_at);
+          const age = Date.now() - checked.getTime();
+          const ttl = 15 * 60 * 1000;
+          if (data.status !== 'live' || !Number.isFinite(age) || age < -60000 || age >= ttl) return unavailable();
+          const time = checked.toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', timeZoneName: 'short' });
+          if (key === 'alerts') {
+            if (!Array.isArray(data.alerts) || data.total_alerts !== data.alerts.length ||
+                !Number.isInteger(data.red_flag_warnings)) return unavailable();
+            row.textContent = `${label} · ${data.total_alerts} active, ${data.red_flag_warnings} Red Flag · Checked ${time}`;
+            for (const alert of data.alerts.slice(0, 5)) {
+              const detail = document.createElement('div');
+              detail.textContent = `${alert.event} · ${alert.area_desc || alert.issuer}`;
+              row.append(detail);
+            }
+          } else {
+            if (!Array.isArray(data.incidents) || data.active_incidents !== data.incidents.length) return unavailable();
+            row.textContent = `${label} · ${data.active_incidents} reported incidents · Checked ${time}`;
+            for (const fire of data.incidents) {
+              const popup = document.createElement('span');
+              popup.textContent = `NIFC · ${fire.name} · ${fire.acres == null ? 'Area unknown' : fire.acres + ' ac'}`;
+              L.circleMarker([fire.latitude, fire.longitude], {
+                radius: 6, color: '#ef4444', fillColor: '#dc2626', fillOpacity: 0.9
+              }).bindPopup(popup).addTo(liveLayer);
+            }
+          }
+          setTimeout(unavailable, ttl - age);
+        } catch {
+          unavailable();
+        }
       }
-      for (const f of (fires.incidents || []).slice(0, 15)) {
-        L.circleMarker([f.latitude, f.longitude], {
-          radius: 6, color: '#ef4444', fillColor: '#dc2626', fillOpacity: 0.9
-        }).bindPopup(`<b>${f.name}</b><br/>Acres: ${f.acres}`).addTo(liveLayer);
-      }
-      list.innerHTML = items.map(i => `<li>${i}</li>`).join('');
+      update('alerts', 'NWS alerts');
+      update('wildfires', 'NIFC wildfires');
     }
 
     async function runReplay(eventId) {
-      if (!eventId) { activeReplay = null; analyzeSelectedPoint(); return; }
-      const data = await fetch(`/api/v1/climate/replays/${eventId}`).then(r => r.json());
-      activeReplay = data;
-      selectedLat = data.location.latitude;
-      selectedLon = data.location.longitude;
-      map.setView([selectedLat, selectedLon], 9);
-      renderReplayChart(data);
-      document.getElementById('alertsList').innerHTML = [
-        `<b>${data.name}</b> (${data.date})`,
-        `Peak FWI: <b>${data.model_summary.peak_fwi}</b> • Peak FFWI: <b>${data.model_summary.peak_fosberg_ffwi}</b> • Red Flag Hours: <b>${data.model_summary.red_flag_hours}/${data.model_summary.hours_replayed}</b>`,
-        `Peak Byram Intensity: ${data.model_summary.peak_byram_intensity_kw_m.toLocaleString()} kW/m`,
-        `Documented Outcome: ${data.documented_outcome.cause || ''}`
-      ].map(i => `<li>${i}</li>`).join('');
-      await analyzeSelectedPoint();
+      activeReplay = eventId;
+      const request = ++pointRequest;
+      ++feedRequest;
+      ++heatmapRequest;
+      liveLayer.clearLayers();
+      fireLayer.clearLayers();
+      document.body.classList.toggle('replaying', !!eventId);
+      if (mainChart) mainChart.destroy();
+      mainChart = null;
+      const title = document.getElementById('chartTitle');
+      const list = document.getElementById('alertsList');
+      document.getElementById('feedTitle').textContent = eventId ? 'Historical reconstruction' : 'Statewide reports';
+      if (!eventId) {
+        title.textContent = 'Loading simulation…';
+        list.textContent = 'Select “Check statewide feeds” for current NWS and NIFC reports.';
+        map.invalidateSize();
+        loadStatewideHeatmap();
+        analyzeSelectedPoint();
+        return;
+      }
+      title.textContent = 'Loading historical event…';
+      list.replaceChildren();
+      try {
+        const response = await fetch(`/api/v1/climate/replays/${eventId}`);
+        if (!response.ok) throw new Error('Replay unavailable');
+        const data = await response.json();
+        if (request !== pointRequest) return;
+        renderReplayChart(data);
+        const summary = data.model_summary;
+        for (const text of [
+          `${data.name} · ${data.date}`,
+          `Peak FWI ${summary.peak_fwi} · Peak FFWI ${summary.peak_fosberg_ffwi}`,
+          `Modeled critical hours ${summary.red_flag_hours} of ${summary.hours_replayed}`,
+          `Peak Byram intensity ${summary.peak_byram_intensity_kw_m.toLocaleString()} kW/m`
+        ]) {
+          const item = document.createElement('li');
+          item.textContent = text;
+          list.append(item);
+        }
+      } catch {
+        if (request === pointRequest) title.textContent = 'Replay unavailable. Select another event or return to simulation.';
+      }
     }
 
     map.on('click', (e) => {
@@ -725,6 +810,7 @@
       analyzeSelectedPoint();
     });
     document.getElementById('heatmapMode').addEventListener('change', loadStatewideHeatmap);
+    document.getElementById('month').addEventListener('change', () => document.getElementById('runPointBtn').click());
     document.getElementById('scenario').addEventListener('change', () => {
       loadStatewideHeatmap();
       analyzeSelectedPoint();

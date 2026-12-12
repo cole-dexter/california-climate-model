@@ -8,18 +8,24 @@ vegetation/fuel model, and directional Rothermel (1972) spread rate under
 optionally time-varying hourly wind vectors.
 """
 
+from dataclasses import dataclass, replace
+from time import perf_counter
 import heapq
 import math
 from typing import Dict, Any, List, Optional, Tuple
 import numpy as np
+from rasterio.features import shapes
+from rasterio.transform import from_origin
 
 from ..climate.models import GeographicPoint, AtmosphericConditions
+from ..data_ingestion.landscape import LandscapeGrid, MISSING_FUEL
 from ..climate.geography import CaliforniaGeography
-from .fire_indices import calculate_rothermel_spread, ROTHERMEL_FUEL_MODELS
+from .fire_indices import ROTHERMEL_FUEL_MODELS, calculate_rothermel_spread
 
 try:
     import _ca_climate_core as _rust_core  # type: ignore[import-not-found]
-    RUST_CORE_AVAILABLE = True
+
+    RUST_CORE_AVAILABLE = hasattr(_rust_core, "ensemble_grid") and hasattr(_rust_core, "spread_grid")
 except ImportError:
     _rust_core = None
     RUST_CORE_AVAILABLE = False
@@ -39,23 +45,31 @@ _VEG_ORDER: Tuple[str, ...] = (
 # to eliminate octagonal grid distortion on elongated wind-driven fires.
 _SQRT5 = math.sqrt(5.0)
 _NEIGHBORS: List[Tuple[int, int, float, float]] = [
-    (-1, 0, 1.0, 0.0),               # N
-    (-2, 1, _SQRT5, 26.565051),      # NNE
-    (-1, 1, math.sqrt(2), 45.0),     # NE
-    (-1, 2, _SQRT5, 63.434949),      # ENE
-    (0, 1, 1.0, 90.0),               # E
-    (1, 2, _SQRT5, 116.565051),      # ESE
-    (1, 1, math.sqrt(2), 135.0),     # SE
-    (2, 1, _SQRT5, 153.434949),      # SSE
-    (1, 0, 1.0, 180.0),              # S
-    (2, -1, _SQRT5, 206.565051),     # SSW
-    (1, -1, math.sqrt(2), 225.0),    # SW
-    (1, -2, _SQRT5, 243.434949),     # WSW
-    (0, -1, 1.0, 270.0),             # W
-    (-1, -2, _SQRT5, 296.565051),    # WNW
-    (-1, -1, math.sqrt(2), 315.0),   # NW
-    (-2, -1, _SQRT5, 333.434949),    # NNW
+    (-1, 0, 1.0, 0.0),  # N
+    (-2, 1, _SQRT5, 26.565051),  # NNE
+    (-1, 1, math.sqrt(2), 45.0),  # NE
+    (-1, 2, _SQRT5, 63.434949),  # ENE
+    (0, 1, 1.0, 90.0),  # E
+    (1, 2, _SQRT5, 116.565051),  # ESE
+    (1, 1, math.sqrt(2), 135.0),  # SE
+    (2, 1, _SQRT5, 153.434949),  # SSE
+    (1, 0, 1.0, 180.0),  # S
+    (2, -1, _SQRT5, 206.565051),  # SSW
+    (1, -1, math.sqrt(2), 225.0),  # SW
+    (1, -2, _SQRT5, 243.434949),  # WSW
+    (0, -1, 1.0, 270.0),  # W
+    (-1, -2, _SQRT5, 296.565051),  # WNW
+    (-1, -1, math.sqrt(2), 315.0),  # NW
+    (-2, -1, _SQRT5, 333.434949),  # NNW
 ]
+
+
+_SpreadRow = Tuple[float, float, float, float, float, float]
+
+
+def _native_rates(point: GeographicPoint, rows: List[Tuple[float, ...]]) -> List[List[_SpreadRow]]:
+    """Batch weather rows and preserve the solver's fuel-ID order."""
+    return _rust_core.spread_rates([ROTHERMEL_FUEL_MODELS[veg] for veg in _VEG_ORDER], point.elevation, rows)
 
 
 def _build_spread_table(
@@ -65,10 +79,12 @@ def _build_spread_table(
     time_hours: float,
     wind_schedule: Optional[List[Dict[str, float]]] = None,
     diurnal_coupling: bool = False,
-) -> Tuple[List[Tuple[float, float, float, float, float, float]], int]:
+    native: bool = False,
+) -> List[_SpreadRow]:
     """Precompute (r_head, lb, heading_deg, intensity_kw_m, flame_m, spotting_m) for each (hour, veg)."""
     n_hours = max(1, int(math.ceil(time_hours))) if (wind_schedule or diurnal_coupling) else 1
-    table: List[Tuple[float, float, float, float, float, float]] = []
+    table: List[_SpreadRow] = []
+    weather = []
 
     for hr_idx in range(n_hours):
         ws = conditions.wind_speed
@@ -77,11 +93,17 @@ def _build_spread_table(
         rh = conditions.humidity
         fm = fuel_moisture_pct
 
+        precip = conditions.precipitation
         if wind_schedule:
-            chosen = wind_schedule[0]
-            for entry in wind_schedule:
-                if entry.get("hour", 0) <= hr_idx:
-                    chosen = entry
+            chosen = max(
+                (entry for entry in wind_schedule if entry.get("hour", 0) <= hr_idx),
+                key=lambda entry: entry.get("hour", 0),
+                default={},
+            )
+            temp = float(chosen.get("temperature", temp))
+            rh = float(chosen.get("humidity", rh))
+            precip = float(chosen.get("precipitation", precip))
+            fm = float(chosen.get("fuel_moisture_pct", fm))
             ws = float(chosen.get("wind_speed", ws))
             wd = float(chosen.get("wind_direction", wd))
         elif diurnal_coupling and n_hours > 1:
@@ -99,31 +121,320 @@ def _build_spread_table(
             pressure=conditions.pressure,
             wind_speed=ws,
             wind_direction=wd,
-            precipitation=conditions.precipitation,
+            precipitation=precip,
             cloud_cover=conditions.cloud_cover,
             visibility=conditions.visibility,
             uv_index=conditions.uv_index,
         )
 
+        if native and hasattr(_rust_core, "spread_rates"):
+            weather.append((temp, c_hr.humidity, c_hr.wind_speed, c_hr.wind_direction, c_hr.precipitation, fm))
+            continue
+
         for veg in _VEG_ORDER:
             res = calculate_rothermel_spread(
                 ignition_point,
                 c_hr,
-                veg if veg in ROTHERMEL_FUEL_MODELS else "chaparral",
+                veg,
                 fuel_moisture_pct=fm,
                 slope_deg=0.0,
                 time_hours=1.0,
+                include_perimeter=False,
             )
-            table.append((
-                float(res["spread_rate_ms"]),
-                float(res["length_to_breadth_ratio"]),
-                float(res["spread_bearing_deg"]),
-                float(res["byram_intensity_kw_m"]),
-                float(res["flame_length_m"]),
-                float(res.get("spotting_distance_m", 0.0)),
-            ))
+            table.append(
+                (
+                    float(res["spread_rate_ms"]),
+                    float(res["length_to_breadth_ratio"]),
+                    float(res["spread_bearing_deg"]),
+                    float(res["byram_intensity_kw_m"]),
+                    float(res["flame_length_m"]),
+                    1000.0 * float(res["max_spotting_km"]),
+                )
+            )
 
-    return table, n_hours
+    if weather:
+        return [row for hour in _native_rates(ignition_point, weather) for row in hour]
+    return table
+
+
+MAX_MEMBERS = 1024
+MAX_ADDITIONAL_IGNITIONS = 128
+_MAX_RADIUS = 100  # Match the API and native TerrainGrid limit (201 × 201).
+_MAX_ENSEMBLE_RADIUS = 60
+_M2_PER_ACRE = 4046.8564
+_NONBURNABLE = len(_VEG_ORDER)
+_FUEL_IDS = {name: i for i, name in enumerate((*_VEG_ORDER, "nonburnable"))}
+
+
+@dataclass
+class _Grid:
+    point: GeographicPoint
+    radius: int
+    cell_size: float
+    lat: np.ndarray
+    lon: np.ndarray
+    elevation: Optional[np.ndarray] = None
+    vegetation: Optional[np.ndarray] = None
+
+    @property
+    def shape(self) -> Tuple[int, int]:
+        return len(self.lat), len(self.lon)
+
+    def native_landscape(self):
+        if self.elevation is None:
+            return None  # Let the native kernel generate its own analytical grid.
+        if hasattr(_rust_core, "prepare_raster"):
+            return (
+                np.asarray(self.elevation, dtype=np.float64).tobytes(),
+                np.asarray(self.vegetation, dtype=np.uint8).tobytes(),
+            )
+        return self.elevation.ravel().tolist(), self.vegetation.ravel().tolist()
+
+
+def _prepare_grid(
+    point: GeographicPoint,
+    radius: int,
+    cell_size: float,
+    native: bool,
+    landscape: Optional[LandscapeGrid],
+    force_grid: bool = False,
+) -> _Grid:
+    """Fill missing raster cells with the analytical DEM and vegetation model once per run."""
+    if radius < 1 or radius > _MAX_RADIUS or not math.isfinite(cell_size) or cell_size <= 0:
+        raise ValueError("Invalid spread grid dimensions")
+    offsets = np.arange(-radius, radius + 1) * (cell_size / 111320.0)
+    grid = _Grid(
+        point,
+        radius,
+        cell_size,
+        point.latitude - offsets,
+        point.longitude + offsets / max(math.cos(math.radians(point.latitude)), 0.1),
+    )
+    if native and landscape is None and not force_grid:
+        return grid
+
+    elevation = np.full(grid.shape, np.nan) if landscape is None else np.array(landscape.elevation_m, dtype=float)
+    if elevation.shape != grid.shape or (landscape is not None and landscape.vegetation.shape != grid.shape):
+        raise ValueError("Landscape dimensions do not match the simulation grid")
+    if landscape is not None and math.isfinite(elevation[radius, radius]):
+        grid.point = replace(point, elevation=float(elevation[radius, radius]))
+    if native and hasattr(_rust_core, "prepare_raster"):
+        if landscape is None:
+            ids = bytes([MISSING_FUEL]) * elevation.size
+        else:
+            # Respect caller-edited vegetation on every run. Numeric classes must
+            # follow the spread table, independent of the LANDFIRE lookup order.
+            labels = {**_FUEL_IDS, None: MISSING_FUEL}
+            classes = map(labels.__getitem__, landscape.vegetation.flat)
+            ids = np.fromiter(classes, dtype=np.uint8, count=elevation.size).tobytes()
+        heights, fuels = _rust_core.prepare_raster(
+            grid.lat.tolist(), grid.lon.tolist(), elevation.tobytes(), ids
+        )
+        grid.elevation = np.frombuffer(heights, dtype=np.float64).reshape(grid.shape)
+        # Fuel breaks alter only this run, so the unpacked fuel cells must be writable.
+        grid.vegetation = np.frombuffer(fuels, dtype=np.uint8).reshape(grid.shape).copy()
+        return grid
+
+    vegetation = np.empty(grid.shape, dtype=np.int32)
+    for r, lat in enumerate(grid.lat):
+        for c, lon in enumerate(grid.lon):
+            if not math.isfinite(elevation[r, c]):
+                elevation[r, c] = CaliforniaGeography.estimate_elevation(lat, lon)
+            fuel = None if landscape is None else landscape.vegetation[r, c]
+            if fuel is None:
+                fuel = CaliforniaGeography.determine_vegetation_type(GeographicPoint(lat, lon, elevation[r, c]))
+            vegetation[r, c] = _FUEL_IDS[fuel]
+    grid.elevation, grid.vegetation = elevation, vegetation
+    return grid
+
+
+def _python_spread(
+    grid: _Grid,
+    table: List[_SpreadRow],
+    time_hours: float,
+    spotting: bool,
+    starts: Optional[List[Tuple[int, int]]] = None,
+):
+    """Compute raw arrival times. Never thin the cells used for model calculations."""
+    n = len(grid.lat)
+    elev_grid, veg_grid = grid.elevation, grid.vegetation
+    center, cell_size_m = grid.radius, grid.cell_size
+    # Dijkstra minimum arrival time (seconds)
+    max_time_s = time_hours * 3600.0
+    arrival = np.full((n, n), math.inf, dtype=np.float64)
+    # Simultaneous starts share a queue, an arrival grid and one spotting budget.
+    pq: List[Tuple[float, int, int]] = []
+    for r, c in ([(center, center)] if starts is None else starts):
+        if veg_grid[r, c] != _NONBURNABLE:
+            arrival[r, c] = 0.0
+            heapq.heappush(pq, (0.0, r, c))
+    spots = []
+    last_spot_hour = -1
+
+    max_intensity_kw_m = 0.0
+    max_flame_m = 0.0
+
+    while pq:
+        t_curr, r, c = heapq.heappop(pq)
+        if t_curr > arrival[r, c] or t_curr >= max_time_s:
+            continue
+
+        hr_idx = min(len(table) // len(_VEG_ORDER) - 1, int(t_curr // 3600.0))
+        veg = veg_grid[r][c]
+        r_head, lb, heading_deg, intensity, flame, spotting_m = table[hr_idx * len(_VEG_ORDER) + veg]
+        max_intensity_kw_m = max(max_intensity_kw_m, intensity)
+        max_flame_m = max(max_flame_m, flame)
+        if r_head <= 1e-5:
+            continue
+
+        ecc = math.sqrt(max(0.0, 1.0 - 1.0 / (lb**2)))
+        z_curr = elev_grid[r, c]
+
+        for dr, dc, dist_mult, bearing in _NEIGHBORS:
+            nr, nc = r + dr, c + dc
+            if not (0 <= nr < n and 0 <= nc < n):
+                continue
+
+            # Knight moves cannot bridge a one-cell-wide fuel barrier.
+            if veg_grid[nr, nc] == _NONBURNABLE:
+                continue
+            if abs(dr) == 2:
+                mid = (r + nr) // 2
+                if veg_grid[mid, c] == _NONBURNABLE or veg_grid[mid, nc] == _NONBURNABLE:
+                    continue
+            elif abs(dc) == 2:
+                mid = (c + nc) // 2
+                if veg_grid[r, mid] == _NONBURNABLE or veg_grid[nr, mid] == _NONBURNABLE:
+                    continue
+            dist_m = cell_size_m * dist_mult
+            # Directional elliptical wind spread rate (exact normalized polar ellipse:
+            # 1.0 at head theta=0, 1/LB at flanks, (1-e)/(1+e) at backing)
+            theta_diff = math.radians(bearing - heading_deg)
+            dir_factor = (1.0 - ecc) / max(1.0 - ecc * math.cos(theta_diff), 1e-6)
+            r_dir = r_head * dir_factor
+
+            # Local directional terrain slope effect (uphill accelerates, downhill slows)
+            dz = elev_grid[nr, nc] - z_curr
+            slope_tan = dz / dist_m
+            if slope_tan > 0:
+                # Rothermel-style quadratic upslope boost capped at 2.8x
+                slope_mult = min(2.8, 1.0 + 4.5 * (slope_tan**1.6))
+            else:
+                slope_mult = max(0.55, 1.0 + 1.2 * slope_tan)
+
+            eff_rate = max(0.01, r_dir * slope_mult)
+            t_next = t_curr + dist_m / eff_rate
+
+            if t_next < arrival[nr, nc] and t_next <= max_time_s:
+                arrival[nr, nc] = t_next
+                heapq.heappush(pq, (t_next, nr, nc))
+
+        if (
+            spotting
+            and spotting_m >= cell_size_m * 2.2
+            and intensity >= 1500
+            and hr_idx > last_spot_hour
+            and len(spots) < 12
+        ):
+            distance = min(spotting_m, cell_size_m * center * 0.75)
+            landing = t_curr + 420 + distance / 8
+            if landing > max_time_s:
+                continue
+            last_spot_hour = hr_idx
+            for offset, fraction in ((-10, 0.72), (0, 1.0), (10, 0.78)):
+                angle = math.radians(heading_deg + offset)
+                cells = distance * fraction / cell_size_m
+                sr, sc = r - round(cells * math.cos(angle)), c + round(cells * math.sin(angle))
+                if 0 <= sr < n and 0 <= sc < n and veg_grid[sr, sc] != _NONBURNABLE and landing < arrival[sr, sc]:
+                    arrival[sr, sc] = landing
+                    heapq.heappush(pq, (landing, sr, sc))
+                    spots.append(
+                        (grid.lat[r], grid.lon[c], grid.lat[sr], grid.lon[sc], landing / 3600, distance * fraction)
+                    )
+    return {"arrival": arrival, "intensity": max_intensity_kw_m, "flame": max_flame_m, "spots": spots}
+
+
+def _mask_feature(mask: np.ndarray, grid: _Grid, time_hours: float, label: str) -> Dict[str, Any]:
+    """Polygonize cell edges, including holes and isolated spot fires. Empty masks have null geometry."""
+    dy = grid.cell_size / 111320.0
+    dx = dy / max(math.cos(math.radians(grid.point.latitude)), 0.1)
+    transform = from_origin(grid.lon[0] - dx / 2, grid.lat[0] + dy / 2, dx, dy)
+    count = int(mask.sum())
+    geometry = None
+    if count:
+        polygons = []
+        for shape, _ in shapes(mask.astype(np.uint8), mask=mask, connectivity=4, transform=transform):
+            # GDAL versions differ in winding. RFC 7946 uses counterclockwise exteriors.
+            rings = []
+            for index, ring in enumerate(shape["coordinates"]):
+                signed = sum((x1 - x2) * (y1 + y2) for (x1, y1), (x2, y2) in zip(ring, ring[1:]))
+                rings.append(ring if (signed > 0) == (index == 0) else ring[::-1])
+            polygons.append(rings)
+        if len(polygons) == 1:
+            geometry = {"type": "Polygon", "coordinates": polygons[0]}
+        else:
+            geometry = {"type": "MultiPolygon", "coordinates": polygons}
+    return {
+        "type": "Feature",
+        "geometry": geometry,
+        "properties": {"label": label, "time_hours": time_hours, "cell_count": count},
+    }
+
+
+def _cell_offset(grid: _Grid, point: GeographicPoint) -> Tuple[float, float]:
+    """Continuous row and column offsets relative to the primary ignition."""
+    scale = 111320.0 / grid.cell_size
+    row = (grid.point.latitude - point.latitude) * scale
+    col = (point.longitude - grid.point.longitude) * scale * max(math.cos(math.radians(grid.point.latitude)), 0.1)
+    return row, col
+
+
+def _apply_breaks(grid: _Grid, fuel_breaks: List[Tuple[GeographicPoint, float]]) -> int:
+    """Apply idealized treatment circles to this run's fuel copy only."""
+    rows, cols = np.ogrid[-grid.radius:grid.radius + 1, -grid.radius:grid.radius + 1]
+    mask = np.zeros(grid.shape, dtype=bool)
+    for point, radius_m in fuel_breaks:
+        row, col = _cell_offset(grid, point)
+        mask |= (rows - row) ** 2 + (cols - col) ** 2 <= (radius_m / grid.cell_size) ** 2
+    mask &= grid.vegetation != _NONBURNABLE
+    grid.vegetation[mask] = _NONBURNABLE
+    return int(mask.sum())
+
+
+def _start_cells(grid: _Grid, extra: List[GeographicPoint]):
+    """Snap observations to cell centers. Never clamp distant starts to the edge."""
+    starts = []
+    seen = set()
+    outside = blocked = duplicate = 0
+    for point in [grid.point, *extra]:
+        row, col = _cell_offset(grid, point)
+        if max(abs(row), abs(col)) >= grid.radius + 0.5:
+            outside += 1
+            continue
+        cell = grid.radius + round(row), grid.radius + round(col)
+        if cell in seen:
+            duplicate += 1
+            continue
+        seen.add(cell)
+        # The analytical native grid fills vegetation while propagating.
+        if grid.vegetation is not None and grid.vegetation[cell] == _NONBURNABLE:
+            blocked += 1
+        else:
+            starts.append(cell)
+    return starts, {
+        "ignitions_used": len(starts),
+        "ignitions_outside_grid": outside,
+        "ignitions_nonburnable": blocked,
+        "ignitions_duplicate": duplicate,
+    }
+
+
+def _boundary_hour(arrival: np.ndarray, time_hours: float) -> Optional[float]:
+    """First cumulative frame touching an outermost cell, including a fractional final frame."""
+    edge = min(arrival[0].min(), arrival[-1].min(), arrival[:, 0].min(), arrival[:, -1].min())
+    if edge > time_hours * 3600:
+        return None
+    return min(time_hours, max(1, math.ceil(float(edge) / 3600)))
 
 
 def simulate_2d_terrain_fire_spread(
@@ -137,221 +448,215 @@ def simulate_2d_terrain_fire_spread(
     use_rust: bool = True,
     enable_spotting: bool = True,
     diurnal_coupling: bool = False,
+    landscape: Optional[LandscapeGrid] = None,
+    auto_expand: bool = True,
+    additional_ignitions: Optional[List[GeographicPoint]] = None,
+    fuel_breaks: Optional[List[Tuple[GeographicPoint, float]]] = None,
 ) -> Dict[str, Any]:
-    """
-    Run a 16-direction anisotropic 2D terrain-aware Rothermel wildfire propagation
-    simulation using minimum-arrival-time Dijkstra marching on a (2R+1) x (2R+1) grid,
-    with optional Albini (1979) downwind ember spotting jumps and diurnal weather coupling.
+    """Expand a clipped run at fixed resolution. Use only the final arrival grid for every frame."""
+    if not math.isfinite(time_hours) or time_hours <= 0:
+        raise ValueError("Spread duration must be positive and finite")
+    started = perf_counter()
+    extra = additional_ignitions or []
+    if len(extra) > MAX_ADDITIONAL_IGNITIONS:
+        raise ValueError("At most 128 additional ignitions are supported")
+    # Older extensions support a single ignition and ordinary list inputs.
+    packed = hasattr(_rust_core, "MAX_IGNITIONS")
+    native = use_rust and RUST_CORE_AVAILABLE and (packed or not extra)
+    center = grid_radius_cells
+    coverage = landscape.metadata if landscape is not None else None
+    if coverage and coverage.get("status") == "unavailable":
+        # Both layers are absent. Keep the unavailable label on the analytical fallback.
+        landscape = None
 
-    Uses the native Rust PyO3 kernel (`_ca_climate_core`) when available for
-    ~25-100x faster terrain & Dijkstra execution, falling back seamlessly to
-    pure Python otherwise.
-    """
-    if use_rust and RUST_CORE_AVAILABLE and _rust_core is not None:
-        spread_table, n_hours = _build_spread_table(
-            ignition_point,
-            conditions,
-            fuel_moisture_pct,
-            time_hours,
-            wind_schedule,
-            diurnal_coupling=diurnal_coupling,
-        )
-        return dict(
-            _rust_core.simulate_2d_dijkstra(
+    table_point = None
+    while True:
+        grid = _prepare_grid(ignition_point, center, cell_size_m, native, landscape, force_grid=bool(fuel_breaks))
+        treated = _apply_breaks(grid, fuel_breaks) if fuel_breaks else 0
+        # The weather schedule is fixed across reruns. A larger mapped tile can change site elevation.
+        if grid.point != table_point:
+            table = _build_spread_table(
+                grid.point, conditions, fuel_moisture_pct, time_hours, wind_schedule, diurnal_coupling, native
+            )
+            table_point = grid.point
+        starts, counts = _start_cells(grid, extra)
+        if native:
+            result = _rust_core.spread_grid(
                 ignition_point.latitude,
                 ignition_point.longitude,
-                float(time_hours),
-                float(cell_size_m),
-                int(grid_radius_cells),
-                spread_table,
-                n_hours,
-                bool(enable_spotting),
+                time_hours,
+                cell_size_m,
+                center,
+                table,
+                enable_spotting,
+                grid.native_landscape(),
+                **({"starts": starts, "packed": True} if packed else {}),
             )
-        )
+            if grid.vegetation is None:
+                if packed:
+                    grid.elevation = np.frombuffer(result["elevation"], dtype=np.float64).reshape(grid.shape)
+                    grid.vegetation = np.frombuffer(result["vegetation"], dtype=np.uint8).reshape(grid.shape)
+                else:
+                    grid.elevation = np.asarray(result["elevation"]).reshape(grid.shape)
+                    grid.vegetation = np.asarray(result["vegetation"]).reshape(grid.shape)
+                _, counts = _start_cells(grid, extra)
+        else:
+            result = _python_spread(grid, table, time_hours, enable_spotting, starts)
 
-    n = 2 * grid_radius_cells + 1
-    center = grid_radius_cells
+        raw = result["arrival"]
+        arrival = (np.frombuffer(raw, dtype=np.float64) if native and packed else np.asarray(raw)).reshape(grid.shape)
+        edge_hour = _boundary_hour(arrival, time_hours)
+        if center == grid_radius_cells:
+            initial_edge = edge_hour
+        if edge_hour is None and not counts["ignitions_outside_grid"]:
+            reason = "contained"
+            break
+        if not auto_expand:
+            reason = "disabled"
+            break
+        if center == _MAX_RADIUS:
+            reason = "radius_cap"
+            break
+        if landscape is not None:
+            # Only one additional provider lookup. Preserve the last valid grid if it fails.
+            larger = landscape.expanded(_MAX_RADIUS)
+            if larger is None:
+                reason = "landscape_limit"
+                break
+            landscape, coverage = larger, larger.metadata
+            center = _MAX_RADIUS
+        else:
+            center = min(2 * center, _MAX_RADIUS)
 
-    meters_per_deg_lat = 111320.0
-    meters_per_deg_lon = 111320.0 * max(math.cos(math.radians(ignition_point.latitude)), 0.1)
-
-    # Precompute cell elevations, vegetation, and base Rothermel parameters
-    elev_grid = np.zeros((n, n), dtype=np.float64)
-    veg_grid: List[List[str]] = [[""] * n for _ in range(n)]
-    lat_grid = np.zeros((n, n), dtype=np.float64)
-    lon_grid = np.zeros((n, n), dtype=np.float64)
-
-    for r in range(n):
-        lat = ignition_point.latitude + (center - r) * (cell_size_m / meters_per_deg_lat)
-        for c in range(n):
-            lon = ignition_point.longitude + (c - center) * (cell_size_m / meters_per_deg_lon)
-            lat_grid[r, c] = lat
-            lon_grid[r, c] = lon
-            elev = CaliforniaGeography.estimate_elevation(lat, lon)
-            elev_grid[r, c] = elev
-            veg_grid[r][c] = CaliforniaGeography.determine_vegetation_type(
-                GeographicPoint(lat, lon, elev)
-            )
-
-    # Cache head spread rate & L/B ratio per (vegetation_type, hour_bucket)
-    rate_cache: Dict[Tuple[str, int], Tuple[float, float, float, float, float]] = {}
-
-    def get_wind_at_hour(hr_idx: int) -> Tuple[float, float]:
-        if not wind_schedule:
-            return conditions.wind_speed, conditions.wind_direction
-        chosen = wind_schedule[0]
-        for entry in wind_schedule:
-            if entry.get("hour", 0) <= hr_idx:
-                chosen = entry
-        return float(chosen.get("wind_speed", conditions.wind_speed)), float(
-            chosen.get("wind_direction", conditions.wind_direction)
-        )
-
-    def get_cell_spread_params(veg: str, hr_idx: int) -> Tuple[float, float, float, float, float]:
-        key = (veg, hr_idx)
-        if key not in rate_cache:
-            ws, wd = get_wind_at_hour(hr_idx)
-            c_hr = AtmosphericConditions(
-                temperature=conditions.temperature,
-                humidity=conditions.humidity,
-                pressure=conditions.pressure,
-                wind_speed=ws,
-                wind_direction=wd,
-                precipitation=conditions.precipitation,
-                cloud_cover=conditions.cloud_cover,
-                visibility=conditions.visibility,
-                uv_index=conditions.uv_index,
-            )
-            res = calculate_rothermel_spread(
-                ignition_point,
-                c_hr,
-                veg if veg in ROTHERMEL_FUEL_MODELS else "chaparral",
-                fuel_moisture_pct=fuel_moisture_pct,
-                slope_deg=0.0,
-                time_hours=1.0,
-            )
-            rate_cache[key] = (
-                res["spread_rate_ms"],
-                res["length_to_breadth_ratio"],
-                res["spread_bearing_deg"],
-                res["byram_intensity_kw_m"],
-                res["flame_length_m"],
-            )
-        return rate_cache[key]
-
-    # Dijkstra minimum arrival time (seconds)
-    max_time_s = time_hours * 3600.0
-    arrival = np.full((n, n), math.inf, dtype=np.float64)
-    arrival[center, center] = 0.0
-    pq: List[Tuple[float, int, int]] = [(0.0, center, center)]
-
-    max_intensity_kw_m = 0.0
-    max_flame_m = 0.0
-
-    while pq:
-        t_curr, r, c = heapq.heappop(pq)
-        if t_curr > arrival[r, c] or t_curr >= max_time_s:
-            continue
-
-        hr_idx = int(t_curr // 3600.0)
-        veg = veg_grid[r][c]
-        r_head, lb, heading_deg, intensity, flame = get_cell_spread_params(veg, hr_idx)
-        max_intensity_kw_m = max(max_intensity_kw_m, intensity)
-        max_flame_m = max(max_flame_m, flame)
-        if r_head <= 1e-5:
-            continue
-
-        ecc = math.sqrt(max(0.0, 1.0 - 1.0 / (lb ** 2)))
-        z_curr = elev_grid[r, c]
-
-        for dr, dc, dist_mult, bearing in _NEIGHBORS:
-            nr, nc = r + dr, c + dc
-            if not (0 <= nr < n and 0 <= nc < n):
-                continue
-
-            dist_m = cell_size_m * dist_mult
-            # Directional elliptical wind spread rate (exact normalized polar ellipse:
-            # 1.0 at head theta=0, 1/LB at flanks, (1-e)/(1+e) at backing)
-            theta_diff = math.radians(bearing - heading_deg)
-            dir_factor = (1.0 - ecc) / max(1.0 - ecc * math.cos(theta_diff), 1e-6)
-            r_dir = r_head * dir_factor
-
-            # Local directional terrain slope effect (uphill accelerates, downhill slows)
-            dz = elev_grid[nr, nc] - z_curr
-            slope_tan = dz / dist_m
-            if slope_tan > 0:
-                # Rothermel-style quadratic upslope boost capped at 2.8x
-                slope_mult = min(2.8, 1.0 + 4.5 * (slope_tan ** 1.6))
-            else:
-                slope_mult = max(0.55, 1.0 + 1.2 * slope_tan)
-
-            eff_rate = max(0.01, r_dir * slope_mult)
-            t_next = t_curr + dist_m / eff_rate
-
-            if t_next < arrival[nr, nc] and t_next <= max_time_s:
-                arrival[nr, nc] = t_next
-                heapq.heappush(pq, (t_next, nr, nc))
-
-    burned_mask = np.isfinite(arrival) & (arrival <= max_time_s)
-    burned_cells = int(np.sum(burned_mask))
-    burned_area_m2 = burned_cells * (cell_size_m ** 2)
-    burned_area_acres = burned_area_m2 / 4046.8564
-
-    # Build convex/radial perimeter GeoJSON from burned cell coordinates
-    perimeter_geojson = _burned_mask_to_geojson(
-        burned_mask, lat_grid, lon_grid, ignition_point, time_hours
-    )
-
-    # Multi-hour arrival-time iso-contours for interactive time-lapse playback
+    grid_status = {
+        "auto_expand": auto_expand,
+        "initial_radius_cells": grid_radius_cells,
+        "final_radius_cells": center,
+        "max_radius_cells": _MAX_RADIUS,
+        "expanded": center > grid_radius_cells,
+        "boundary_reached": edge_hour is not None,
+        "first_boundary_hour": edge_hour,
+        "initial_boundary_hour": initial_edge,
+        "initial_boundary_reached": initial_edge is not None,
+        "at_cap": center == _MAX_RADIUS,
+        "stop_reason": reason,
+        "treated_cells": treated,
+        **counts,
+    }
     isochrones = []
-    max_hr = max(1, int(math.ceil(time_hours)))
-    step_hrs = [h for h in (1, 2, 3, 4, 6, 8, 10, 12) if h <= max_hr]
-    if max_hr not in step_hrs:
-        step_hrs.append(max_hr)
-    for hr in step_hrs:
-        hr_mask = np.isfinite(arrival) & (arrival <= hr * 3600.0)
-        hr_cells = int(np.sum(hr_mask))
-        hr_acres = round(hr_cells * (cell_size_m ** 2) / 4046.8564, 1)
-        isochrones.append({
-            "hour": hr,
-            "burned_acres": hr_acres,
-            "geojson": _burned_mask_to_geojson(
-                hr_mask, lat_grid, lon_grid, ignition_point, float(hr), label=f"{hr}h"
-            ),
-        })
+    for hr in range(1, math.ceil(time_hours) + 1):
+        end = min(hr, time_hours)
+        mask = arrival <= end * 3600
+        isochrones.append(
+            {
+                "hour": end,
+                "boundary_reached": edge_hour is not None and end >= edge_hour,
+                "burned_acres": round(int(mask.sum()) * cell_size_m**2 / _M2_PER_ACRE, 2),
+                "geojson": _mask_feature(mask, grid, end, f"{end:g}h"),
+            }
+        )
 
-    # Arrival-time summary buckets (hours)
-    burned_coords_sample = []
-    rs, cs = np.where(burned_mask)
-    step = max(1, len(rs) // 120)
-    for r, c in zip(rs[::step], cs[::step]):
-        burned_coords_sample.append({
-            "lat": round(float(lat_grid[r, c]), 5),
-            "lon": round(float(lon_grid[r, c]), 5),
-            "arrival_hours": round(float(arrival[r, c] / 3600.0), 2),
-            "elevation_m": round(float(elev_grid[r, c]), 1),
-            "vegetation": veg_grid[r][c],
-        })
+    final = isochrones[-1]["geojson"]
+    perimeter = {**final, "properties": {**final["properties"], "label": "burned_perimeter"}}
+    burned_cells = final["properties"]["cell_count"]
+    rs, cs = np.where(arrival <= time_hours * 3600)
+    stride = max(1, math.ceil(burned_cells / 120))
+    sample = [
+        {
+            "lat": round(float(grid.lat[r]), 5),
+            "lon": round(float(grid.lon[c]), 5),
+            "arrival_hours": round(float(arrival[r, c] / 3600), 2),
+            "elevation_m": round(float(grid.elevation[r, c]), 1),
+            "vegetation": _VEG_ORDER[grid.vegetation[r, c]],
+        }
+        for r, c in zip(rs[::stride], cs[::stride])
+    ]
+    spots = [
+        {
+            "src_lat": round(float(src_lat), 5),
+            "src_lon": round(float(src_lon), 5),
+            "lat": round(float(lat), 5),
+            "lon": round(float(lon), 5),
+            "arrival_hours": round(float(hour), 2),
+            "distance_m": round(float(distance), 1),
+        }
+        for src_lat, src_lon, lat, lon, hour, distance in result["spots"]
+    ]
 
     return {
-        "model": "2d_terrain_rothermel_dijkstra",
+        "model": "2d_terrain_rothermel_dijkstra_16dir",
+        "engine": "rust_pyo3" if native else "python",
+        "directions": len(_NEIGHBORS),
+        "compute_time_ms": round((perf_counter() - started) * 1000, 2),
         "ignition_point": {
             "latitude": ignition_point.latitude,
             "longitude": ignition_point.longitude,
-            "elevation_m": round(float(elev_grid[center, center]), 1),
+            "elevation_m": round(float(grid.elevation[center, center]), 1),
         },
         "time_hours": time_hours,
         "cell_size_m": cell_size_m,
-        "grid_dimension": n,
+        "grid_dimension": len(grid.lat),
+        "grid_status": grid_status,
         "burned_cells": burned_cells,
-        "burned_area_m2": round(burned_area_m2, 1),
-        "burned_area_acres": round(burned_area_acres, 2),
-        "max_byram_intensity_kw_m": round(max_intensity_kw_m, 1),
-        "max_flame_length_m": round(max_flame_m, 2),
-        "perimeter_geojson": perimeter_geojson,
+        "burned_area_m2": round(burned_cells * cell_size_m**2, 1),
+        "burned_area_acres": isochrones[-1]["burned_acres"],
+        "max_byram_intensity_kw_m": round(result["intensity"], 1),
+        "max_flame_length_m": round(result["flame"], 2),
+        "perimeter_geojson": perimeter,
         "isochrones": isochrones,
-        "arrival_sample": burned_coords_sample,
+        "arrival_sample": sample,
+        "spot_fires": spots,
+        **({"landscape": coverage} if coverage is not None else {}),
     }
+
+
+def _area_histogram(samples: np.ndarray) -> List[Dict[str, Any]]:
+    """Represent constant runs with one bin, including a wholly nonburnable landscape."""
+    if samples.min() == samples.max():
+        value = float(samples[0])
+        return [{"lower_acres": value, "upper_acres": value, "count": len(samples)}]
+    counts, edges = np.histogram(samples, bins=min(12, math.ceil(math.sqrt(len(samples)))))
+    return [
+        {"lower_acres": float(edges[i]), "upper_acres": float(edges[i + 1]), "count": int(count)}
+        for i, count in enumerate(counts)
+    ]
+
+
+def _edge_contact(counts: np.ndarray) -> bool:
+    """One member at the edge suffices, even below the lowest displayed contour."""
+    return bool(counts[0].any() or counts[-1].any() or counts[:, 0].any() or counts[:, -1].any())
+
+
+def _ensemble_masks(
+    grid: _Grid, tables: List[List[_SpreadRow]], time_hours: float, native: bool, *, probe: bool = False
+) -> Optional[Tuple[np.ndarray, List[int]]]:
+    if native:
+        result = _rust_core.ensemble_grid(
+            grid.point.latitude,
+            grid.point.longitude,
+            time_hours,
+            grid.cell_size,
+            grid.radius,
+            tables,
+            grid.native_landscape(),
+            **({"probe": probe} if hasattr(_rust_core, "MAX_ENSEMBLE_MEMBERS") else {}),
+        )
+        if result is None:
+            return None
+        flat_counts, totals = result
+        return np.asarray(flat_counts).reshape(grid.shape), totals
+
+    counts = np.zeros(grid.shape, dtype=np.int32)
+    totals = []
+    for table in tables:
+        arrival = _python_spread(grid, table, time_hours, spotting=False)["arrival"]
+        burned = arrival <= time_hours * 3600
+        if probe and _edge_contact(burned):
+            # The analytical rerun is guaranteed. Avoid computing discarded members.
+            return None
+        totals.append(int(burned.sum()))
+        counts += burned
+    return counts, totals
 
 
 def run_monte_carlo_fire_ensemble(
@@ -363,184 +668,117 @@ def run_monte_carlo_fire_ensemble(
     grid_radius_cells: int = 28,
     seed: int = 42,
     use_rust: bool = True,
+    landscape: Optional[LandscapeGrid] = None,
+    auto_expand: bool = True,
 ) -> Dict[str, Any]:
-    """
-    Run an N-member Monte Carlo wildfire ensemble by perturbing wind speed,
-    wind direction, temperature, humidity, and fuel moisture across members,
-    producing 10%, 50%, and 90% burn-probability area envelopes and GeoJSON.
-
-    When `_ca_climate_core` (Rust + Rayon) is available, all N members execute
-    in parallel across CPU cores with the Python GIL released, sharing a single
-    precomputed terrain grid and accumulating exact cell-level burn masks.
-    """
+    """Count the full burned masks. Acreage percentiles and cell probabilities are distinct."""
+    if not 1 <= n_members <= MAX_MEMBERS:
+        raise ValueError(f"Ensembles require 1 to {MAX_MEMBERS} members")
+    if grid_radius_cells > _MAX_ENSEMBLE_RADIUS:
+        raise ValueError("Ensemble grid radius cannot exceed 60 cells")
+    if not math.isfinite(time_hours) or time_hours <= 0:
+        raise ValueError("Spread duration must be positive and finite")
+    started = perf_counter()
+    native = use_rust and RUST_CORE_AVAILABLE
+    coverage = landscape.metadata if landscape is not None else None
+    if coverage and coverage.get("status") == "unavailable":
+        landscape = None
+    grid = _prepare_grid(ignition_point, grid_radius_cells, cell_size_m, native, landscape)
+    ignition_point = grid.point
     rng = np.random.default_rng(seed)
+    # Keep the v2.7 row-major stream of five independent draws per member.
+    draws = rng.normal([1, 0, 0, 0, 0], [0.22, 22, 2, 5, 1.2], size=(n_members, 5))
+    members = []
+    for speed, direction, temperature, humidity, moisture in draws.tolist():
+        ws = max(0.5, base_conditions.wind_speed * speed)
+        wd = (base_conditions.wind_direction + direction) % 360.0
+        temp = base_conditions.temperature + temperature
+        rh = max(4.0, min(95.0, base_conditions.humidity + humidity))
+        fm = max(2.5, min(22.0, 4.0 + 0.15 * rh + moisture))
+        members.append((temp, rh, ws, wd, base_conditions.precipitation, fm))
+    if native and hasattr(_rust_core, "spread_rates"):
+        tables = _native_rates(ignition_point, members)
+    else:
+        tables = []
+        for temp, rh, ws, wd, _, fm in members:
+            conditions = replace(base_conditions, temperature=temp, humidity=rh, wind_speed=ws, wind_direction=wd)
+            tables.append(_build_spread_table(ignition_point, conditions, fm, time_hours))
 
-    if use_rust and RUST_CORE_AVAILABLE and _rust_core is not None:
-        member_tables: List[List[Tuple[float, float, float, float, float, float]]] = []
-        for _ in range(n_members):
-            ws = max(0.5, base_conditions.wind_speed * float(rng.normal(1.0, 0.22)))
-            wd = (base_conditions.wind_direction + float(rng.normal(0.0, 22.0))) % 360.0
-            temp = base_conditions.temperature + float(rng.normal(0.0, 2.0))
-            rh = max(4.0, min(95.0, base_conditions.humidity + float(rng.normal(0.0, 5.0))))
-            fm = max(2.5, min(22.0, 4.0 + 0.15 * rh + float(rng.normal(0.0, 1.2))))
+    # Reuse every perturbed member table in the same order. Only grid extent changes.
+    can_expand = auto_expand and grid_radius_cells < _MAX_ENSEMBLE_RADIUS
+    masks = _ensemble_masks(grid, tables, time_hours, native, probe=can_expand and landscape is None)
+    initial_contact = masks is None or _edge_contact(masks[0])
+    if can_expand and initial_contact:
+        wider = landscape.expanded(_MAX_ENSEMBLE_RADIUS) if landscape is not None else None
+        if landscape is None or wider is not None:
+            grid = _prepare_grid(ignition_point, _MAX_ENSEMBLE_RADIUS, cell_size_m, native, wider)
+            if wider is not None:
+                coverage = wider.metadata
+            masks = _ensemble_masks(grid, tables, time_hours, native)
 
-            pert_cond = AtmosphericConditions(
-                temperature=temp,
-                humidity=rh,
-                pressure=base_conditions.pressure,
-                wind_speed=ws,
-                wind_direction=wd,
-                precipitation=base_conditions.precipitation,
-                cloud_cover=base_conditions.cloud_cover,
-                visibility=base_conditions.visibility,
-                uv_index=base_conditions.uv_index,
-            )
-            tbl, _ = _build_spread_table(ignition_point, pert_cond, fm, time_hours, None)
-            member_tables.append(tbl)
+    assert masks is not None  # Only an analytical probe can exit early.
+    counts, totals = masks
+    contact = _edge_contact(counts)
+    at_cap = grid.radius == _MAX_ENSEMBLE_RADIUS
+    if not contact:
+        reason = "contained"
+    elif not auto_expand:
+        reason = "disabled"
+    elif at_cap:
+        reason = "radius_cap"
+    else:
+        reason = "landscape_limit"
 
-        return dict(
-            _rust_core.run_monte_carlo_ensemble(
-                ignition_point.latitude,
-                ignition_point.longitude,
-                float(time_hours),
-                float(cell_size_m),
-                int(grid_radius_cells),
-                member_tables,
-            )
-        )
-
-    n = 2 * grid_radius_cells + 1
-    burn_counts = np.zeros((n, n), dtype=np.int32)
-    member_acres: List[float] = []
-
-    meters_per_deg_lat = 111320.0
-    meters_per_deg_lon = 111320.0 * max(math.cos(math.radians(ignition_point.latitude)), 0.1)
-    lat_grid = np.zeros((n, n), dtype=np.float64)
-    lon_grid = np.zeros((n, n), dtype=np.float64)
-    for r in range(n):
-        lat = ignition_point.latitude + (grid_radius_cells - r) * (cell_size_m / meters_per_deg_lat)
-        for c in range(n):
-            lon = ignition_point.longitude + (c - grid_radius_cells) * (cell_size_m / meters_per_deg_lon)
-            lat_grid[r, c] = lat
-            lon_grid[r, c] = lon
-
-    for _ in range(n_members):
-        ws = max(0.5, base_conditions.wind_speed * float(rng.normal(1.0, 0.22)))
-        wd = (base_conditions.wind_direction + float(rng.normal(0.0, 22.0))) % 360.0
-        temp = base_conditions.temperature + float(rng.normal(0.0, 2.0))
-        rh = max(4.0, min(95.0, base_conditions.humidity + float(rng.normal(0.0, 5.0))))
-        fm = max(2.5, min(22.0, 4.0 + 0.15 * rh + float(rng.normal(0.0, 1.2))))
-
-        pert_cond = AtmosphericConditions(
-            temperature=temp,
-            humidity=rh,
-            pressure=base_conditions.pressure,
-            wind_speed=ws,
-            wind_direction=wd,
-            precipitation=base_conditions.precipitation,
-            cloud_cover=base_conditions.cloud_cover,
-            visibility=base_conditions.visibility,
-            uv_index=base_conditions.uv_index,
-        )
-
-        # Lightweight single-member 2D run reusing internal grid
-        res = simulate_2d_terrain_fire_spread(
-            ignition_point=ignition_point,
-            conditions=pert_cond,
-            time_hours=time_hours,
-            cell_size_m=cell_size_m,
-            grid_radius_cells=grid_radius_cells,
-            fuel_moisture_pct=fm,
-            use_rust=use_rust,
-        )
-        member_acres.append(res["burned_area_acres"])
-        # Reconstruct burned mask from arrival_sample / perimeter via fast radial check or direct rerun
-        for pt in res["arrival_sample"]:
-            r_idx = int(round(grid_radius_cells - (pt["lat"] - ignition_point.latitude) * meters_per_deg_lat / cell_size_m))
-            c_idx = int(round(grid_radius_cells + (pt["lon"] - ignition_point.longitude) * meters_per_deg_lon / cell_size_m))
-            if 0 <= r_idx < n and 0 <= c_idx < n:
-                burn_counts[r_idx, c_idx] += 1
-
-    prob_grid = burn_counts / max(n_members, 1)
-    contours = {}
-    for label, thresh in (("p10_outer", 0.10), ("p50_median", 0.50), ("p90_core", 0.90)):
-        mask = prob_grid >= thresh
-        contours[label] = _burned_mask_to_geojson(
-            mask, lat_grid, lon_grid, ignition_point, time_hours, label=label
-        )
-
-    arr = np.array(member_acres)
-    return {
-        "ensemble_members": n_members,
-        "time_hours": time_hours,
-        "ignition_point": {
-            "latitude": ignition_point.latitude,
-            "longitude": ignition_point.longitude,
-        },
-        "burned_area_acres_stats": {
-            "p10": round(float(np.percentile(arr, 10)), 2),
-            "p50_median": round(float(np.percentile(arr, 50)), 2),
-            "p90": round(float(np.percentile(arr, 90)), 2),
-            "mean": round(float(np.mean(arr)), 2),
-            "max": round(float(np.max(arr)), 2),
-        },
-        "probability_contours_geojson": contours,
+    ignited = bool(counts[grid.radius, grid.radius])
+    grid_status = {
+        "auto_expand": auto_expand,
+        "initial_radius_cells": grid_radius_cells,
+        "final_radius_cells": grid.radius,
+        "max_radius_cells": _MAX_ENSEMBLE_RADIUS,
+        "expanded": grid.radius > grid_radius_cells,
+        "boundary_reached": contact,
+        "initial_boundary_reached": initial_contact,
+        # Both engines aggregate final masks only, without per-member arrival hours.
+        "first_boundary_hour": None,
+        "initial_boundary_hour": None,
+        "at_cap": at_cap,
+        "stop_reason": reason,
+        "treated_cells": 0,
+        "ignitions_used": int(ignited),
+        "ignitions_nonburnable": int(not ignited),
+        "ignitions_outside_grid": 0,
+        "ignitions_duplicate": 0,
     }
 
+    contours = {}
+    for label, pct in (("p10_outer", 10), ("p50_median", 50), ("p90_core", 90)):
+        mask = counts * 100 >= n_members * pct
+        feature = _mask_feature(mask, grid, time_hours, label)
+        feature["properties"]["threshold"] = pct / 100
+        contours[label] = feature
 
-def _burned_mask_to_geojson(
-    mask: np.ndarray,
-    lat_grid: np.ndarray,
-    lon_grid: np.ndarray,
-    ignition: GeographicPoint,
-    time_hours: float,
-    label: str = "burned_perimeter",
-    n_sectors: int = 36,
-) -> Dict[str, Any]:
-    """
-    Trace a smooth radial boundary polygon around a 2D burned cell mask as GeoJSON.
-    """
-    rs, cs = np.where(mask)
-    if len(rs) < 3:
-        # Small default diamond around ignition
-        d = 0.002
-        ring = [
-            [round(ignition.longitude, 5), round(ignition.latitude + d, 5)],
-            [round(ignition.longitude + d, 5), round(ignition.latitude, 5)],
-            [round(ignition.longitude, 5), round(ignition.latitude - d, 5)],
-            [round(ignition.longitude - d, 5), round(ignition.latitude, 5)],
-            [round(ignition.longitude, 5), round(ignition.latitude + d, 5)],
-        ]
-        return {
-            "type": "Feature",
-            "properties": {"label": label, "time_hours": time_hours},
-            "geometry": {"type": "Polygon", "coordinates": [ring]},
-        }
-
-    lats = lat_grid[rs, cs]
-    lons = lon_grid[rs, cs]
-    cy = float(np.mean(lats))
-    cx = float(np.mean(lons))
-
-    sector_max_r = np.zeros(n_sectors)
-    sector_pt: List[Optional[Tuple[float, float]]] = [None] * n_sectors
-
-    for lat, lon in zip(lats, lons):
-        dy = lat - cy
-        dx = lon - cx
-        ang = math.atan2(dy, dx) % (2.0 * math.pi)
-        idx = int(ang / (2.0 * math.pi) * n_sectors) % n_sectors
-        dist = math.hypot(dx, dy)
-        if dist >= sector_max_r[idx]:
-            sector_max_r[idx] = dist
-            sector_pt[idx] = (round(float(lon), 5), round(float(lat), 5))
-
-    coords = [[pt[0], pt[1]] for pt in sector_pt if pt is not None]
-    if coords:
-        coords.append(coords[0])
-
+    areas = np.asarray(totals) * (cell_size_m**2 / _M2_PER_ACRE)
+    samples = np.round(areas, 2)
     return {
-        "type": "Feature",
-        "properties": {"label": label, "time_hours": time_hours},
-        "geometry": {"type": "Polygon", "coordinates": [coords]},
+        "engine": "rust_pyo3_rayon" if native else "python",
+        "directions": len(_NEIGHBORS),
+        "compute_time_ms": round((perf_counter() - started) * 1000, 2),
+        "ensemble_members": n_members,
+        "time_hours": time_hours,
+        "cell_size_m": cell_size_m,
+        "grid_dimension": len(grid.lat),
+        "grid_status": grid_status,
+        "seed": seed,
+        "ignition_point": {"latitude": ignition_point.latitude, "longitude": ignition_point.longitude},
+        "burned_area_acres_stats": {
+            "p10": round(float(np.percentile(areas, 10)), 2),
+            "p50_median": round(float(np.percentile(areas, 50)), 2),
+            "p90": round(float(np.percentile(areas, 90)), 2),
+            "mean": round(float(np.mean(areas)), 2),
+            "max": round(float(np.max(areas)), 2),
+        },
+        "burned_area_acres_samples": samples.tolist(),
+        "burned_area_acres_histogram": _area_histogram(samples),
+        "probability_contours_geojson": contours,
+        **({"landscape": coverage} if coverage is not None else {}),
     }

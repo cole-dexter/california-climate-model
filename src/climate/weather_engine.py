@@ -11,9 +11,9 @@ Features:
 
 import json
 import math
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import List, Dict, Any, Tuple, Optional
+from typing import List, Dict, Any, Iterator, Tuple, Optional
 import numpy as np
 
 from .models import (
@@ -28,6 +28,14 @@ from .atmospheric_physics import AtmosphericPhysics
 from .geography import CaliforniaClimateZones, CaliforniaGeography
 from ..utils.config import config
 from ..utils.logging import ClimateModelLogger
+
+
+def forecast_hour(start: datetime, hour: int) -> datetime:
+    """Advance elapsed hours even when local time skips or repeats an hour."""
+    delta = timedelta(hours=hour)
+    if start.tzinfo is None:
+        return start + delta
+    return (start.astimezone(timezone.utc) + delta).astimezone(start.tzinfo)
 
 
 # Scenario perturbations applied to baseline California weather physics
@@ -243,15 +251,28 @@ class WeatherSimulationEngine:
         zone_chars = self.climate_zones.ZONES[climate_zone]["characteristics"]
         scen = SCENARIO_CONFIGS.get(scenario, SCENARIO_CONFIGS[ClimateScenario.BASELINE.value])
 
-        # Use deterministic RNG if seeded, otherwise local RNG from synoptic state
-        rng = np.random.default_rng(self.seed) if self.seed is not None else np.random.default_rng()
-        syn = synoptic_state or {
-            "temp_anom": float(rng.normal(0.0, 1.5)),
-            "rh_anom": float(rng.normal(0.0, 5.0)),
-            "pressure_anom": float(rng.normal(0.0, 3.5)),
-            "wind_anom": float(rng.normal(0.0, 0.8)),
-            "storm_index": max(0.0, float(rng.normal(0.0, 0.6))),
-        }
+        syn = synoptic_state
+        if not syn:
+            rng = np.random.default_rng(self.seed)
+            syn = {
+                "temp_anom": float(rng.normal(0.0, 1.5)),
+                "rh_anom": float(rng.normal(0.0, 5.0)),
+                "pressure_anom": float(rng.normal(0.0, 3.5)),
+                "wind_anom": float(rng.normal(0.0, 0.8)),
+                "storm_index": max(0.0, float(rng.normal(0.0, 0.6))),
+            }
+            direction_noise = float(rng.normal())
+        elif "direction_n" in syn:
+            # A smooth stochastic perturbation of the prevailing direction, shared
+            # by the map and point forecast. The basis has unit norm everywhere,
+            # so each site's marginal wind noise keeps its original variance.
+            x, y = point.longitude + 120.0, point.latitude - 37.0
+            direction_noise = (
+                syn["direction_n"] * math.cos(y) + syn["direction_s"] * math.sin(y)
+                + syn["direction_e"] * math.cos(x) + syn["direction_w"] * math.sin(x)
+            ) / math.sqrt(2.0)
+        else:
+            direction_noise = float(np.random.default_rng(self.seed).normal())
 
         # Effective elevation (use DEM if elevation not explicitly provided as non-zero)
         effective_elev = (
@@ -314,7 +335,7 @@ class WeatherSimulationEngine:
         )
         wind_speed = max(0.2, wind_speed * scen["wind_multiplier"])
         wind_direction = self._calculate_wind_direction(
-            climate_zone, datetime_obj, scen.get("forced_wind_dir"), rng
+            climate_zone, datetime_obj, scen.get("forced_wind_dir"), direction_noise
         )
 
         # 7. Precipitation (Mediterranean winter wet season + orographic enhancement)
@@ -434,11 +455,11 @@ class WeatherSimulationEngine:
         climate_zone: str,
         datetime_obj: datetime,
         forced_dir: Optional[float],
-        rng: np.random.Generator,
+        direction_noise: float,
     ) -> float:
         """Calculate realistic prevailing California wind direction (degrees)."""
         if forced_dir is not None:
-            return float((forced_dir + rng.normal(0.0, 10.0)) % 360.0)
+            return float((forced_dir + 10.0 * direction_noise) % 360.0)
 
         hour = datetime_obj.hour
         if climate_zone in ("north_coast", "bay_area_central_coast", "south_coast"):
@@ -455,7 +476,7 @@ class WeatherSimulationEngine:
         else:
             base = 250.0  # Desert prevailing WSW
 
-        return float((base + rng.normal(0.0, 18.0)) % 360.0)
+        return float((base + 18.0 * direction_noise) % 360.0)
 
     def _calculate_precipitation(
         self,
@@ -579,6 +600,44 @@ class WeatherSimulationEngine:
         uv = (ghi / 92.0) * elev_boost
         return float(max(0.0, min(uv, 14.0)))
 
+    def synoptic_states(
+        self, timestep_hours: int = 1, seed: Optional[int] = None
+    ) -> Iterator[Dict[str, float]]:
+        """Yield the same regional weather sequence regardless of grid or scenario."""
+        seed = seed if seed is not None else self.seed
+        rng = np.random.default_rng(seed)
+        # Keep wind-direction draws independent of the original AR(1) stream.
+        wind_rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(1,)))
+        directions = wind_rng.normal(size=4)
+        # Initialize AR(1) synoptic state (persistence phi = 0.92 per hour)
+        phi = 0.92 ** timestep_hours
+        innov_scale = math.sqrt(max(0.01, 1.0 - phi ** 2))
+        syn = {
+            "temp_anom": float(rng.normal(0.0, 1.5)),
+            "rh_anom": float(rng.normal(0.0, 5.0)),
+            "pressure_anom": float(rng.normal(0.0, 3.0)),
+            "wind_anom": float(rng.normal(0.0, 0.7)),
+            "storm_index": max(0.0, float(rng.normal(0.2, 0.5))),
+        }
+
+        while True:
+            yield {
+                **syn,
+                "direction_n": directions[0], "direction_s": directions[1],
+                "direction_e": directions[2], "direction_w": directions[3],
+            }
+            directions = phi * directions + innov_scale * wind_rng.normal(size=4)
+            # Evolve synoptic state smoothly via AR(1)
+            syn = {
+                "temp_anom": phi * syn["temp_anom"] + innov_scale * float(rng.normal(0.0, 1.5)),
+                "rh_anom": phi * syn["rh_anom"] + innov_scale * float(rng.normal(0.0, 5.0)),
+                "pressure_anom": phi * syn["pressure_anom"] + innov_scale * float(rng.normal(0.0, 3.0)),
+                "wind_anom": phi * syn["wind_anom"] + innov_scale * float(rng.normal(0.0, 0.7)),
+                "storm_index": max(
+                    0.0, phi * syn["storm_index"] + innov_scale * float(rng.normal(0.2, 0.55))
+                ),
+            }
+
     def generate_weather_forecast(
         self,
         point: GeographicPoint,
@@ -592,46 +651,16 @@ class WeatherSimulationEngine:
         Generate a temporally coherent weather forecast using an AR(1) synoptic
         perturbation process so weather evolves realistically hour by hour.
         """
-        rng = np.random.default_rng(seed if seed is not None else self.seed)
         climate_zone = self.determine_climate_zone(point)
-
-        # Initialize AR(1) synoptic state (persistence phi = 0.92 per hour)
-        phi = 0.92 ** timestep_hours
-        innov_scale = math.sqrt(max(0.01, 1.0 - phi ** 2))
-        syn = {
-            "temp_anom": float(rng.normal(0.0, 1.5)),
-            "rh_anom": float(rng.normal(0.0, 5.0)),
-            "pressure_anom": float(rng.normal(0.0, 3.0)),
-            "wind_anom": float(rng.normal(0.0, 0.7)),
-            "storm_index": max(0.0, float(rng.normal(0.2, 0.5))),
-        }
-
-        conditions: List[AtmosphericConditions] = []
-        current_time = start_time
-        end_time = start_time + timedelta(hours=duration_hours)
-
-        while current_time <= end_time:
-            condition = self.simulate_weather_conditions(
-                point,
-                current_time,
-                climate_zone=climate_zone,
-                scenario=scenario,
-                synoptic_state=syn,
+        states = self.synoptic_states(timestep_hours, seed)
+        end_time = forecast_hour(start_time, duration_hours)
+        conditions = [
+            self.simulate_weather_conditions(
+                point, forecast_hour(start_time, hour),
+                climate_zone=climate_zone, scenario=scenario, synoptic_state=next(states),
             )
-            conditions.append(condition)
-
-            # Evolve synoptic state smoothly via AR(1)
-            syn = {
-                "temp_anom": phi * syn["temp_anom"] + innov_scale * float(rng.normal(0.0, 1.5)),
-                "rh_anom": phi * syn["rh_anom"] + innov_scale * float(rng.normal(0.0, 5.0)),
-                "pressure_anom": phi * syn["pressure_anom"] + innov_scale * float(rng.normal(0.0, 3.0)),
-                "wind_anom": phi * syn["wind_anom"] + innov_scale * float(rng.normal(0.0, 0.7)),
-                "storm_index": max(
-                    0.0, phi * syn["storm_index"] + innov_scale * float(rng.normal(0.2, 0.55))
-                ),
-            }
-            current_time += timedelta(hours=timestep_hours)
-
+            for hour in range(0, duration_hours + 1, timestep_hours)
+        ]
         return WeatherForecast(
             location=point,
             start_time=start_time,
@@ -647,6 +676,7 @@ class WeatherSimulationEngine:
         point: GeographicPoint,
         datetime_obj: datetime,
         scenario: str = ClimateScenario.BASELINE.value,
+        synoptic_state: Optional[Dict[str, float]] = None,
     ) -> Dict[str, Any]:
         """
         Compute a complete atmospheric physics diagnostic snapshot for a location
@@ -661,7 +691,7 @@ class WeatherSimulationEngine:
         zone = self.determine_climate_zone(pt)
         slope, aspect = self.geography.calculate_slope_and_aspect(pt)
         veg = self.geography.determine_vegetation_type(pt)
-        cond = self.simulate_weather_conditions(pt, datetime_obj, zone, scenario)
+        cond = self.simulate_weather_conditions(pt, datetime_obj, zone, scenario, synoptic_state)
 
         t_k = cond.temperature + 273.15
         rh_frac = cond.humidity / 100.0
@@ -784,7 +814,7 @@ class WeatherSimulationEngine:
         simulation = ClimateSimulation(
             simulation_id=simulation_id,
             start_time=start_time,
-            end_time=start_time + timedelta(days=duration_days),
+            end_time=forecast_hour(start_time, duration_days * 24),
             grid=grid,
             weather_forecasts=weather_forecasts,
             fire_risk_assessments=[],

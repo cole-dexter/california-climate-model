@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from datetime import date, datetime
 from typing import Dict, Any, Generator, List, Optional
 from sqlalchemy import create_engine, select, desc
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker, Session
 
 from ..utils.config import config
@@ -25,8 +26,11 @@ from .models import Base, StationObservation, DailyFWIState, SimulationRun, Aler
 
 
 def _build_engine(db_url: Optional[str] = None):
-    url = db_url or config.database_url
-    connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
+    url = make_url(db_url or config.database_url)
+    if url.get_backend_name() == "postgresql" and url.password is None and config.postgres_password:
+        # Keep the raw password out of ConfigMaps and handle URL delimiters literally.
+        url = url.set(password=config.postgres_password.get_secret_value())
+    connect_args = {"check_same_thread": False} if url.get_backend_name() == "sqlite" else {}
     return create_engine(url, future=True, pool_pre_ping=True, connect_args=connect_args)
 
 

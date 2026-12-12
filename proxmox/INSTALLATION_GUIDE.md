@@ -1,5 +1,7 @@
 # California Climate Model - Proxmox Installation Guide
 
+**Required before application deployment.** [Provision the database and Grafana credentials](../k8s/README.md) on your cluster, including when upgrading. On a new K3s host the installer checks for this Secret after creating the namespace.
+
 This guide will walk you through installing the California Climate Model on your Proxmox k3s cluster using the automated scripts.
 
 ## 🚀 Quick Installation (Recommended)
@@ -49,7 +51,7 @@ Once installation is complete, you'll see access information like:
 Cluster IP: 192.168.1.100
 
 API Server: http://192.168.1.100:8000
-Grafana: http://192.168.1.100:3000 (admin/admin)
+Grafana: http://192.168.1.100:3000
 Prometheus: http://192.168.1.100:9090
 Flower: http://192.168.1.100:5555
 Longhorn UI: http://192.168.1.100:8080
@@ -197,7 +199,7 @@ chmod +x undeploy-proxmox.sh
 
 ### Built-in Monitoring
 - **Prometheus**: Metrics collection at `:9090`
-- **Grafana**: Dashboards at `:3000` (admin/admin)
+- **Grafana**: Dashboards at `:3000`
 - **Node Exporter**: Host metrics
 - **Custom Metrics**: Application-specific metrics
 

@@ -10,7 +10,7 @@ data:
   API_WORKERS: "2"  # Reduced for Proxmox resource constraints
   
   # Database Configuration
-  DATABASE_URL: "postgresql://climate:climate_password@postgres-service:5432/climate_model"
+  DATABASE_URL: "postgresql+psycopg://climate@postgres-service:5432/climate_model"
   
   # Redis Configuration
   REDIS_URL: "redis://redis-service:6379/0"

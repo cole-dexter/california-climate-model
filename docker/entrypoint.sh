@@ -15,7 +15,7 @@ wait_for_service() {
     echo "Waiting for $service_name at $host:$port..."
     
     while [ $attempt -le $max_attempts ]; do
-        if nc -z $host $port; then
+        if nc -z "$host" "$port"; then
             echo "$service_name is ready!"
             return 0
         fi
@@ -32,12 +32,23 @@ wait_for_service() {
 # Parse command line arguments
 SERVICE_TYPE=${1:-api}
 
+# A standalone API can serve local simulations without a broker. In a cluster
+# the Redis service name is configured in its URL (e.g. redis-service on k8s).
+if [[ -n ${REDIS_URL:-} || -n ${REDIS_HOST:-} || ${SERVICE_TYPE} != api ]]; then
+    read -r host port < <(python - <<'PYTHON'
+import os
+from urllib.parse import urlsplit
+
+url = urlsplit(os.environ.get("REDIS_URL") or os.environ.get("CELERY_BROKER_URL") or "redis://redis")
+print(url.hostname or "redis", url.port or 6379)
+PYTHON
+    )
+    wait_for_service "${REDIS_HOST:-$host}" "${REDIS_PORT:-$port}" "Redis"
+fi
+
 case $SERVICE_TYPE in
     "api")
         echo "Starting API server..."
-        
-        # Wait for Redis
-        wait_for_service ${REDIS_HOST:-redis} ${REDIS_PORT:-6379} "Redis"
         
         # Start API server
         exec uvicorn src.api.main:app \
@@ -51,9 +62,6 @@ case $SERVICE_TYPE in
     "worker")
         echo "Starting Celery worker..."
         
-        # Wait for Redis
-        wait_for_service ${REDIS_HOST:-redis} ${REDIS_PORT:-6379} "Redis"
-        
         # Start Celery worker
         exec celery -A src.workers.celery_app worker \
             --loglevel=info \
@@ -65,9 +73,6 @@ case $SERVICE_TYPE in
     "beat")
         echo "Starting Celery beat scheduler..."
         
-        # Wait for Redis
-        wait_for_service ${REDIS_HOST:-redis} ${REDIS_PORT:-6379} "Redis"
-        
         # Start Celery beat
         exec celery -A src.workers.celery_app beat \
             --loglevel=info \
@@ -77,13 +82,8 @@ case $SERVICE_TYPE in
     "flower")
         echo "Starting Flower monitoring..."
         
-        # Wait for Redis
-        wait_for_service ${REDIS_HOST:-redis} ${REDIS_PORT:-6379} "Redis"
-        
         # Start Flower
-        exec celery -A src.workers.celery_app flower \
-            --port=5555 \
-            --broker=${CELERY_BROKER_URL:-redis://redis:6379/0}
+        exec celery -A src.workers.celery_app flower --port=5555
         ;;
     
     *)

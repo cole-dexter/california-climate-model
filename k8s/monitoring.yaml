@@ -135,7 +135,10 @@ spec:
         - containerPort: 3000
         env:
         - name: GF_SECURITY_ADMIN_PASSWORD
-          value: "admin"
+          valueFrom:
+            secretKeyRef:
+              name: climate-model-secrets
+              key: grafana-admin-password
         resources:
           requests:
             memory: "256Mi"

@@ -88,7 +88,7 @@ def test_2d_terrain_fire_spread_and_wind_shift():
     )
     assert res["burned_cells"] >= 8
     assert res["burned_area_acres"] > 50.0
-    assert res["perimeter_geojson"]["geometry"]["type"] == "Polygon"
+    assert res["perimeter_geojson"]["geometry"]["type"] in {"Polygon", "MultiPolygon"}
 
 
 def test_monte_carlo_fire_ensemble():

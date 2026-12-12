@@ -3,7 +3,7 @@ REST API routes for user-monitored California addresses, incident-specific
 default alert radii, preference updates, and on-demand threat sweeps.
 """
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Literal, Optional
 from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 
@@ -24,21 +24,23 @@ from ...utils.address_monitor import (
 )
 
 router = APIRouter()
+LEGACY_RADIUS = "Legacy setting retained for compatibility. Point alerts do not use a radius."
+RiskTier = Literal["low", "moderate", "high", "very_high", "extreme"]
 
 
 class CreateMonitorRequest(BaseModel):
-    """Create a monitored alert address with smart incident-specific default ranges."""
+    """Create a monitored address with a wildfire radius and point-based alert thresholds."""
 
     label: str = Field(..., min_length=1, max_length=80, description="Friendly name (e.g. Home, Tahoe Cabin)")
     address: str = Field(..., min_length=2, max_length=256, description="Street address, city, or ZIP in California")
     latitude: Optional[float] = Field(default=None, ge=32.0, le=42.5)
     longitude: Optional[float] = Field(default=None, ge=-125.0, le=-113.5)
     wildfire_radius_miles: float = Field(default=25.0, ge=1.0, le=200.0)
-    red_flag_radius_miles: float = Field(default=35.0, ge=5.0, le=200.0)
-    smoke_radius_miles: float = Field(default=50.0, ge=5.0, le=250.0)
-    heat_flood_radius_miles: float = Field(default=30.0, ge=5.0, le=200.0)
+    red_flag_radius_miles: float = Field(description=LEGACY_RADIUS, default=35.0, ge=5.0, le=200.0)
+    smoke_radius_miles: float = Field(description=LEGACY_RADIUS, default=50.0, ge=5.0, le=250.0)
+    heat_flood_radius_miles: float = Field(description=LEGACY_RADIUS, default=30.0, ge=5.0, le=200.0)
     aqi_threshold: float = Field(default=100.0, ge=25.0, le=350.0)
-    min_fire_risk: str = Field(default="very_high")
+    min_fire_risk: RiskTier = Field(default="very_high")
     enabled: bool = Field(default=True)
 
 
@@ -47,16 +49,16 @@ class UpdateMonitorRequest(BaseModel):
 
     label: Optional[str] = Field(default=None, min_length=1, max_length=80)
     wildfire_radius_miles: Optional[float] = Field(default=None, ge=1.0, le=200.0)
-    red_flag_radius_miles: Optional[float] = Field(default=None, ge=5.0, le=200.0)
-    smoke_radius_miles: Optional[float] = Field(default=None, ge=5.0, le=250.0)
-    heat_flood_radius_miles: Optional[float] = Field(default=None, ge=5.0, le=200.0)
+    red_flag_radius_miles: Optional[float] = Field(description=LEGACY_RADIUS, default=None, ge=5.0, le=200.0)
+    smoke_radius_miles: Optional[float] = Field(description=LEGACY_RADIUS, default=None, ge=5.0, le=250.0)
+    heat_flood_radius_miles: Optional[float] = Field(description=LEGACY_RADIUS, default=None, ge=5.0, le=200.0)
     aqi_threshold: Optional[float] = Field(default=None, ge=25.0, le=350.0)
-    min_fire_risk: Optional[str] = Field(default=None)
+    min_fire_risk: Optional[RiskTier] = Field(default=None)
     enabled: Optional[bool] = Field(default=None)
 
 
 @router.get("/defaults")
-async def get_incident_default_radii() -> Dict[str, Any]:
+def get_incident_default_radii() -> Dict[str, Any]:
     """Return recommended default alert ranges per incident type and their rationale."""
     return {
         "defaults": INCIDENT_DEFAULT_RADII_MILES,
@@ -65,7 +67,7 @@ async def get_incident_default_radii() -> Dict[str, Any]:
 
 
 @router.get("")
-async def list_monitors() -> Dict[str, Any]:
+def list_monitors() -> Dict[str, Any]:
     """List all user-configured monitored addresses and their alert range preferences."""
     init_db()
     with get_session() as session:
@@ -74,7 +76,7 @@ async def list_monitors() -> Dict[str, Any]:
 
 
 @router.post("")
-async def add_monitor(request: CreateMonitorRequest) -> Dict[str, Any]:
+def add_monitor(request: CreateMonitorRequest) -> Dict[str, Any]:
     """
     Add a new monitored California address. Automatically geocodes the address
     using zero-key OpenStreetMap Nominatim if latitude/longitude are omitted.
@@ -114,7 +116,7 @@ async def add_monitor(request: CreateMonitorRequest) -> Dict[str, Any]:
 
 
 @router.patch("/{monitor_id}")
-async def patch_monitor(
+def patch_monitor(
     request: UpdateMonitorRequest,
     monitor_id: int = Path(..., ge=1),
 ) -> Dict[str, Any]:
@@ -130,7 +132,7 @@ async def patch_monitor(
 
 
 @router.delete("/{monitor_id}")
-async def remove_monitor(monitor_id: int = Path(..., ge=1)) -> Dict[str, Any]:
+def remove_monitor(monitor_id: int = Path(..., ge=1)) -> Dict[str, Any]:
     """Delete a monitored address."""
     init_db()
     with get_session() as session:
@@ -141,7 +143,7 @@ async def remove_monitor(monitor_id: int = Path(..., ge=1)) -> Dict[str, Any]:
 
 
 @router.post("/{monitor_id}/evaluate")
-async def evaluate_single_monitor(
+def evaluate_single_monitor(
     monitor_id: int = Path(..., ge=1),
     send_notifications: bool = Query(default=False, description="Dispatch webhooks if alerts trigger"),
 ) -> Dict[str, Any]:
@@ -172,7 +174,7 @@ async def evaluate_single_monitor(
 
 
 @router.post("/evaluate-all")
-async def evaluate_all_monitors(
+def evaluate_all_monitors(
     send_notifications: bool = Query(default=False, description="Dispatch webhooks for triggered alerts"),
 ) -> Dict[str, Any]:
     """Evaluate all enabled monitored addresses in one sweep (ideal for Celery Beat / Home Assistant cron)."""

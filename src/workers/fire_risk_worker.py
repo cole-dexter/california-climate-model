@@ -162,6 +162,8 @@ def predict_fire_spread(
     conditions_data: Dict[str, Any],
     vegetation_type: str,
     time_hours: float = 24.0,
+    days_since_rain: int = 14,
+    month: int = 9,
 ) -> Dict[str, Any]:
     """Predict elliptical Rothermel fire spread from an ignition point."""
     logger = ClimateModelLogger("fire_risk_worker")
@@ -175,8 +177,9 @@ def predict_fire_spread(
         conditions = AtmosphericConditions(**conditions_data)
         fire_engine = FireRiskEngine()
         spread = fire_engine.predict_fire_spread(
-            ignition_point, conditions, vegetation_type, time_hours
+            ignition_point, conditions, vegetation_type, time_hours, days_since_rain=days_since_rain, month=month,
         )
+        ignition_point = spread["ignition_point"]
         spread["ignition_point"] = {
             "lat": ignition_point.latitude,
             "lon": ignition_point.longitude,

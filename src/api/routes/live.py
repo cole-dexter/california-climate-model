@@ -5,14 +5,14 @@ All endpoints use zero-key public government APIs (NOAA/NWS, NIFC WFIGS, USGS 3D
 with graceful fallback when offline or rate-limited.
 """
 
-from datetime import datetime, date
+from datetime import datetime, timezone
 from typing import Dict, Any, Optional
-from fastapi import APIRouter, Path, Query
+from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 
 from ...climate.weather_engine import WeatherSimulationEngine
-from ...climate.models import GeographicPoint
 from ...data_ingestion.live_feeds import (
+    PACIFIC,
     fetch_nws_station_observation,
     fetch_nws_california_alerts,
     fetch_nifc_active_california_wildfires,
@@ -41,22 +41,21 @@ class TestAlertRequest(BaseModel):
 
 
 @router.get("/observations")
-async def get_live_station_observations(
+def get_live_station_observations(
     station_id: Optional[str] = Query(default=None, description="Optional single station ID (e.g. KLAX)"),
     persist: bool = Query(default=False, description="Persist observations & update stateful daily FWI in DB"),
 ) -> Dict[str, Any]:
     """
-    Fetch live NOAA/NWS METAR observations for California stations (with model fallback
-    if offline). Set `persist=true` to store in PostgreSQL/SQLite and advance daily FWI.
+    Only recent, complete NOAA/NWS observations can update daily FWI.
+    Stations with unavailable data are listed separately.
     """
     stations = _weather_engine.load_weather_stations()
     if station_id:
         stations = [s for s in stations if s["station_id"].upper() == station_id.upper()]
 
-    now = datetime.utcnow()
-    today = date.today()
     results = []
-    live_count = 0
+    unavailable = []
+    complete = 0
 
     if persist:
         init_db()
@@ -64,27 +63,25 @@ async def get_live_station_observations(
     for st in stations:
         sid = st["station_id"]
         obs = fetch_nws_station_observation(sid)
-        if obs is not None:
-            cond = obs["conditions"]
-            source = "noaa_nws_live"
-            desc = obs.get("text_description", "")
-            obs_time = obs["observed_at"]
-            live_count += 1
-        else:
-            pt = GeographicPoint(st["latitude"], st["longitude"], st.get("elevation", 0.0))
-            cond = _weather_engine.simulate_weather_conditions(pt, now)
-            source = "model_fallback"
-            desc = cond.weather_condition.value
-            obs_time = now.isoformat()
+        if obs is None:
+            unavailable.append(sid)
+            continue
+        cond = obs["conditions"]
+        source = "noaa_nws_live"
+        desc = obs.get("text_description", "")
+        observed = datetime.fromisoformat(obs["observed_at"])
 
+        valid = obs["status"] == "live"
+        complete += int(valid)
         fwi_val = None
-        if persist:
+        if persist and valid:
             with get_session() as session:
                 save_station_observation(
                     session, sid, st["latitude"], st["longitude"], st.get("elevation", 0.0),
-                    cond, observed_at=now, source=source, description=desc,
+                    cond, observed_at=observed.astimezone(timezone.utc).replace(tzinfo=None),
+                    source=source, description=desc,
                 )
-                fwi_row = update_daily_fwi_state(session, sid, cond, obs_date=today)
+                fwi_row = update_daily_fwi_state(session, sid, cond, obs_date=observed.astimezone(PACIFIC).date())
                 fwi_val = fwi_row.fwi
 
         results.append({
@@ -95,42 +92,51 @@ async def get_live_station_observations(
             "longitude": st["longitude"],
             "elevation_m": st.get("elevation", 0.0),
             "source": source,
-            "observed_at": obs_time,
+            "status": obs["status"],
+            "observed_at": observed.isoformat(),
             "description": desc,
             "temperature_c": cond.temperature,
             "humidity_pct": cond.humidity,
             "pressure_hpa": cond.pressure,
             "wind_speed_ms": cond.wind_speed,
             "wind_direction_deg": cond.wind_direction,
-            "precipitation_mm_hr": cond.precipitation,
+            "precipitation_mm_hr": obs["precipitation_mm_hr"],
             "vpd_kpa": round(cond.vpd_kpa, 3),
             "persisted_fwi": fwi_val,
         })
 
     return {
-        "fetched_at": now.isoformat(),
-        "total_stations": len(results),
-        "live_count": live_count,
-        "fallback_count": len(results) - live_count,
-        "persisted": persist,
+        "status": "unavailable" if not results else "partial" if complete != len(stations) else "live",
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+        "total_stations": len(stations),
+        "live_count": complete,
+        "partial_count": len(results) - complete,
+        "unavailable_stations": unavailable,
+        "fallback_count": 0,
+        "persisted": persist and bool(complete),
         "observations": results,
     }
 
 
 @router.get("/alerts")
-async def get_live_nws_alerts() -> Dict[str, Any]:
-    """Fetch live active National Weather Service alerts for California (Red Flag, Heat, Wind, Flood)."""
-    return fetch_nws_california_alerts()
+def get_live_nws_alerts(
+    latitude: Optional[float] = Query(default=None, ge=-90, le=90),
+    longitude: Optional[float] = Query(default=None, ge=-180, le=180),
+) -> Dict[str, Any]:
+    """Fetch active NWS alerts for a specific point or statewide when no point is provided."""
+    if (latitude is None) != (longitude is None):
+        raise HTTPException(status_code=422, detail="Specify latitude and longitude together")
+    return fetch_nws_california_alerts(latitude=latitude, longitude=longitude)
 
 
 @router.get("/wildfires")
-async def get_live_nifc_wildfires() -> Dict[str, Any]:
+def get_live_nifc_wildfires() -> Dict[str, Any]:
     """Fetch current active California wildfires from the public NIFC WFIGS feed."""
     return fetch_nifc_active_california_wildfires()
 
 
 @router.get("/elevation/{latitude}/{longitude}")
-async def get_live_usgs_elevation(
+def get_live_usgs_elevation(
     latitude: float = Path(..., ge=-90, le=90),
     longitude: float = Path(..., ge=-180, le=180),
 ) -> Dict[str, Any]:
@@ -139,18 +145,18 @@ async def get_live_usgs_elevation(
 
 
 @router.get("/point-weather/{latitude}/{longitude}")
-async def get_live_point_weather(
+def get_live_point_weather(
     latitude: float = Path(..., ge=-90, le=90),
     longitude: float = Path(..., ge=-180, le=180),
 ) -> Dict[str, Any]:
-    """Fetch free zero-key real-time Open-Meteo HRRR/GFS weather and 7-day fire-weather outlook."""
+    """Fetch free zero-key real-time Open-Meteo hourly weather and 7-day fire-weather outlook."""
     from ...data_ingestion.live_feeds import fetch_open_meteo_point_weather
 
     return fetch_open_meteo_point_weather(latitude, longitude)
 
 
 @router.get("/air-quality/{latitude}/{longitude}")
-async def get_live_air_quality(
+def get_live_air_quality(
     latitude: float = Path(..., ge=-90, le=90),
     longitude: float = Path(..., ge=-180, le=180),
 ) -> Dict[str, Any]:
@@ -161,7 +167,7 @@ async def get_live_air_quality(
 
 
 @router.get("/calfire-incidents")
-async def get_live_calfire_incidents() -> Dict[str, Any]:
+def get_live_calfire_incidents() -> Dict[str, Any]:
     """Fetch live active California wildfire incidents from the public CAL FIRE GeoJSON feed."""
     from ...data_ingestion.live_feeds import fetch_calfire_active_incidents
 
@@ -169,7 +175,7 @@ async def get_live_calfire_incidents() -> Dict[str, Any]:
 
 
 @router.post("/alerts/test")
-async def send_test_homelab_alert(request: TestAlertRequest) -> Dict[str, Any]:
+def send_test_homelab_alert(request: TestAlertRequest) -> Dict[str, Any]:
     """Send a test notification to configured homelab webhooks (ntfy / Discord / Home Assistant)."""
     init_db()
     results = dispatch_homelab_alert(
@@ -200,7 +206,7 @@ async def send_test_homelab_alert(request: TestAlertRequest) -> Dict[str, Any]:
 
 
 @router.get("/alerts/history")
-async def get_alert_history(
+def get_alert_history(
     limit: int = Query(default=50, ge=1, le=200),
 ) -> Dict[str, Any]:
     """Get persisted homelab fire danger & Red Flag alert history."""
@@ -211,7 +217,7 @@ async def get_alert_history(
 
 
 @router.get("/alerts/channels")
-async def get_alert_channels() -> Dict[str, Any]:
+def get_alert_channels() -> Dict[str, Any]:
     """List all supported notification channels (Home Assistant, ntfy, Discord, Slack, Apprise, Webhook) and configuration status."""
     from ...utils.alerts import get_configured_alert_channels
 

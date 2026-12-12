@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "description": "24 documented California wildfire initial-run benchmarks (2003-2025, CAL FIRE / NIFC / InciWeb / RAWS archives) across 5 fire regimes for quantitative backtesting.",
-    "total_benchmarks": 24,
+    "description": "32 California wildfire and control benchmarks (2003-2025, CAL FIRE / NIFC / InciWeb / RAWS archives) across 5 fire regimes for quantitative backtesting.",
+    "total_benchmarks": 32,
     "regimes": [
       "offshore_wind_driven",
       "plume_dominated_timber",

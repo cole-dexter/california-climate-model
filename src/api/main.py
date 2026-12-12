@@ -12,10 +12,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+from .. import __version__
 from ..utils.config import config
 from ..utils.logging import configure_logging, ClimateModelLogger
 from ..db.database import init_db
-from .routes import climate, fire_risk, health, live, metrics, monitors, tasks
+from .routes import climate, fire_risk, health, history, landscape, live, metrics, monitors, tasks
+from .routes import environment, hazards, validation
+from ..fire_risk import occurrence, severity
 from .middleware import LoggingMiddleware, MetricsMiddleware
 
 
@@ -25,7 +28,7 @@ async def lifespan(app: FastAPI):
     configure_logging()
     init_db()
     logger = ClimateModelLogger("api")
-    logger.logger.info("Starting California Climate Model API", version="2.1.0")
+    logger.logger.info("Starting California Climate Model API", version=__version__)
     yield
     logger.logger.info("Shutting down California Climate Model API")
 
@@ -37,7 +40,7 @@ app = FastAPI(
         "data ingestion, Canadian FWI wildfire risk engine, and 2D Rothermel + Monte Carlo "
         "fire spread modeling platform."
     ),
-    version="2.1.0",
+    version=__version__,
     lifespan=lifespan,
 )
 
@@ -52,12 +55,20 @@ app.add_middleware(LoggingMiddleware)
 app.add_middleware(MetricsMiddleware)
 
 # Mount routers
+app.include_router(validation.router, prefix="/api/v1", tags=["validation"])
+app.include_router(occurrence.router, prefix="/api/v1", tags=["fire-discovery"])
+app.include_router(severity.router, prefix="/api/v1", tags=["final-size"])
+app.include_router(hazards.router, prefix="/api/v1", tags=["multi-hazard"])
+app.include_router(environment.router, prefix="/api/v1", tags=["environment"])
+
 app.include_router(health.router, prefix="/health", tags=["health"])
 app.include_router(metrics.router, prefix="/metrics", tags=["metrics"])
 app.include_router(climate.router, prefix="/api/v1/climate", tags=["climate"])
 app.include_router(fire_risk.router, prefix="/api/v1/fire-risk", tags=["fire-risk"])
 app.include_router(live.router, prefix="/api/v1/live", tags=["live-feeds"])
 app.include_router(monitors.router, prefix="/api/v1/monitors", tags=["monitored-addresses"])
+app.include_router(history.router, prefix="/api/v1/history", tags=["climate-history"])
+app.include_router(landscape.router, prefix="/api/v1/landscape", tags=["landscape"])
 app.include_router(tasks.router, prefix="/api/v1/tasks", tags=["tasks"])
 
 
@@ -66,15 +77,22 @@ async def root() -> Dict[str, Any]:
     """Root endpoint with API directory."""
     return {
         "name": "California Climate Model API",
-        "version": "2.1.0",
+        "version": __version__,
         "description": "Homelab California climate observatory, live feeds & wildfire behavior API",
         "endpoints": {
             "dashboard": "/dashboard",
             "health": "/health",
             "metrics": "/metrics",
             "climate": "/api/v1/climate",
+            "occurrence": "/api/v1/occurrence/summary",
+            "severity": "/api/v1/severity/summary",
+            "validation": "/api/v1/validation/report-timing",
+            "environment": "/api/v1/environment/nearby",
+            "hazards": "/api/v1/hazards/outlook",
             "fire_risk": "/api/v1/fire-risk",
             "live": "/api/v1/live",
+            "history": "/api/v1/history",
+            "landscape": "/api/v1/landscape",
             "tasks": "/api/v1/tasks",
             "docs": "/docs",
             "redoc": "/redoc",
@@ -112,7 +130,7 @@ async def get_status() -> Dict[str, Any]:
     return {
         "status": "operational",
         "timestamp": datetime.now().isoformat(),
-        "version": "2.0.0",
+        "version": __version__,
         "physics_kernel": kernel_info,
         "services": {
             "api": "operational",

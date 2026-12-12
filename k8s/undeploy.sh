@@ -71,11 +71,7 @@ kubectl delete -f redis.yaml --ignore-not-found=true
 print_status "Deleting configmap..."
 kubectl delete -f configmap.yaml --ignore-not-found=true
 
-# Delete secrets
-print_status "Deleting secrets..."
-kubectl delete -f secrets.yaml --ignore-not-found=true
-
-# Delete namespace (this will delete any remaining resources)
+# Deleting the namespace also removes externally provisioned Secrets.
 print_status "Deleting namespace..."
 kubectl delete -f namespace.yaml --ignore-not-found=true
 

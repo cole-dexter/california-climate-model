@@ -1,811 +1,935 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
-  Activity,
-  AlertTriangle,
-  BarChart3,
-  Cpu,
+  PanelsTopLeft,
+  ChartNoAxesCombined,
+  ChartScatter,
   Download,
-  Flame,
-  Map as MapIcon,
-  Pause,
-  Play,
+  History,
+  Layers2,
+  Map,
   Radio,
   Search,
-  Server,
-  Wind,
+  Bell,
+  SlidersHorizontal,
+  FlaskConical,
+  RefreshCw,
+  AlertTriangle,
+  Activity,
 } from "lucide-react";
+import mark from "./mark.svg";
+import { BacktestFire, BacktestResponse, CalFireIncident, MonitoredAddress, Station } from "@/lib/api";
+import { downloadJson } from "@/lib/utils";
 import {
-  api,
-  BacktestFire,
-  BacktestResponse,
-  CalFireIncident,
-  MonitoredAddress,
-  SnapshotPoint,
-  Station,
-} from "@/lib/api";
-import { downloadJson, riskBadgeClass } from "@/lib/utils";
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Select } from "@/components/ui/primitives";
-import { EChart } from "@/components/observatory/EChart";
-import { HeatmapMetric, ObservatoryMap } from "@/components/observatory/ObservatoryMap";
-import { BacktestView } from "@/components/observatory/BacktestView";
-import { ClusterView } from "@/components/observatory/ClusterView";
+  Alerts,
+  AQ,
+  Comparisons,
+  Elevation,
+  EventId,
+  events,
+  fireLayers,
+  fromUrl,
+  gridUrlParams,
+  Perimeter,
+  Point,
+  Scenario,
+  scenarios,
+  Scene,
+  Snapshot,
+  Timeline,
+  useFeed,
+  useSpread,
+  clock,
+  area,
+  round,
+  temp,
+  rain,
+  elevation,
+} from "@/lib/observatory";
 import { CommandPalette, JumpTarget } from "@/components/observatory/CommandPalette";
+import { HeatmapMetric, ObservatoryMap } from "@/components/observatory/ObservatoryMap";
+import { ModelSettings } from "@/components/observatory/ModelSettings";
+import { Inspector } from "@/components/observatory/Inspector";
+import { WeatherTimeline } from "@/components/observatory/WeatherTimeline";
 
-type ActiveTab = "observatory" | "backtest" | "cluster";
-type SpreadMode = "mc" | "2d" | "elliptical";
+const Workstation = lazy(() => import("@/components/observatory/Workstation"));
+const HazardsView = lazy(() => import("@/components/observatory/HazardsView"));
+const BacktestView = lazy(() =>
+  import("@/components/observatory/BacktestView").then((m) => ({ default: m.BacktestView })),
+);
+const ClimateView = lazy(() =>
+  import("@/components/observatory/ClimateView").then((m) => ({ default: m.ClimateView })),
+);
+const ClusterView = lazy(() =>
+  import("@/components/observatory/ClusterView").then((m) => ({ default: m.ClusterView })),
+);
+const navigation = [
+  ["map", "Map", Map],
+  ["workstation", "Workstation", PanelsTopLeft],
+  ["hazards", "Hazards", Activity],
+  ["climate", "Climate", ChartNoAxesCombined],
+  ["backtest", "Backtest", ChartScatter],
+  ["monitors", "Monitors", Bell],
+] as const;
+const modes = [
+  ["simulation", "Simulation", FlaskConical],
+  ["live", "Live CA", Radio],
+  ["replay", "Replay", History],
+] as const;
+const months = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+const empty: never[] = [];
+type Tab = (typeof navigation)[number][0];
 
 export default function App() {
-  // Initialize state from URL query params for bookmarkable homelab views
-  const initialParams = new URLSearchParams(window.location.search);
-  const [activeTab, setActiveTab] = useState<ActiveTab>("observatory");
-  const [liveMode, setLiveMode] = useState<boolean>(initialParams.get("live") === "1");
-  const [lat, setLat] = useState<number>(Number(initialParams.get("lat")) || 34.1408);
-  const [lon, setLon] = useState<number>(Number(initialParams.get("lon")) || -118.8062);
-  const [mapZoom, setMapZoom] = useState<number | undefined>(undefined);
-  const [scenario, setScenario] = useState<string>(initialParams.get("scenario") || "santa_ana");
-  const [month, setMonth] = useState<number>(Number(initialParams.get("month")) || 10);
-  const [heatmapMetric, setHeatmapMetric] = useState<HeatmapMetric>("temperature_c");
-  const [spreadMode, setSpreadMode] = useState<SpreadMode>((initialParams.get("mode") as SpreadMode) || "mc");
-  const [hours, setHours] = useState<number>(6);
-  const [timelapseIdx, setTimelapseIdx] = useState<number>(0);
-  const [playing, setPlaying] = useState<boolean>(false);
-  const [paletteOpen, setPaletteOpen] = useState<boolean>(false);
-  const [replayId, setReplayId] = useState<string>("");
-
-  const [kernelInfo, setKernelInfo] = useState<any>(null);
-  const [stations, setStations] = useState<Station[]>([]);
-  const [calfireIncidents, setCalfireIncidents] = useState<CalFireIncident[]>([]);
-  const [monitoredAddresses, setMonitoredAddresses] = useState<MonitoredAddress[]>([]);
-  const [snapshot, setSnapshot] = useState<SnapshotPoint[]>([]);
-  const [diag, setDiag] = useState<any>(null);
-  const [fwi, setFwi] = useState<any>(null);
-  const [forecast, setForecast] = useState<any>(null);
-  const [liveWeather, setLiveWeather] = useState<any>(null);
-  const [airQuality, setAirQuality] = useState<any>(null);
-  const [comparisons, setComparisons] = useState<any[]>([]);
-  const [elevProfile, setElevProfile] = useState<any[]>([]);
-  const [spreadData, setSpreadData] = useState<any>(null);
-  const [replayData, setReplayData] = useState<any>(null);
-  const [backtestData, setBacktestData] = useState<BacktestResponse | null>(null);
-  const [backtestLoading, setBacktestLoading] = useState<boolean>(false);
-
-  // Sync key state to URL query params
+  const [initial] = useState(() => fromUrl());
+  const [hazardHour, setHazardHour] = useState<number>();
+  const [tab, setTab] = useState<Tab>(() => {
+    const key = new URLSearchParams(location.search).get("view");
+    return navigation.find(([id]) => id === key)?.[0] ?? "map";
+  });
+  const [scene, setScene] = useState(initial.scene);
+  const [scenario, setScenario] = useState<Scenario>(initial.scenario);
+  const [compare, setCompare] = useState<Scenario | null>(initial.compare);
+  const [month, setMonth] = useState(initial.month);
+  const [event, setEvent] = useState<EventId>(initial.event);
+  const [point, setPoint] = useState(initial.point);
+  const [metric, setMetric] = useState<HeatmapMetric>("temperature_c");
+  const [settings, setSettings] = useState(initial.settings);
+  const [imperial, setImperial] = useState(initial.imperial);
+  const [hour, seek] = useState(initial.hour);
+  const [elapsed, setElapsed] = useState(settings.duration);
+  const [playing, play] = useState(false);
+  const [panel, showPanel] = useState(false);
+  const [linkWarning, setLinkWarning] = useState(initial.linkWarning);
+  const [palette, showPalette] = useState(false);
+  const [focus, setFocus] = useState(0);
+  const [observedVisible, setObserved] = useState(true);
+  const [outside, setOutside] = useState(false);
+  const client = useQueryClient();
+  const live = scene === "live",
+    replay = scene === "replay",
+    sim = scene === "simulation";
+  const wet = replay && event === "atmospheric_river_2023";
+  const active = tab === "map";
+  const desk = tab === "workstation";
+  const working = active || desk;
+  const loc = point.lat + "/" + point.lon;
+  const params = "month=" + month + "&seed=" + settings.seed + "&days_since_rain=" + settings.dryDays;
+  const series = useFeed<Timeline>(
+    !working && tab !== "hazards" && !(replay && tab === "climate")
+      ? null
+      : replay
+        ? "climate/replays/" + event
+        : live
+          ? "live/point-weather/" + loc
+          : "climate/timeline/" + loc + "?scenario=" + scenario + "&" + params,
+    live,
+  );
+  const data =
+    (!live || series.data?.status === "live") && series.data?.timeline?.length && !series.error
+      ? series.data
+      : undefined;
+  const index = data ? Math.min(hour, data.timeline.length - 1) : hour;
+  const current = data?.timeline[index];
+  const target =
+    replay && data?.location
+      ? { lat: data.location.latitude, lon: data.location.longitude, name: events[event] }
+      : point;
+  const model = replay ? "2d" : settings.model;
+  const time = replay ? index : model === "2d" ? elapsed : undefined;
+  const source = live
+    ? index === 0
+      ? "Open-Meteo · Current"
+      : "Open-Meteo · Forecast"
+    : replay
+      ? "Historical replay"
+      : "Simulation";
+  const observed = useFeed<Perimeter>(active && replay && !wet ? "landscape/perimeter/" + event : null);
+  const spread = useSpread(target, data, scene, index, settings, !wet && working && (replay || !playing));
+  const layers = useMemo(() => fireLayers(spread.data, time), [spread.data, time]);
+  const stations = useFeed<{ stations: Station[] }>("climate/stations");
+  const monitors = useFeed<{ monitors: MonitoredAddress[] }>("monitors");
+  const incidents = useFeed<{ incidents: CalFireIncident[]; status: string; fetched_at?: string }>(
+    working && live ? "live/calfire-incidents" : null,
+    true,
+  );
+  const aqi = useFeed<AQ>(active && live ? "live/air-quality/" + loc : null, true);
+  const alerts = useFeed<Alerts>(
+    working && live ? "live/alerts?latitude=" + point.lat + "&longitude=" + point.lon : null,
+    true,
+  );
+  const backtest = useFeed<BacktestResponse>(tab === "backtest" ? "fire-risk/backtest" : null);
+  const grid =
+    "climate/statewide-snapshot?hour=" +
+    index +
+    (live ? "&live=true" : "&resolution=0.4&month=" + month + "&seed=" + settings.seed + "&scenario=");
+  const field = useFeed<Snapshot>(active && !replay ? grid + (live ? "" : scenario) : null, live);
+  const skew =
+    live && current && field.data?.timestamp
+      ? Date.parse(field.data.timestamp) - Date.parse(current.timestamp)
+      : 0;
+  const corrected = useRef("");
   useEffect(() => {
-    const p = new URLSearchParams();
-    p.set("lat", lat.toFixed(4));
-    p.set("lon", lon.toFixed(4));
-    p.set("scenario", scenario);
-    p.set("month", String(month));
-    p.set("mode", spreadMode);
-    if (liveMode) p.set("live", "1");
-    window.history.replaceState(null, "", `?${p.toString()}`);
-  }, [lat, lon, scenario, month, spreadMode, liveMode]);
+    if (!skew) {
+      corrected.current = "";
+      return;
+    }
+    const id = loc + " " + field.data?.timestamp + " " + current?.timestamp;
+    if (corrected.current === id) return;
+    corrected.current = id;
+    // A cached frame can straddle the hour boundary. Refresh the older half once.
+    if (skew > 0) series.refetch();
+    else field.refetch();
+  }, [skew, loc, field.data?.timestamp, current?.timestamp, series.refetch, field.refetch]);
+  const second = useFeed<Snapshot>(active && sim && compare ? grid + compare : null);
+  const comparisons = useFeed<Comparisons>(
+    active && sim
+      ? "climate/compare-scenarios/" + loc + "?" + params + "&all_scenarios=true&hour=" + index
+      : null,
+  );
+  const profile = useFeed<Elevation>(
+    active && current
+      ? "climate/elevation-profile/" +
+          target.lat +
+          "/" +
+          target.lon +
+          "?distance_km=12&steps=48&bearing_deg=" +
+          ((current.wind_direction_deg + 180) % 360).toFixed(1)
+      : null,
+  );
+  const heights = profile.data?.profile.map((p) => p.elevation_m) ?? empty;
+  const min = Math.min(...heights),
+    max = Math.max(...heights);
 
-  // Global Cmd+K shortcut
+  const sceneQuery = useMemo(() => {
+    const p = new URLSearchParams({
+      lat: point.lat.toFixed(4),
+      lon: point.lon.toFixed(4),
+      scenario,
+      month: String(month),
+      mode: settings.model,
+      hour: String(index),
+      units: imperial ? "us" : "metric",
+      duration: String(settings.duration),
+      members: String(settings.members),
+      fuel: String(settings.moisture),
+      dry: String(settings.dryDays),
+      seed: String(settings.seed),
+      terrain: settings.landscape ? "1" : "0",
+      spot: settings.spotting ? "1" : "0",
+      ...gridUrlParams(settings),
+    });
+    if (tab !== "map") p.set("view", tab);
+    if (live) p.set("live", "1");
+    if (replay) p.set("replay", event);
+    if (compare && sim) p.set("compare", compare);
+    return p.toString();
+  }, [scene, scenario, point, settings, index, imperial, month, compare, event, tab]);
+  useEffect(() => {
+    window.history.replaceState(null, "", "?" + sceneQuery);
+    try {
+      localStorage.setItem("ca-units", imperial ? "us" : "metric");
+    } catch {
+      // Private browsing can block storage. The URL still carries the chosen units.
+    }
+  }, [sceneQuery, imperial]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !panel) {
         e.preventDefault();
-        setPaletteOpen((v) => !v);
+        showPalette((open) => !open);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  // Load NOAA stations, monitored addresses & Rust kernel telemetry once
+  }, [panel]);
   useEffect(() => {
-    api.stations().then((r) => setStations(r.stations)).catch(() => {});
-    api.status().then((s) => setKernelInfo(s.physics_kernel)).catch(() => {});
-    api.monitors().then((m) => setMonitoredAddresses(m.monitors || [])).catch(() => {});
-  }, []);
-
-  // Load live CAL FIRE incidents when Live Mode is active
-  useEffect(() => {
-    if (!liveMode) {
-      setCalfireIncidents([]);
-      return;
-    }
-    api.liveCalfireIncidents().then((r) => setCalfireIncidents(r.incidents || [])).catch(() => {});
-  }, [liveMode]);
-
-  // Load statewide heatmap snapshot when scenario/month changes
-  useEffect(() => {
-    api.statewideSnapshot(scenario, month).then((r) => setSnapshot(r.points)).catch(() => {});
-  }, [scenario, month]);
-
-  // Load 32-fire backtest lazily when tab is opened
-  useEffect(() => {
-    if (activeTab === "backtest" && !backtestData && !backtestLoading) {
-      setBacktestLoading(true);
-      api
-        .backtest()
-        .then((res) => setBacktestData(res))
-        .finally(() => setBacktestLoading(false));
-    }
-  }, [activeTab, backtestData, backtestLoading]);
-
-  // Core point analysis fetch
-  const analyzePoint = useCallback(async () => {
-    const [d, f, fc, cmp, aq] = await Promise.all([
-      api.currentDiagnostics(lat, lon, scenario, month),
-      api.fwi(lat, lon, scenario, month),
-      api.forecast(lat, lon, scenario),
-      api.compareScenarios(lat, lon, month),
-      api.liveAirQuality(lat, lon).catch(() => null),
-    ]);
-    setDiag(d);
-    setFwi(f);
-    setForecast(fc);
-    setComparisons(cmp.comparisons || []);
-    setAirQuality(aq);
-
-    let activeWeather = {
-      temperature_c: f.simulated_weather.temperature_c,
-      humidity_pct: f.simulated_weather.humidity_pct,
-      wind_speed_ms: f.simulated_weather.wind_speed_ms,
-      wind_direction_deg: f.simulated_weather.wind_direction_deg,
-    };
-
-    if (liveMode) {
-      const lw = await api.livePointWeather(lat, lon).catch(() => null);
-      setLiveWeather(lw);
-      if (lw?.current) {
-        activeWeather = {
-          temperature_c: lw.current.temperature,
-          humidity_pct: lw.current.humidity,
-          wind_speed_ms: lw.current.wind_speed,
-          wind_direction_deg: lw.current.wind_direction,
-        };
-      }
-    } else {
-      setLiveWeather(null);
-    }
-
-    const bearing = (activeWeather.wind_direction_deg + 180) % 360;
-    api.elevationProfile(lat, lon, bearing).then((ep) => setElevProfile(ep.profile || [])).catch(() => {});
-
-    const commonPayload = {
-      ignition_latitude: lat,
-      ignition_longitude: lon,
-      temperature: activeWeather.temperature_c,
-      humidity: activeWeather.humidity_pct,
-      wind_speed: activeWeather.wind_speed_ms,
-      wind_direction: activeWeather.wind_direction_deg,
-      time_hours: hours,
-    };
-
-    if (spreadMode === "2d") {
-      const sp = await api.spread2D({
-        ...commonPayload,
-        cell_size_m: 120,
-        grid_radius_cells: 32,
-        enable_spotting: true,
-        diurnal_coupling: true,
-      });
-      setSpreadData(sp);
-      setTimelapseIdx((sp.isochrones?.length || 1) - 1);
-    } else if (spreadMode === "mc") {
-      const mc = await api.spreadMonteCarlo({
-        ...commonPayload,
-        n_members: 48,
-        cell_size_m: 150,
-        grid_radius_cells: 28,
-      });
-      setSpreadData(mc);
-    } else {
-      const el = await api.spreadElliptical(commonPayload);
-      setSpreadData(el);
-    }
-  }, [lat, lon, scenario, month, spreadMode, hours, liveMode]);
-
-  useEffect(() => {
-    analyzePoint().catch(() => {});
-  }, [analyzePoint]);
-
-  // Time-lapse Play/Pause loop for 2D isochrones
-  useEffect(() => {
-    if (!playing || spreadMode !== "2d" || !spreadData?.isochrones?.length) return;
-    const timer = window.setInterval(() => {
-      setTimelapseIdx((idx) => (idx + 1) % spreadData.isochrones.length);
-    }, 900);
-    return () => window.clearInterval(timer);
-  }, [playing, spreadMode, spreadData]);
-
-  // Replay handler
-  const handleReplayChange = async (id: string) => {
-    setReplayId(id);
-    if (!id) {
-      setReplayData(null);
-      return;
-    }
-    setLiveMode(false);
-    const r = await api.replay(id);
-    setReplayData(r);
-    setLat(r.location.latitude);
-    setLon(r.location.longitude);
-    setMapZoom(10.2);
-    setSpreadMode("2d");
+    if (!playing || !data || field.isFetching || second.isFetching) return;
+    const t = setTimeout(() => seek((index + 1) % data.timeline.length), 1200);
+    return () => clearTimeout(t);
+  }, [playing, data, index, field.isFetching, second.isFetching]);
+  const go = (newTab: Tab) => {
+    play(false);
+    setHazardHour(newTab === "hazards" && desk ? index : undefined);
+    setTab(newTab);
+    window.scrollTo(0, 0);
   };
-
-  // Build MapLibre GeoJSON layers from active spread mode (including nested isochrone rings)
-  const fireGeoJsonLayers = useMemo(() => {
-    if (!spreadData) return [];
-    if (spreadMode === "mc" && spreadData.probability_contours_geojson) {
-      return [
-        { id: "p10", data: spreadData.probability_contours_geojson.p10_outer, fill: "#eab308", stroke: "#facc15", opacity: 0.22 },
-        { id: "p50", data: spreadData.probability_contours_geojson.p50_median, fill: "#f97316", stroke: "#fb923c", opacity: 0.38 },
-        { id: "p90", data: spreadData.probability_contours_geojson.p90_core, fill: "#dc2626", stroke: "#f87171", opacity: 0.56 },
-      ];
+  function changeScene(s: Scene) {
+    setScene(s);
+    seek(s === "replay" ? 4 : 0);
+    play(false);
+    setCompare(null);
+    setOutside(false);
+    setObserved(true);
+    setMetric("temperature_c");
+    setFocus(0);
+  }
+  function chooseEvent(id: EventId) {
+    setEvent(id);
+    changeScene("replay");
+    if (!desk) go("map");
+  }
+  function locate(next: Point, mode: Scene = live ? "live" : "simulation") {
+    const { lat, lon } = next;
+    if (lat < 32 || lat > 42.2 || lon < -125 || lon > -113.8) {
+      setOutside(true);
+      return;
     }
-    if (spreadMode === "2d" && spreadData.isochrones?.length) {
-      const idx = Math.min(timelapseIdx, spreadData.isochrones.length - 1);
-      const layers: Array<{ id: string; data: any; fill: string; stroke: string; opacity: number }> = [];
-      // Render nested inner isochrones as subtle contour rings up to active hour
-      for (let i = idx; i >= 0; i--) {
-        const iso = spreadData.isochrones[i];
-        const isActive = i === idx;
-        layers.push({
-          id: `2d-iso-${iso.hour}`,
-          data: iso.geojson,
-          fill: isActive ? "#ef4444" : "#f97316",
-          stroke: isActive ? "#fb923c" : "rgba(253, 186, 116, 0.55)",
-          opacity: isActive ? 0.42 : 0.12,
-        });
-      }
-      return layers;
+    if (mode !== scene) changeScene(mode);
+    setOutside(false);
+    setPoint(next);
+    setFocus((n) => n + 1);
+    play(false);
+    if (!working) go("map");
+  }
+  function inspect(fire: BacktestFire) {
+    if (Object.hasOwn(events, fire.id)) return chooseEvent(fire.id as EventId);
+    locate({ lat: fire.latitude, lon: fire.longitude, name: fire.name.split(" (")[0] }, "simulation");
+    setMonth(Number(fire.date.slice(5, 7)));
+    setScenario("baseline");
+    setCompare(null);
+    seek(0);
+  }
+  const jump = (t: JumpTarget) =>
+    t.replayId ? chooseEvent(t.replayId as EventId) : locate({ lat: t.lat, lon: t.lon, name: t.label });
+  function chooseScenario(next: Scenario) {
+    if (next === compare) setCompare(scenario);
+    setScenario(next);
+    play(false);
+  }
+  function flipCompare() {
+    if (metric === "off") setMetric("temperature_c");
+    setCompare(compare ? null : scenario === "baseline" ? "ssp5_85_2100" : "baseline");
+  }
+  function openSettings() {
+    play(false);
+    showPanel(true);
+  }
+  function restoreRun(query: string) {
+    // Parse only the scene controls we support. A stored run cannot navigate to another site.
+    const run = fromUrl(query);
+    changeScene(run.scene);
+    setPoint(run.point);
+    setScenario(run.scenario);
+    setCompare(run.compare);
+    setMonth(run.month);
+    setEvent(run.event);
+    setSettings(run.settings);
+    setLinkWarning(run.linkWarning);
+    const elapsedParam = new URLSearchParams(query).get("elapsed");
+    const n = elapsedParam == null ? run.settings.duration : Number(elapsedParam);
+    setElapsed(Number.isInteger(n) && n >= 0 && n <= run.settings.duration ? n : run.settings.duration);
+    seek(run.hour);
+    if (run.scene === "live") {
+      client.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("live/") });
     }
-    if (spreadData.perimeter_geojson) {
-      return [{ id: "ell", data: spreadData.perimeter_geojson, fill: "#ef4444", stroke: "#fb923c", opacity: 0.42 }];
-    }
-    return [];
-  }, [spreadData, spreadMode, timelapseIdx]);
-
-  // ECharts Option 1: FWI + FFWI Dual Radial Gauge
-  const gaugeOption = useMemo(() => {
-    const fwiVal = Math.min(100, Math.round(fwi?.fire_indices?.fwi || 0));
-    const ffwiVal = Math.round(fwi?.fire_indices?.fosberg_ffwi || 0);
-    return {
-      backgroundColor: "transparent",
-      series: [
-        {
-          type: "gauge",
-          center: ["27%", "58%"],
-          radius: "82%",
-          min: 0,
-          max: 100,
-          axisLine: {
-            lineStyle: {
-              width: 7,
-              color: [[0.22, "#22c55e"], [0.45, "#eab308"], [0.7, "#f97316"], [1, "#ef4444"]],
-            },
-          },
-          pointer: { length: "58%", width: 3, itemStyle: { color: "#f8fafc" } },
-          axisTick: { show: false },
-          splitLine: { show: false },
-          axisLabel: { show: false },
-          detail: { valueAnimation: true, fontSize: 16, fontFamily: "JetBrains Mono", color: "#f8fafc", offsetCenter: [0, "58%"] },
-          title: { fontSize: 10, color: "#94a3b8", offsetCenter: [0, "86%"] },
-          data: [{ value: fwiVal, name: "FWI (capped 100)" }],
-        },
-        {
-          type: "gauge",
-          center: ["73%", "58%"],
-          radius: "82%",
-          min: 0,
-          max: 100,
-          axisLine: {
-            lineStyle: {
-              width: 7,
-              color: [[0.25, "#22c55e"], [0.5, "#eab308"], [0.75, "#f97316"], [1, "#ef4444"]],
-            },
-          },
-          pointer: { length: "58%", width: 3, itemStyle: { color: "#f8fafc" } },
-          axisTick: { show: false },
-          splitLine: { show: false },
-          axisLabel: { show: false },
-          detail: { valueAnimation: true, fontSize: 16, fontFamily: "JetBrains Mono", color: "#f8fafc", offsetCenter: [0, "58%"] },
-          title: { fontSize: 10, color: "#94a3b8", offsetCenter: [0, "86%"] },
-          data: [{ value: ffwiVal, name: "Fosberg FFWI" }],
-        },
-      ],
-    };
-  }, [fwi]);
-
-  // ECharts Option 2: 24h Forecast OR Historical Replay Timeline
-  const mainChartOption = useMemo(() => {
-    if (replayData) {
-      return {
-        backgroundColor: "transparent",
-        tooltip: { trigger: "axis", backgroundColor: "#0f172a", borderColor: "#24324a", textStyle: { color: "#f1f5f9", fontSize: 11 } },
-        legend: { top: 0, textStyle: { color: "#94a3b8", fontSize: 10 } },
-        grid: { left: 36, right: 36, top: 28, bottom: 22 },
-        xAxis: { type: "category", data: replayData.timeline.map((t: any) => `H${t.hour}`), axisLabel: { color: "#64748b", fontSize: 10 } },
-        yAxis: [
-          { type: "value", axisLabel: { color: "#ef4444", fontSize: 10 }, splitLine: { lineStyle: { color: "rgba(36,50,74,0.4)" } } },
-          { type: "value", axisLabel: { color: "#38bdf8", fontSize: 10 }, splitLine: { show: false } },
-        ],
-        series: [
-          { name: "FWI", type: "line", smooth: true, data: replayData.timeline.map((t: any) => t.fwi), itemStyle: { color: "#ef4444" }, areaStyle: { color: "rgba(239,68,68,0.16)" } },
-          { name: "Wind m/s", type: "line", smooth: true, yAxisIndex: 1, data: replayData.timeline.map((t: any) => t.wind_speed_ms), itemStyle: { color: "#38bdf8" } },
-          { name: "Flame m", type: "line", smooth: true, yAxisIndex: 1, data: replayData.timeline.map((t: any) => t.flame_length_m), lineStyle: { type: "dashed" }, itemStyle: { color: "#facc15" } },
-        ],
-      };
-    }
-    if (liveMode && liveWeather?.outlook_7d?.length) {
-      const days = liveWeather.outlook_7d;
-      return {
-        backgroundColor: "transparent",
-        tooltip: { trigger: "axis", backgroundColor: "#0f172a", borderColor: "#24324a", textStyle: { color: "#f1f5f9", fontSize: 11 } },
-        legend: { top: 0, textStyle: { color: "#94a3b8", fontSize: 10 } },
-        grid: { left: 34, right: 34, top: 28, bottom: 22 },
-        xAxis: { type: "category", data: days.map((d: any) => String(d.date).slice(5)), axisLabel: { color: "#64748b", fontSize: 10 } },
-        yAxis: [
-          { type: "value", axisLabel: { color: "#f97316", fontSize: 10 }, splitLine: { lineStyle: { color: "rgba(36,50,74,0.4)" } } },
-          { type: "value", axisLabel: { color: "#ef4444", fontSize: 10 }, splitLine: { show: false } },
-        ],
-        series: [
-          { name: "Max °C", type: "line", smooth: true, data: days.map((d: any) => d.temp_max_c), itemStyle: { color: "#f97316" } },
-          { name: "FWI", type: "bar", yAxisIndex: 1, barMaxWidth: 18, data: days.map((d: any) => d.fwi), itemStyle: { color: "rgba(239,68,68,0.65)", borderRadius: [3, 3, 0, 0] } },
-        ],
-      };
-    }
-    const conds = forecast?.conditions || [];
-    return {
-      backgroundColor: "transparent",
-      tooltip: { trigger: "axis", backgroundColor: "#0f172a", borderColor: "#24324a", textStyle: { color: "#f1f5f9", fontSize: 11 } },
-      legend: { top: 0, textStyle: { color: "#94a3b8", fontSize: 10 } },
-      grid: { left: 34, right: 34, top: 28, bottom: 22 },
-      xAxis: { type: "category", data: conds.map((c: any) => `+${c.hour}h`), axisLabel: { color: "#64748b", fontSize: 10 } },
-      yAxis: [
-        { type: "value", axisLabel: { color: "#f97316", fontSize: 10 }, splitLine: { lineStyle: { color: "rgba(36,50,74,0.4)" } } },
-        { type: "value", min: 0, max: 100, axisLabel: { color: "#38bdf8", fontSize: 10 }, splitLine: { show: false } },
-      ],
-      series: [
-        { name: "Temp °C", type: "line", smooth: true, showSymbol: false, data: conds.map((c: any) => c.temperature), itemStyle: { color: "#f97316" }, areaStyle: { color: "rgba(249,115,22,0.14)" } },
-        { name: "RH %", type: "line", smooth: true, showSymbol: false, yAxisIndex: 1, data: conds.map((c: any) => c.humidity), itemStyle: { color: "#38bdf8" } },
-        { name: "VPD kPa", type: "line", smooth: true, showSymbol: false, data: conds.map((c: any) => c.vpd_kpa), lineStyle: { type: "dashed" }, itemStyle: { color: "#ef4444" } },
-      ],
-    };
-  }, [forecast, replayData, liveMode, liveWeather]);
-
-  // ECharts Option 3: Downwind Terrain Elevation Cross-Section
-  const terrainOption = useMemo(() => ({
-    backgroundColor: "transparent",
-    tooltip: { trigger: "axis", backgroundColor: "#0f172a", borderColor: "#24324a", textStyle: { color: "#f1f5f9", fontSize: 11 } },
-    grid: { left: 42, right: 12, top: 14, bottom: 22 },
-    xAxis: {
-      type: "category",
-      data: elevProfile.map((p) => `${p.distance_km}km`),
-      axisLabel: { color: "#64748b", fontSize: 9 },
-    },
-    yAxis: {
-      type: "value",
-      axisLabel: { color: "#94a3b8", fontSize: 9, formatter: "{value}m" },
-      splitLine: { lineStyle: { color: "rgba(36,50,74,0.4)" } },
-    },
-    series: [
-      {
-        name: "Elevation (m)",
-        type: "line",
-        smooth: true,
-        showSymbol: false,
-        data: elevProfile.map((p) => p.elevation_m),
-        itemStyle: { color: "#22c55e" },
-        areaStyle: { color: "rgba(34,197,94,0.18)" },
+  }
+  function exportFire() {
+    const features = layers.map(({ data: feature }) => ({
+      ...feature,
+      properties: {
+        ...feature.properties,
+        source: "Modeled spread",
+        scene,
+        scenario: sim ? scenario : undefined,
+        event: replay ? event : undefined,
+        valid_time: current?.timestamp,
+        model,
+        latitude: target.lat,
+        longitude: target.lon,
+        elapsed_hours: feature.properties?.time_hours ?? time ?? settings.duration,
+        weather_source: data?.source,
+        grid_status: spread.data?.grid_status,
+        engine: spread.data?.engine,
+        compute_time_ms: spread.data?.compute_time_ms,
+        ensemble_members: spread.data?.ensemble_members,
+        cell_size_m: spread.data?.cell_size_m,
+        settings: { ...settings, model },
       },
-    ],
-  }), [elevProfile]);
-
-  const handleJump = (t: JumpTarget) => {
-    setActiveTab("observatory");
-    if (t.replayId) {
-      handleReplayChange(t.replayId);
-    } else {
-      setReplayId("");
-      setReplayData(null);
-      setLat(t.lat);
-      setLon(t.lon);
-      setMapZoom(9.5);
-    }
-  };
-
-  const handleBacktestFireClick = (fire: BacktestFire) => {
-    setActiveTab("observatory");
-    setReplayId("");
-    setReplayData(null);
-    setMapZoom(9.5);
-    if (fire.id === "camp_fire_2018") { handleReplayChange("camp_fire_2018"); return; }
-    if (fire.id === "woolsey_fire_2018") { handleReplayChange("woolsey_fire_2018"); return; }
-  };
-
-  const handleExportGeoJson = () => {
-    const fc = {
-      type: "FeatureCollection",
-      features: fireGeoJsonLayers.map((l) => l.data).filter(Boolean),
-    };
-    downloadJson(fc, `california-fire-perimeter-${liveMode ? "live" : scenario}-${lat.toFixed(2)}_${lon.toFixed(2)}.geojson`);
-  };
-
-  const predictedAcresDisplay = useMemo(() => {
-    if (!spreadData) return "—";
-    if (spreadMode === "mc") return `${spreadData.burned_area_acres_stats?.p50_median?.toLocaleString() ?? "—"} ac`;
-    if (spreadMode === "2d") {
-      const iso = spreadData.isochrones?.[timelapseIdx];
-      return `${(iso?.burned_acres ?? spreadData.burned_area_acres)?.toLocaleString() ?? "—"} ac`;
-    }
-    return `${spreadData.spread_area_acres?.toLocaleString() ?? "—"} ac`;
-  }, [spreadData, spreadMode, timelapseIdx]);
-
-  const displayedTemp = liveMode && liveWeather?.current ? liveWeather.current.temperature : fwi?.simulated_weather?.temperature_c;
-  const displayedRh = liveMode && liveWeather?.current ? liveWeather.current.humidity : fwi?.simulated_weather?.humidity_pct;
-  const displayedWind = liveMode && liveWeather?.current ? liveWeather.current.wind_speed : fwi?.simulated_weather?.wind_speed_ms;
-  const displayedWindDir = liveMode && liveWeather?.current ? liveWeather.current.wind_direction : fwi?.simulated_weather?.wind_direction_deg;
-  const displayedRedFlag = liveMode && liveWeather?.current ? liveWeather.current.red_flag_warning : fwi?.fire_indices?.red_flag_warning;
-
+    }));
+    downloadJson(
+      { type: "FeatureCollection", features },
+      "california-modeled-" + (live ? "live" : replay ? event : scenario) + "-" + index + "h.geojson",
+    );
+  }
+  const liveFires =
+    live && incidents.data?.status === "live" && !incidents.error ? incidents.data.incidents : undefined;
+  // Remove expired official warnings even if the next network poll is still pending.
+  const [checkedAt, setCheckedAt] = useState(Date.now);
+  const now = Math.max(checkedAt, Date.now());
+  const warnings =
+    live && alerts.data?.status === "live" && !alerts.error
+      ? alerts.data.alerts.filter((a) => a.event === "Red Flag Warning" && Date.parse(a.expires) > now)
+      : undefined;
+  const nextExpiry = Math.min(...(warnings ?? []).map((a) => Date.parse(a.expires)));
+  useEffect(() => {
+    if (!Number.isFinite(nextExpiry)) return;
+    const timer = window.setTimeout(
+      () => {
+        setCheckedAt(Date.now());
+        alerts.refetch();
+      },
+      Math.max(0, nextExpiry - Date.now() + 1),
+    );
+    return () => clearTimeout(timer);
+  }, [nextExpiry, alerts.refetch, checkedAt]);
+  const choices = Object.entries(scenarios).map(([id, name]) => (
+    <option key={id} value={id}>
+      {name}
+    </option>
+  ));
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
-      {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-2.5 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400 border border-sky-500/30">
-            <Flame className="h-4 w-4" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm font-bold tracking-tight text-foreground">
-                California Climate &amp; Wildfire Observatory
-              </h1>
-              {kernelInfo && (
-                <span
-                  className="hidden sm:inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300"
-                  title={`Physics kernel: ${kernelInfo.engine} (${kernelInfo.rayon_threads} threads)`}
-                >
-                  <Cpu className="h-2.5 w-2.5" />
-                  {kernelInfo.engine?.startsWith("rust") ? "Rust PyO3" : "Python"} · 16-dir
-                  {spreadData?.compute_time_ms != null ? ` · ${spreadData.compute_time_ms}ms` : ""}
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              Rothermel Dead+Live • Van Wagner Crown Fire + 2D Spotting • 32-Fire Backtest
-            </p>
-          </div>
-        </div>
-
-        {/* Workspace Tabs */}
-        <nav className="flex items-center gap-1 rounded-lg border border-border bg-background/70 p-1">
-          {[
-            { id: "observatory", label: "Live Observatory", icon: MapIcon },
-            { id: "backtest", label: "32-Fire Backtest", icon: BarChart3 },
-            { id: "cluster", label: "Homelab & Live Feeds", icon: Server },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as ActiveTab)}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                  activeTab === tab.id
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" /> {tab.label}
-              </button>
-            );
-          })}
+    <div className="shell">
+      <header className="mast">
+        <button className="brand" onClick={() => go("map")} aria-label="California Climate Observatory home">
+          <img src={mark} width={40} height={40} alt="" />
+          <span>
+            California <span>Climate</span>
+            <small>Observatory</small>
+          </span>
+        </button>
+        <nav aria-label="Primary">
+          {navigation.map(([id, title, Icon]) => (
+            <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}>
+              <Icon />
+              {title}
+            </button>
+          ))}
         </nav>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant={liveMode ? "default" : "outline"}
-            onClick={() => {
-              setReplayId("");
-              setReplayData(null);
-              setLiveMode((v) => !v);
-            }}
-            title="Toggle Live Real-Time California Mode (Open-Meteo + CAL FIRE + Air Quality)"
+        <div className="tools">
+          <button className="search" aria-label="Find location" onClick={() => showPalette(true)}>
+            <Search />
+            <span>Find location</span>
+            <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
+          </button>
+          <button
+            className="units"
+            title="Switch between metric and US units"
+            aria-label="Change units"
+            onClick={() => setImperial((v) => !v)}
           >
-            <Radio className={`h-3.5 w-3.5 ${liveMode ? "animate-pulse" : ""}`} />
-            {liveMode ? "Live CA: ON" : "Live CA"}
-          </Button>
-          <Button variant="secondary" onClick={() => setPaletteOpen(true)}>
-            <Search className="h-3.5 w-3.5" /> Jump <kbd className="ml-1 rounded bg-background px-1 font-mono text-[10px]">⌘K</kbd>
-          </Button>
-          <Button variant="outline" onClick={handleExportGeoJson} title="Export Fire Perimeter GeoJSON">
-            <Download className="h-3.5 w-3.5" /> GeoJSON
-          </Button>
+            <span className={!imperial ? "chosen" : ""}>°C</span>
+            <span className={imperial ? "chosen" : ""}>°F</span>
+          </button>
         </div>
       </header>
-
-      {/* Main Content */}
-      <main className="flex-1 p-3.5">
-        {activeTab === "observatory" && (
-          <div className="space-y-3">
-            {/* Compact Control Strip */}
-            <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-border bg-card px-3.5 py-2">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-semibold uppercase text-muted-foreground">Scenario</span>
-                <Select
-                  value={scenario}
-                  disabled={liveMode}
-                  onChange={(e) => setScenario(e.target.value)}
+      <main>
+        {working && (
+          <>
+            <div className="modebar">
+              <div className="switcher" role="group" aria-label="Weather mode">
+                {modes.map(([id, title, Icon]) => (
+                  <button
+                    key={id}
+                    aria-pressed={scene === id}
+                    onClick={() => {
+                      if (scene !== id) changeScene(id);
+                    }}
+                  >
+                    <Icon />
+                    {title}
+                  </button>
+                ))}
+              </div>
+              {sim && (
+                <div className="conditions">
+                  <select
+                    aria-label="Scenario"
+                    value={scenario}
+                    onChange={(e) => chooseScenario(e.target.value as Scenario)}
+                  >
+                    {choices}
+                  </select>
+                  <select aria-label="Month" value={month} onChange={(e) => setMonth(+e.target.value)}>
+                    {months.map((m, i) => (
+                      <option key={m} value={i + 1}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                  {active && <button
+                    className="control"
+                    aria-label="Compare scenarios"
+                    aria-pressed={!!compare}
+                    onClick={flipCompare}
+                  >
+                    <Layers2 />
+                    <span>Compare</span>
+                  </button>}
+                  {active && compare && (
+                    <select
+                      aria-label="Comparison scenario"
+                      value={compare}
+                      onChange={(e) => setCompare(e.target.value as Scenario)}
+                    >
+                      {choices.filter((o) => o.key !== scenario)}
+                    </select>
+                  )}
+                </div>
+              )}
+              {replay && (
+                <select
+                  aria-label="Historical event"
+                  value={event}
+                  onChange={(e) => chooseEvent(e.target.value as EventId)}
                 >
-                  <option value="baseline">Baseline (1991–2020)</option>
-                  <option value="santa_ana">Santa Ana Wind Event</option>
-                  <option value="diablo_wind">Diablo Wind Event</option>
-                  <option value="heat_dome">Summer Heat Dome</option>
-                  <option value="atmospheric_river">Atmospheric River (AR4)</option>
-                  <option value="marine_layer">Coastal Marine Layer</option>
-                  <option value="ssp2_45_2050">CMIP6 SSP2-4.5 (2050)</option>
-                  <option value="ssp5_85_2100">CMIP6 SSP5-8.5 (2100)</option>
-                </Select>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-semibold uppercase text-muted-foreground">Month</span>
-                <Select value={month} disabled={liveMode} onChange={(e) => setMonth(Number(e.target.value))}>
-                  <option value={1}>Jan</option>
-                  <option value={4}>Apr</option>
-                  <option value={7}>Jul</option>
-                  <option value={10}>Oct (Peak)</option>
-                </Select>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-semibold uppercase text-muted-foreground">Heatmap</span>
-                <Select value={heatmapMetric} onChange={(e) => setHeatmapMetric(e.target.value as HeatmapMetric)}>
-                  <option value="temperature_c">Temperature (°C)</option>
-                  <option value="vpd_kpa">VPD (kPa)</option>
-                  <option value="humidity_pct">Humidity (%)</option>
-                  <option value="off">Hidden</option>
-                </Select>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-semibold uppercase text-muted-foreground">Fire Model</span>
-                <Select value={spreadMode} onChange={(e) => { setPlaying(false); setSpreadMode(e.target.value as SpreadMode); }}>
-                  <option value="mc">Monte Carlo (48× Rayon)</option>
-                  <option value="2d">2D Terrain + Spotting</option>
-                  <option value="elliptical">Elliptical Rothermel</option>
-                </Select>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-semibold uppercase text-muted-foreground">Replay</span>
-                <Select value={replayId} onChange={(e) => handleReplayChange(e.target.value)}>
-                  <option value="">Live / Scenario</option>
-                  <option value="camp_fire_2018">2018 Camp Fire</option>
-                  <option value="woolsey_fire_2018">2018 Woolsey Fire</option>
-                  <option value="august_complex_2020">2020 August Complex</option>
-                  <option value="atmospheric_river_2023">2023 Atmospheric River</option>
-                </Select>
-              </div>
-
-              {spreadMode === "2d" && spreadData?.isochrones?.length > 1 && (
-                <div className="ml-auto flex items-center gap-2 rounded-md border border-border bg-background/70 px-2.5 py-1">
-                  <Button size="sm" variant="secondary" onClick={() => setPlaying((p) => !p)}>
-                    {playing ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                    {playing ? "Pause" : "Play"}
-                  </Button>
-                  <input
-                    type="range"
-                    min={0}
-                    max={spreadData.isochrones.length - 1}
-                    value={timelapseIdx}
-                    onChange={(e) => { setPlaying(false); setTimelapseIdx(Number(e.target.value)); }}
-                    className="w-24 accent-sky-400"
-                  />
-                  <span className="font-mono text-[11px] text-sky-300">
-                    {spreadData.isochrones[timelapseIdx]?.hour}h
+                  {Object.entries(events).map(([id, n]) => (
+                    <option key={id} value={id}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {live && (
+                <div className="feed-line">
+                  <button
+                    aria-label="Refresh live data"
+                    className="control"
+                    onClick={() =>
+                      client.invalidateQueries({
+                        predicate: (q) => /^(live\/|climate\/statewide)/.test(String(q.queryKey[0])),
+                      })
+                    }
+                  >
+                    <RefreshCw />
+                  </button>
+                  <span>
+                    NWS ·{" "}
+                    {alerts.isLoading ? "Loading" : warnings ? warnings.length + " red flags" : "Unavailable"}
+                  </span>
+                  <span>
+                    CAL FIRE ·{" "}
+                    {incidents.isLoading
+                      ? "Loading"
+                      : liveFires
+                        ? liveFires.length + " incidents"
+                        : "Unavailable"}
                   </span>
                 </div>
               )}
-
-              {spreadMode !== "2d" && (
-                <div className="ml-auto flex items-center gap-2">
-                  <span className="text-[10px] font-semibold uppercase text-muted-foreground">Duration</span>
-                  <input
-                    type="range"
-                    min={1}
-                    max={12}
-                    value={hours}
-                    onChange={(e) => setHours(Number(e.target.value))}
-                    className="w-20 accent-sky-400"
-                  />
-                  <span className="font-mono text-xs text-sky-300">{hours}h</span>
+              {!wet && (
+                <div className="model-tools">
+                  <button
+                    className="control"
+                    onClick={openSettings}
+                    aria-label="Model settings"
+                  >
+                    <SlidersHorizontal />
+                    <span>Model settings</span>
+                  </button>
+                  <button
+                    className="control export"
+                    disabled={!layers.length}
+                    onClick={exportFire}
+                    aria-label="Download modeled GeoJSON"
+                    title="Download modeled GeoJSON"
+                  >
+                    <Download />
+                  </button>
                 </div>
               )}
             </div>
-
-            {/* Red Flag Banner */}
-            {displayedRedFlag && (
-              <div className="flex items-center justify-between rounded-lg border border-red-500/60 bg-red-950/90 px-4 py-2 text-xs font-semibold text-red-100">
-                <span className="flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 text-red-400" />
-                  RED FLAG WARNING ACTIVE — Critical NWS California Fire Weather Thresholds Exceeded
-                </span>
-                <span className="font-mono text-[11px] text-red-200">
-                  RH {displayedRh}% • Wind {displayedWind} m/s • VPD {fwi?.simulated_weather?.vpd_kpa ?? "—"} kPa
-                </span>
+            {warnings?.map((a) => (
+              <div className="official" role="alert" key={a.url}>
+                <AlertTriangle />{" "}
+                <a href={a.url} target="_blank" rel="noreferrer">
+                  Red Flag Warning · {a.issuer}
+                </a>{" "}
+                {a.area_desc} · Expires {clock(a.expires, true)} PT
+              </div>
+            ))}
+            {linkWarning && (
+              <div className="notice" role="status">
+                {linkWarning}
+                <button onClick={() => setLinkWarning("")}>Dismiss</button>
               </div>
             )}
-
-            {/* Map-First Workspace + Right Inspector Drawer */}
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-              <div className="h-[660px] lg:col-span-7 xl:col-span-8">
-                <ObservatoryMap
-                  lat={lat}
-                  lon={lon}
-                  zoom={mapZoom}
-                  stations={stations}
-                  snapshotPoints={snapshot}
-                  heatmapMetric={heatmapMetric}
-                  windSpeedMs={displayedWind || 5}
-                  windDirDeg={displayedWindDir || 270}
-                  fireGeoJsonLayers={fireGeoJsonLayers}
-                  spotFires={spreadMode === "2d" ? spreadData?.spot_fires || [] : []}
-                  calfireIncidents={calfireIncidents}
-                  monitoredAddresses={monitoredAddresses}
-                  onMapClick={(newLat, newLon) => {
-                    setReplayId("");
-                    setReplayData(null);
-                    setMapZoom(undefined);
-                    setLat(newLat);
-                    setLon(newLon);
-                  }}
-                />
+            {outside && (
+              <div role="status" className="notice">
+                Choose an ignition within the California map.{" "}
+                <button onClick={() => setOutside(false)}>Dismiss</button>
               </div>
-
-              {/* Right Inspector */}
-              <div className="flex flex-col gap-3 lg:col-span-5 xl:col-span-4">
-                {/* Summary KPI + ECharts Radial Gauges + Live Air Quality */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-1.5">
-                      <Activity className="h-3.5 w-3.5 text-sky-400" />
-                      {diag?.location?.climate_zone?.replaceAll("_", " ") || "California"} ({lat.toFixed(2)}, {lon.toFixed(2)})
-                    </CardTitle>
-                    {fwi && (
-                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${riskBadgeClass(fwi.risk_level)}`}>
-                        {fwi.risk_level} {(fwi.risk_score * 100).toFixed(0)}%
-                      </span>
+            )}
+          </>
+        )}
+        {active && (
+          <>
+            <div className="workspace">
+              <div className="map-column">
+                <div className="map-frame">
+                  <ObservatoryMap
+                    mode={scene}
+                    lat={target.lat}
+                    lon={target.lon}
+                    focusKey={focus}
+                    zoom={replay ? (data ? (wet ? 10 : 9) : undefined) : focus ? 10.5 : undefined}
+                    autoFit={replay ? !!data && !wet && !observed.isLoading : !!focus && !compare}
+                    imperial={imperial}
+                    stations={stations.data?.stations ?? empty}
+                    monitoredAddresses={monitors.data?.monitors ?? empty}
+                    calfireIncidents={liveFires ?? empty}
+                    snapshot={skew || field.error ? undefined : field.data}
+                    comparison={second.error ? undefined : second.data}
+                    compareLabels={sim && compare ? [scenarios[scenario], scenarios[compare]] : undefined}
+                    heatmapMetric={metric}
+                    onHeatmapChange={(m) => {
+                      setMetric(m);
+                      if (m === "off") setCompare(null);
+                    }}
+                    fireGeoJsonLayers={layers}
+                    spotFires={spread.data?.spot_fires?.filter(
+                      (s) => time === undefined || s.arrival_hours <= time,
                     )}
-                  </CardHeader>
-                  <CardContent className="p-2.5">
-                    <EChart option={gaugeOption} className="h-32 w-full" />
-                    <div className="mt-1 grid grid-cols-3 gap-1.5 font-mono text-[11px]">
-                      <div className="rounded bg-background/70 p-2">
-                        <div className="text-[9px] uppercase text-muted-foreground">Temp / RH</div>
-                        <div className="font-semibold text-foreground">
-                          {displayedTemp ?? "—"}° / {displayedRh ?? "—"}%
-                        </div>
-                      </div>
-                      <div className="rounded bg-background/70 p-2">
-                        <div className="text-[9px] uppercase text-muted-foreground">Burn Area</div>
-                        <div className="font-semibold text-orange-400">{predictedAcresDisplay}</div>
-                      </div>
-                      <div className="rounded bg-background/70 p-2">
-                        <div className="text-[9px] uppercase text-muted-foreground">Elev / Slope</div>
-                        <div className="font-semibold text-foreground">
-                          {diag?.location?.elevation_m ?? "—"}m / {diag?.location?.slope_deg ?? "—"}°
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Live Smoke & Air Quality + Spotting Strip */}
-                    <div className="mt-1.5 flex items-center justify-between rounded bg-background/70 px-2.5 py-1.5 font-mono text-[10px] text-muted-foreground">
-                      <span className="flex items-center gap-1.5">
-                        <Wind className="h-3 w-3 text-sky-400" />
-                        US AQI <b className="text-foreground">{airQuality?.us_aqi ?? "—"}</b> ({airQuality?.category ?? "Good"}) • PM2.5 <b className="text-foreground">{airQuality?.pm2_5_ug_m3 ?? "—"}</b> µg/m³
-                      </span>
-                      {spreadMode === "2d" && (spreadData?.spot_fires?.length ?? 0) > 0 && (
-                        <span className="text-amber-400 font-semibold">
-                          {spreadData.spot_fires.length} spot jumps
-                        </span>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Forecast / Replay / Live 7-Day Fire Outlook Chart */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle>
-                      {replayData
-                        ? `Replay: ${replayData.name}`
-                        : liveMode
-                        ? "7-Day Live Fire Danger Outlook"
-                        : "24-Hour Atmospheric Forecast"}
-                    </CardTitle>
-                    <Badge variant={liveMode ? "default" : "secondary"}>
-                      {replayData ? "Historical" : liveMode ? liveWeather?.status || "Live" : scenario}
-                    </Badge>
-                  </CardHeader>
-                  <CardContent className="p-2.5">
-                    <EChart option={mainChartOption} className="h-40 w-full" />
-                  </CardContent>
-                </Card>
-
-                {/* Downwind Terrain Elevation Cross-Section */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Downwind Terrain Profile (12 km)</CardTitle>
-                    <span className="font-mono text-[10px] text-muted-foreground">
-                      Bearing {displayedWindDir != null ? `${((displayedWindDir + 180) % 360).toFixed(0)}°` : "—"}
-                    </span>
-                  </CardHeader>
-                  <CardContent className="p-2.5">
-                    <EChart option={terrainOption} className="h-28 w-full" />
-                  </CardContent>
-                </Card>
-
-                {/* Scenario Comparison */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Scenario Comparison (Baseline vs CMIP6)</CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-0">
-                    <table className="w-full text-left text-[11px]">
-                      <thead className="border-b border-border text-[9px] uppercase text-muted-foreground">
-                        <tr>
-                          <th className="px-3 py-1.5">Scenario</th>
-                          <th className="px-2 py-1.5">Temp</th>
-                          <th className="px-2 py-1.5">RH</th>
-                          <th className="px-2 py-1.5 text-right">FWI</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border/40 font-mono">
-                        {comparisons.map((c) => (
-                          <tr
-                            key={c.scenario}
-                            className={c.scenario === scenario && !liveMode ? "bg-sky-500/10 font-semibold text-foreground" : "text-muted-foreground"}
-                          >
-                            <td className="px-3 py-1 font-sans">{c.label}</td>
-                            <td className="px-2 py-1">{c.temperature_c}°C</td>
-                            <td className="px-2 py-1">{c.humidity_pct}%</td>
-                            <td className="px-2 py-1 text-right text-orange-300">{c.fwi}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </CardContent>
-                </Card>
+                    observed={observedVisible && observed.data?.status === "available" ? observed.data : null}
+                    windSpeedMs={current?.wind_speed_ms ?? null}
+                    windDirDeg={current?.wind_direction_deg ?? null}
+                    onMapClick={(lat, lon) => locate({ lat, lon })}
+                  />
+                </div>
+                {skew ||
+                field.error ||
+                second.error ||
+                field.data?.status === "unavailable" ||
+                field.data?.status === "partial" ? (
+                  <div className="notice" role="status">
+                    Weather grid{" "}
+                    {skew
+                      ? "time differs from the point forecast"
+                      : field.data?.status === "partial"
+                        ? "partially available"
+                        : "unavailable"}
+                    .{" "}
+                    <button
+                      onClick={() => {
+                        field.refetch();
+                        if (skew) series.refetch();
+                        if (compare) second.refetch();
+                      }}
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : null}
+                {data && (
+                  <WeatherTimeline
+                    key={replay ? event : scene}
+                    fireReplay={replay && !wet}
+                    rows={data.timeline}
+                    index={index}
+                    replay={replay}
+                    imperial={imperial}
+                    playing={playing}
+                    setPlaying={play}
+                    onSeek={seek}
+                  />
+                )}
               </div>
+              {data && current ? (
+                <Inspector
+                  key={scene}
+                  playing={playing}
+                  data={data}
+                  point={target}
+                  us={imperial}
+                  hour={current}
+                  index={index}
+                  settings={settings}
+                  spread={spread.data}
+                  elapsed={time}
+                  setElapsed={setElapsed}
+                  scene={scene}
+                  source={source}
+                  failed={!!spread.error}
+                  review={openSettings}
+                  aq={aqi.error ? undefined : aqi.data}
+                  observed={observed.data}
+                  showObserved={observedVisible}
+                  toggleObserved={() => setObserved((v) => !v)}
+                  wet={wet}
+                />
+              ) : (
+                <section className="unavailable" role="status">
+                  {series.isLoading ? (
+                    "Loading point weather…"
+                  ) : (
+                    <>
+                      <h2>{live ? "Live weather unavailable" : "Point weather unavailable"}</h2>
+                      <p>
+                        {live
+                          ? "No current Open-Meteo reading for this point."
+                          : "Choose another location or retry."}
+                      </p>
+                      <button className="control" onClick={() => series.refetch()}>
+                        Retry
+                      </button>
+                      {live && (
+                        <button className="control" onClick={() => changeScene("simulation")}>
+                          Open simulation
+                        </button>
+                      )}
+                    </>
+                  )}
+                </section>
+              )}
             </div>
-          </div>
+            <div className="details-grid">
+              <section>
+                <div className="section-line">
+                  <h3>Downwind terrain</h3>
+                  <span className="sub">Analytical elevation · {imperial ? "7.5 mi" : "12 km"}</span>
+                </div>
+                {heights.length > 1 && (
+                  <>
+                    <svg
+                      className="profile"
+                      viewBox="0 0 600 105"
+                      preserveAspectRatio="none"
+                      role="img"
+                      aria-label={
+                        "Elevation from " +
+                        elevation(heights[0], imperial) +
+                        " to " +
+                        elevation(heights.at(-1)!, imperial)
+                      }
+                    >
+                      <defs>
+                        <linearGradient id="slope" x2="0" y2="1">
+                          <stop stopColor="#55d4bb" stopOpacity=".34" />
+                          <stop offset="1" stopColor="#55d4bb" stopOpacity=".02" />
+                        </linearGradient>
+                      </defs>
+                      <path
+                        fill="url(#slope)"
+                        stroke="#54d9c0"
+                        strokeWidth="2"
+                        d={
+                          "M0 110 " +
+                          heights
+                            .map(
+                              (v, i) =>
+                                "L" +
+                                (i * 600) / (heights.length - 1) +
+                                " " +
+                                (94 - (84 * (v - min)) / Math.max(1, max - min)),
+                            )
+                            .join(" ") +
+                          " L600 110Z"
+                        }
+                      />
+                    </svg>
+                    <div className="section-line sub">
+                      <span>Min {elevation(min, imperial)}</span>
+                      <span>Max {elevation(max, imperial)}</span>
+                    </div>
+                  </>
+                )}
+                {profile.error && <p>Terrain profile unavailable.</p>}
+                <p className="sub">
+                  {replay
+                    ? "Event reconstruction"
+                    : live
+                      ? "Current and forecast weather from Open-Meteo"
+                      : "Idealized weather on a 2025 reference calendar · Seed " + settings.seed}
+                  {spread.data &&
+                    " · " + (spread.data.engine?.startsWith("rust") ? "Rust" : "Python") + " spread model"}
+                  . For research and exploration only.
+                </p>
+              </section>
+              {sim && (
+                <section>
+                  <h3>Scenario comparison</h3>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Scenario</th>
+                        <th>Temp</th>
+                        <th>RH</th>
+                        <th>FWI</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {comparisons.data?.comparisons.map((c) => (
+                        <tr
+                          className={
+                            c.scenario === scenario ? "highlight" : c.scenario === compare ? "alt" : ""
+                          }
+                          key={c.scenario}
+                        >
+                          <td>
+                            <button onClick={() => chooseScenario(c.scenario)}>
+                              {scenarios[c.scenario]}
+                            </button>
+                          </td>
+                          <td>{temp(c.temperature_c, imperial)}</td>
+                          <td>{round(c.humidity_pct)}%</td>
+                          <td>{round(c.fwi)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {comparisons.error && <p>Scenario comparison unavailable.</p>}
+                </section>
+              )}
+              {live && !!data?.outlook_7d?.length && (
+                <section>
+                  <h3>Seven-day fire outlook</h3>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Day</th>
+                        <th>High</th>
+                        <th>Rain</th>
+                        <th>FWI</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.outlook_7d.map((d) => (
+                        <tr key={d.date}>
+                          <td>{d.date}</td>
+                          <td>{temp(d.temp_max_c, imperial)}</td>
+                          <td>{rain(d.precip_mm, imperial)}</td>
+                          <td>{round(d.fwi)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="sub">Open-Meteo · Daily extremes with rolling fuel moisture estimates.</p>
+                </section>
+              )}
+              {replay && data && (
+                <section>
+                  <h3>{data.name}</h3>
+                  <p>
+                    {data.date} · {data.documented_outcome?.cause}
+                  </p>
+                  {!!data.documented_outcome?.total_acres && (
+                    <p>Reported final area · {area(data.documented_outcome.total_acres, imperial)}</p>
+                  )}
+                  <p className="sub">
+                    The replay reconstructs weather during the first {data.timeline.length} hourly samples.
+                    {!wet &&
+                      " The modeled spread covers a limited grid. The recorded boundary represents the final fire."}
+                  </p>
+                </section>
+              )}
+            </div>
+          </>
         )}
-
-        {activeTab === "backtest" && (
-          <BacktestView
-            data={backtestData}
-            loading={backtestLoading}
-            onSelectFire={handleBacktestFireClick}
-          />
-        )}
-
-        {activeTab === "cluster" && (
-          <ClusterView
-            onMonitorsChanged={setMonitoredAddresses}
-            onJumpToMonitor={(m) => {
-              setActiveTab("observatory");
-              setReplayId("");
-              setReplayData(null);
-              setLat(m.latitude);
-              setLon(m.longitude);
-              setMapZoom(9.2);
-            }}
-          />
-        )}
+        <Suspense fallback={<div role="status">Loading…</div>}>
+          {desk && (
+            <Workstation
+              query={sceneQuery}
+              point={target}
+              scene={scene}
+              source={sim ? scenarios[scenario] : replay ? events[event] : "Open-Meteo forecast"}
+              settings={settings}
+              timeline={data}
+              index={index}
+              elapsed={time}
+              wet={wet}
+              spread={wet || spread.error || !data ? undefined : spread.data}
+              spreadFailed={!!spread.error}
+              loading={series.isLoading}
+              us={imperial}
+              go={go}
+              seek={seek}
+              playing={playing}
+              play={play}
+              restore={restoreRun}
+              retry={() => series.refetch()}
+              openSettings={openSettings}
+              choosePoint={() => showPalette(true)}
+            />
+          )}
+          {tab === "hazards" &&
+            (data ? (
+              <HazardsView
+                key={scene + target.lat + ":" + target.lon}
+                initialHour={hazardHour}
+                point={target}
+                timeline={data}
+                scene={scene}
+                source={sim ? scenarios[scenario] : replay ? events[event] : "Open-Meteo forecast"}
+                us={imperial}
+                onMap={(n) => {
+                  seek(n);
+                  go("map");
+                }}
+              />
+            ) : (
+              <section className="unavailable" role="status">
+                {series.isLoading ? (
+                  "Loading weather…"
+                ) : (
+                  <>
+                    <h2>Weather unavailable</h2>
+                    <button className="control" onClick={() => series.refetch()}>
+                      Retry
+                    </button>
+                    <button className="control" onClick={() => go("map")}>
+                      Choose a different weather source
+                    </button>
+                  </>
+                )}
+              </section>
+            ))}
+          {tab === "climate" && (replay && !data ? <div role="status">Replay location unavailable</div> :
+            <ClimateView imperial={imperial} lat={target.lat} lon={target.lon} />)}
+          {tab === "backtest" &&
+            (backtest.error ? (
+              <button className="control" onClick={() => backtest.refetch()}>
+                Retry backtest
+              </button>
+            ) : (
+              <BacktestView
+                data={backtest.data ?? null}
+                loading={backtest.isLoading}
+                onSelectFire={inspect}
+                imperial={imperial}
+              />
+            ))}
+          {tab === "monitors" && (
+            <ClusterView
+              onMonitorsChanged={(list) => client.setQueryData(["monitors"], { monitors: list })}
+              onJumpToMonitor={(m) => locate({ lat: m.latitude, lon: m.longitude, name: m.label }, "live")}
+            />
+          )}
+        </Suspense>
       </main>
-
       <CommandPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        stations={stations}
-        onSelect={handleJump}
+        imperial={imperial}
+        open={palette}
+        stations={stations.data?.stations ?? empty}
+        onSelect={jump}
+        onClose={() => showPalette(false)}
       />
+      {panel && (
+        <ModelSettings
+          download={layers.length ? exportFire : undefined}
+          scene={scene}
+          point={target}
+          initial={settings}
+          close={() => showPanel(false)}
+          apply={(s) => {
+            setLinkWarning("");
+            setSettings(s);
+            setElapsed(s.duration);
+          }}
+        />
+      )}
     </div>
   );
 }

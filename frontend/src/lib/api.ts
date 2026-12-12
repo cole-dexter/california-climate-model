@@ -7,7 +7,9 @@ export interface Station {
   climate_zone: string;
 }
 
-export interface SnapshotPoint {
+export type HazardField = "fosberg_ffwi" | "hdw_index" | "heat_exposure_c" | "wet_bulb_c" | "wind_chill_c";
+
+export interface SnapshotPoint extends Record<HazardField, number | null> {
   lat: number;
   lon: number;
   elevation_m: number;
@@ -15,11 +17,32 @@ export interface SnapshotPoint {
   temperature_c: number;
   humidity_pct: number;
   wind_speed_ms: number;
+  wind_direction_deg: number;
+  precipitation_mm_hr: number;
+  snow_depth_m: number | null;
+  soil_moisture_m3_m3: number | null;
   vpd_kpa: number;
   weather_condition: string;
 }
 
+interface AreaScores {
+  total_fires_tested: number;
+  median_factor_error: number;
+  r2_log10_acres: number;
+  under_count: number;
+  mean_absolute_error_acres: number;
+}
 export interface BacktestFire {
+  is_control: boolean;
+  target_status: string;
+  timing_audit?: { incident_url: string } | null;
+  weather_source: string;
+  weather: { station: string | null; distance_km: number | null; timing: string; url?: string };
+  forecast_acres: number | null;
+  profile_acres: number;
+  v24_acres: number;
+  latitude: number;
+  longitude: number;
   id: string;
   name: string;
   date: string;
@@ -47,6 +70,27 @@ export interface BacktestFire {
 }
 
 export interface BacktestResponse {
+  fire_summary: BacktestResponse["summary"] & AreaScores;
+  fire_risk_confusion_matrix: BacktestResponse["risk_confusion_matrix"];
+  legacy_v24: { fire_summary: AreaScores };
+  profile_fire_summary: AreaScores;
+  target_counts: Record<string, number>;
+  weather_comparison: {
+    observed: AreaScores;
+    documented_start_count: number;
+    forecast: AreaScores | null;
+    same_cases_observed: AreaScores | null;
+  };
+  calibration: {
+    evaluation_count: number;
+    interval_count: number;
+    nominal_coverage_pct: number;
+    coverage_pct: number;
+    median_interval_width_acres: number;
+    raw: AreaScores;
+    adjusted: AreaScores;
+    prior_median: AreaScores;
+  };
   summary: {
     total_fires_tested: number;
     r2_log10_acres: number;
@@ -57,6 +101,9 @@ export interface BacktestResponse {
     factor_of_2_accuracy_pct: number;
     factor_of_3_accuracy_pct: number;
     risk_level_accuracy_pct: number;
+    risk_level_within_one_pct: number;
+    majority_baseline_accuracy_pct: number;
+    majority_baseline_level: string;
     red_flag_accuracy_pct: number;
   };
   regime_breakdown: Record<
@@ -64,17 +111,30 @@ export interface BacktestResponse {
     { count: number; median_factor_error: number; factor_of_2_pct: number; factor_of_3_pct: number }
   >;
   benchmarks: BacktestFire[];
+  risk_confusion_matrix: { labels: string[]; counts: number[][] };
+  temporal_comparison?: {
+    split_year: number;
+    earlier_count: number;
+    later_count: number;
+    earlier_majority_level: string;
+    earlier_median_acres: number;
+    model_exact_pct: number;
+    baseline_exact_pct: number;
+    model_median_factor_error: number;
+    baseline_median_factor_error: number;
+  } | null;
 }
 
-async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${url}`);
   return res.json();
 }
 
-async function postJson<T>(url: string, body: unknown): Promise<T> {
+export async function postJson<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -94,8 +154,8 @@ export interface SpotFire {
 export interface CalFireIncident {
   name: string;
   county: string;
-  acres: number;
-  percent_contained: number;
+  acres: number | null;
+  percent_contained: number | null;
   started: string;
   is_active: boolean;
   latitude: number;
@@ -137,44 +197,14 @@ async function deleteJson<T>(url: string): Promise<T> {
 }
 
 export const api = {
-  status: () => getJson<any>("/api/v1/status"),
-  stations: () => getJson<{ stations: Station[] }>("/api/v1/climate/stations"),
-  statewideSnapshot: (scenario: string, month: number) =>
-    getJson<{ points: SnapshotPoint[] }>(
-      `/api/v1/climate/statewide-snapshot?resolution=0.4&scenario=${scenario}&month=${month}`
-    ),
-  currentDiagnostics: (lat: number, lon: number, scenario: string, month: number) =>
-    getJson<any>(
-      `/api/v1/climate/current/${lat}/${lon}?scenario=${scenario}&timestamp=2025-${String(month).padStart(2, "0")}-15T15:00:00`
-    ),
-  forecast: (lat: number, lon: number, scenario: string) =>
-    getJson<any>(`/api/v1/climate/forecast/${lat}/${lon}?hours=24&scenario=${scenario}&seed=42`),
-  compareScenarios: (lat: number, lon: number, month: number) =>
-    getJson<any>(`/api/v1/climate/compare-scenarios/${lat}/${lon}?month=${month}`),
-  elevationProfile: (lat: number, lon: number, bearing: number) =>
-    getJson<any>(`/api/v1/climate/elevation-profile/${lat}/${lon}?bearing_deg=${bearing}&distance_km=12&steps=24`),
-  fwi: (lat: number, lon: number, scenario: string, month: number) =>
-    getJson<any>(
-      `/api/v1/fire-risk/fwi/${lat}/${lon}?scenario=${scenario}&month=${month}&days_since_rain=35`
-    ),
-  spread2D: (payload: Record<string, unknown>) => postJson<any>("/api/v1/fire-risk/spread-2d", payload),
-  spreadMonteCarlo: (payload: Record<string, unknown>) =>
-    postJson<any>("/api/v1/fire-risk/monte-carlo", payload),
-  spreadElliptical: (payload: Record<string, unknown>) =>
-    postJson<any>("/api/v1/fire-risk/spread-immediate", payload),
-  backtest: () => getJson<BacktestResponse>("/api/v1/fire-risk/backtest"),
-  replay: (eventId: string) => getJson<any>(`/api/v1/climate/replays/${eventId}`),
   modelInfo: () => getJson<any>("/api/v1/fire-risk/model-info"),
   liveAlerts: () => getJson<any>("/api/v1/live/alerts"),
   liveWildfires: () => getJson<any>("/api/v1/live/wildfires"),
-  liveObservations: () => getJson<any>("/api/v1/live/observations"),
-  livePointWeather: (lat: number, lon: number) =>
-    getJson<any>(`/api/v1/live/point-weather/${lat}/${lon}`),
-  liveAirQuality: (lat: number, lon: number) =>
-    getJson<any>(`/api/v1/live/air-quality/${lat}/${lon}`),
-  liveCalfireIncidents: () => getJson<{ incidents: CalFireIncident[]; status: string }>("/api/v1/live/calfire-incidents"),
   alertHistory: () => getJson<any>("/api/v1/live/alerts/history"),
-  alertChannels: () => getJson<{ configured_count: number; channels: any[]; homekit_bridge: string }>("/api/v1/live/alerts/channels"),
+  alertChannels: () =>
+    getJson<{ configured_count: number; channels: any[]; homekit_bridge: string }>(
+      "/api/v1/live/alerts/channels",
+    ),
   sendTestAlert: () => postJson<any>("/api/v1/live/alerts/test", { severity: "high" }),
   monitors: () => getJson<{ total: number; monitors: MonitoredAddress[] }>("/api/v1/monitors"),
   createMonitor: (payload: Record<string, unknown>) =>
@@ -184,6 +214,4 @@ export const api = {
   deleteMonitor: (id: number) => deleteJson<{ deleted: boolean }>(`/api/v1/monitors/${id}`),
   evaluateMonitor: (id: number, sendNotifications = false) =>
     postJson<any>(`/api/v1/monitors/${id}/evaluate?send_notifications=${sendNotifications}`, {}),
-  evaluateAllMonitors: (sendNotifications = false) =>
-    postJson<any>(`/api/v1/monitors/evaluate-all?send_notifications=${sendNotifications}`, {}),
 };

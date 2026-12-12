@@ -1,598 +1,496 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Compass, Layers, Wind } from "lucide-react";
-import { CalFireIncident, MonitoredAddress, SnapshotPoint, SpotFire, Station } from "@/lib/api";
+import {
+  ChevronDown,
+  ChevronsLeftRight,
+  Crosshair,
+  Layers,
+  Map,
+  Maximize,
+  Minus,
+  Plus,
+  Settings2,
+  Wind,
+  X,
+} from "lucide-react";
+import type { CalFireIncident, MonitoredAddress, SpotFire, Station } from "@/lib/api";
+import { clock, type Snapshot } from "@/lib/observatory";
+import { bounds, field, groups, isGrid, isHazard, liveOnly, metrics, type Metric } from "./map/fields";
+import { type FireLayer, fireFeatures, fit, levelFor, spotFeatures, style } from "./map/style";
+import { attachField, useExternalLayers, useField } from "./map/useWeatherLayers";
+import { useMarkers, usePin } from "./map/markers";
+import { WindField } from "./map/Wind";
+import { HazardInfo, Legend } from "./map/Legend";
+import "./map/map.css";
 
 export type BasemapId = "dark" | "satellite" | "terrain";
-export type HeatmapMetric = "temperature_c" | "vpd_kpa" | "humidity_pct" | "off";
-
+export type HeatmapMetric = Metric;
 interface ObservatoryMapProps {
   lat: number;
   lon: number;
   zoom?: number;
+  focusKey?: number;
+  autoFit?: boolean;
+  mode?: "simulation" | "live" | "replay";
+  imperial?: boolean;
   stations: Station[];
-  snapshotPoints: SnapshotPoint[];
-  heatmapMetric: HeatmapMetric;
-  windSpeedMs: number;
-  windDirDeg: number;
-  fireGeoJsonLayers: Array<{ id: string; data: any; fill: string; stroke: string; opacity: number }>;
+  snapshot?: Snapshot;
+  heatmapMetric: Metric;
+  onHeatmapChange?: (metric: Metric) => void;
+  comparison?: Snapshot;
+  compareLabels?: [string, string];
+  windSpeedMs: number | null;
+  windDirDeg: number | null;
+  fireGeoJsonLayers: FireLayer[];
   spotFires?: SpotFire[];
   calfireIncidents?: CalFireIncident[];
   monitoredAddresses?: MonitoredAddress[];
+  observed?: { geojson: GeoJSON.FeatureCollection; date: string | null; source: string } | null;
   onMapClick: (lat: number, lon: number) => void;
 }
-
-const CA_BOUNDS = { north: 42.1, south: 32.4, west: -124.6, east: -114.0 };
-
-function rampColor(t: number): [number, number, number] {
-  const c = Math.max(0, Math.min(1, t));
-  const stops: Array<[number, number, number]> = [
-    [37, 99, 235],
-    [16, 185, 129],
-    [234, 179, 8],
-    [249, 115, 22],
-    [220, 38, 38],
-  ];
-  const idx = c * (stops.length - 1);
-  const lo = Math.floor(idx);
-  const hi = Math.min(stops.length - 1, lo + 1);
-  const f = idx - lo;
-  return [
-    Math.round(stops[lo][0] + f * (stops[hi][0] - stops[lo][0])),
-    Math.round(stops[lo][1] + f * (stops[hi][1] - stops[lo][1])),
-    Math.round(stops[lo][2] + f * (stops[hi][2] - stops[lo][2])),
-  ];
-}
-
-function renderSmoothHeatmapDataUrl(
-  points: SnapshotPoint[],
-  metric: HeatmapMetric
-): string | null {
-  if (metric === "off" || points.length === 0) return null;
-
-  const w = 140;
-  const h = 150;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-
-  const img = ctx.createImageData(w, h);
-  const cfg = {
-    temperature_c: { min: 6, max: 42, inv: false },
-    vpd_kpa: { min: 0.3, max: 5.5, inv: false },
-    humidity_pct: { min: 10, max: 90, inv: true },
-  }[metric];
-
-  // Inverse-distance weighted smooth interpolation within California footprint
-  const radiusDegSq = 0.55 * 0.55;
-  for (let py = 0; py < h; py++) {
-    const lat = CA_BOUNDS.north - (py / (h - 1)) * (CA_BOUNDS.north - CA_BOUNDS.south);
-    for (let px = 0; px < w; px++) {
-      const lon = CA_BOUNDS.west + (px / (w - 1)) * (CA_BOUNDS.east - CA_BOUNDS.west);
-      let wSum = 0;
-      let vSum = 0;
-      let minD2 = 999;
-
-      for (let i = 0; i < points.length; i++) {
-        const pt = points[i];
-        const dLat = lat - pt.lat;
-        const dLon = lon - pt.lon;
-        const d2 = dLat * dLat + dLon * dLon;
-        if (d2 < minD2) minD2 = d2;
-        if (d2 < radiusDegSq) {
-          const wt = 1.0 / (d2 + 0.015);
-          wSum += wt;
-          vSum += wt * pt[metric];
-        }
-      }
-
-      const off = (py * w + px) * 4;
-      if (wSum > 0 && minD2 < 0.22) {
-        const val = vSum / wSum;
-        let t = (val - cfg.min) / (cfg.max - cfg.min);
-        if (cfg.inv) t = 1 - t;
-        const [r, g, b] = rampColor(t);
-        const edgeFade = Math.max(0, Math.min(1, (0.22 - minD2) / 0.12));
-        img.data[off] = r;
-        img.data[off + 1] = g;
-        img.data[off + 2] = b;
-        img.data[off + 3] = Math.round(135 * edgeFade);
-      } else {
-        img.data[off + 3] = 0;
-      }
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  return canvas.toDataURL("image/png");
-}
-
-function basemapStyle(basemap: BasemapId): maplibregl.StyleSpecification {
-  const tileUrl =
-    basemap === "satellite"
-      ? "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-      : basemap === "terrain"
-      ? "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}"
-      : "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-
-  return {
-    version: 8,
-    sources: {
-      base: {
-        type: "raster",
-        tiles: [tileUrl],
-        tileSize: 256,
-        attribution: basemap === "dark" ? "© OpenStreetMap contributors" : "Tiles © Esri",
-      },
-    },
-    layers: [
-      {
-        id: "base-layer",
-        type: "raster",
-        source: "base",
-        paint:
-          basemap === "dark"
-            ? {
-                "raster-brightness-max": 0.42,
-                "raster-saturation": -0.65,
-                "raster-contrast": 0.28,
-              }
-            : { "raster-brightness-max": 0.88 },
-      },
-    ],
-  };
-}
+const empty: never[] = [];
+const bases: BasemapId[] = ["dark", "satellite", "terrain"];
+const duration = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 570);
+const overview = (m: maplibregl.Map, ms: number) => {
+  const small = m.getContainer().clientWidth < 510;
+  m.fitBounds(bounds, {
+    duration: ms,
+    padding: { top: small ? 57 : 48, bottom: small ? 90 : 40, left: small ? 62 : 32, right: small ? 38 : 32 },
+  });
+};
 
 export function ObservatoryMap({
   lat,
   lon,
   zoom,
+  focusKey,
+  autoFit,
+  mode = "simulation",
+  imperial = false,
   stations,
-  snapshotPoints,
+  snapshot,
   heatmapMetric,
+  onHeatmapChange,
+  comparison,
+  compareLabels,
   windSpeedMs,
   windDirDeg,
   fireGeoJsonLayers,
-  spotFires = [],
-  calfireIncidents = [],
-  monitoredAddresses = [],
+  spotFires = empty,
+  calfireIncidents = empty,
+  monitoredAddresses = empty,
+  observed,
   onMapClick,
 }: ObservatoryMapProps) {
-  const mapContainerRef = useRef<HTMLDivElement>(null);
-  const windCanvasRef = useRef<HTMLCanvasElement>(null);
-  const mapRef = useRef<maplibregl.Map | null>(null);
-  const markerRef = useRef<maplibregl.Marker | null>(null);
-  const stationMarkersRef = useRef<maplibregl.Marker[]>([]);
-  const calfireMarkersRef = useRef<maplibregl.Marker[]>([]);
-  const monitorMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const container = useRef<HTMLDivElement>(null);
+  const fitted = useRef(false);
+  const previousMode = useRef(mode);
+  const [map, setMap] = useState<maplibregl.Map | null>(null);
+  const [webglError, setWebglError] = useState(false);
+  const [base, setBase] = useState<BasemapId>("dark");
+  const [open, setOpen] = useState(false);
+  const [opacity, setOpacity] = useState(60);
+  const [satellite, setSatellite] = useState(88);
+  const [split, setSplit] = useState(50);
+  const [wind, setWind] = useState(true);
+  const [still, setStill] = useState(duration() === 0);
+  const [pitch, setPitch] = useState(false);
+  const [showStations, setShowStations] = useState(true);
+  const [showSpread, setShowSpread] = useState(true);
+  const [failed, setFailed] = useState<Record<string, boolean>>({});
+  const callback = useRef(onMapClick);
+  callback.current = onMapClick;
+  const select = useCallback((lat: number, lon: number) => callback.current(lat, lon), []);
 
-  const [basemap, setBasemap] = useState<BasemapId>("dark");
-  const [pitch3D, setPitch3D] = useState(false);
-  const [showWind, setShowWind] = useState(true);
-  const [styleVersion, setStyleVersion] = useState(0);
+  const compare = mode === "simulation" && !!compareLabels;
+  const metric: Metric =
+    mode === "replay" || (mode !== "live" && liveOnly.includes(heatmapMetric)) ? "off" : heatmapMetric;
+  const swipe = compare && isGrid(metric);
+  const left = useMemo(
+    () => (mode === "replay" ? null : field(snapshot, metric, mode === "live")),
+    [snapshot, metric, mode],
+  );
+  const right = useMemo(() => (swipe ? field(comparison, metric, false) : null), [swipe, comparison, metric]);
+  const recorded = observed?.geojson;
+  const layers = showSpread ? fireGeoJsonLayers : empty;
+  const fire = useMemo(() => fireFeatures(layers, recorded), [layers, recorded]);
+  const levels = Array.from(new Set(layers.filter((l) => l.data?.geometry).map((l) => levelFor(l.id))));
+  if (recorded?.features.length) levels.push("recorded");
 
-  // Initialize MapLibre GL JS
   useEffect(() => {
-    if (!mapContainerRef.current) return;
-    const map = new maplibregl.Map({
-      container: mapContainerRef.current,
-      style: basemapStyle("dark"),
-      center: [-119.5, 36.8],
-      zoom: 5.4,
-      pitch: 0,
-      attributionControl: { compact: true },
-    });
-    map.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-left");
-
-    map.on("click", (e) => {
-      onMapClick(Number(e.lngLat.lat.toFixed(4)), Number(e.lngLat.lng.toFixed(4)));
-    });
-    map.on("load", () => setStyleVersion((v) => v + 1));
-
-    const el = document.createElement("div");
-    el.className = "h-4 w-4 rounded-full border-2 border-amber-300 bg-orange-500 shadow-md";
-    markerRef.current = new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map);
-
-    mapRef.current = map;
-    return () => {
-      map.remove();
-      mapRef.current = null;
-    };
-  }, []);
-
-  // Switch basemap cleanly
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    map.setStyle(basemapStyle(basemap));
-    map.once("style.load", () => setStyleVersion((v) => v + 1));
-  }, [basemap]);
-
-  // Toggle 3D pitch tilt
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    map.easeTo({ pitch: pitch3D ? 52 : 0, bearing: pitch3D ? -18 : 0, duration: 600 });
-  }, [pitch3D]);
-
-  // Move ignition marker & optional flyTo when zoom prop changes
-  useEffect(() => {
-    markerRef.current?.setLngLat([lon, lat]);
-    if (zoom && mapRef.current) {
-      mapRef.current.flyTo({ center: [lon, lat], zoom, duration: 850 });
-    }
-  }, [lat, lon, zoom]);
-
-  // Render NOAA station dots
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    stationMarkersRef.current.forEach((m) => m.remove());
-    stationMarkersRef.current = stations.map((st) => {
-      const el = document.createElement("div");
-      el.className =
-        "h-2.5 w-2.5 cursor-pointer rounded-full border border-sky-200 bg-sky-500/90 hover:scale-125 transition-transform";
-      el.title = `${st.station_id} — ${st.name}`;
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        onMapClick(st.latitude, st.longitude);
+    let m: maplibregl.Map;
+    try {
+      // Keep a single style. Remote tiles never gate vector overlays or scenario updates.
+      m = new maplibregl.Map({
+        container: container.current!,
+        style: style(),
+        center: [-119.4, 37],
+        zoom: 5,
+        minZoom: 3,
+        maxZoom: 17,
+        attributionControl: { compact: true },
+        renderWorldCopies: false,
       });
-      return new maplibregl.Marker({ element: el }).setLngLat([st.longitude, st.latitude]).addTo(map);
-    });
-  }, [stations]);
-
-  // Render smooth bilinear California canvas heatmap
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
-
-    if (map.getLayer("ca-heatmap-layer")) map.removeLayer("ca-heatmap-layer");
-    if (map.getSource("ca-heatmap-src")) map.removeSource("ca-heatmap-src");
-
-    const dataUrl = renderSmoothHeatmapDataUrl(snapshotPoints, heatmapMetric);
-    if (!dataUrl) return;
-
-    map.addSource("ca-heatmap-src", {
-      type: "image",
-      url: dataUrl,
-      coordinates: [
-        [CA_BOUNDS.west, CA_BOUNDS.north],
-        [CA_BOUNDS.east, CA_BOUNDS.north],
-        [CA_BOUNDS.east, CA_BOUNDS.south],
-        [CA_BOUNDS.west, CA_BOUNDS.south],
-      ],
-    });
-    map.addLayer({
-      id: "ca-heatmap-layer",
-      type: "raster",
-      source: "ca-heatmap-src",
-      paint: { "raster-opacity": 0.78, "raster-resampling": "linear" },
-    });
-  }, [snapshotPoints, heatmapMetric, styleVersion]);
-
-  // Render GeoJSON fire perimeters (Monte Carlo, 2D Isochrones, or Elliptical)
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
-
-    // Remove previous fire layers
-    const existing = map.getStyle().layers?.filter((l) => l.id.startsWith("fire-layer-")) || [];
-    for (const l of existing) {
-      if (map.getLayer(l.id)) map.removeLayer(l.id);
-    }
-    const sources = Object.keys(map.getStyle().sources || {}).filter((s) => s.startsWith("fire-src-"));
-    for (const s of sources) {
-      if (map.getSource(s)) map.removeSource(s);
-    }
-
-    for (const layer of fireGeoJsonLayers) {
-      if (!layer.data) continue;
-      const srcId = `fire-src-${layer.id}`;
-      map.addSource(srcId, { type: "geojson", data: layer.data });
-      map.addLayer({
-        id: `fire-layer-fill-${layer.id}`,
-        type: "fill",
-        source: srcId,
-        paint: { "fill-color": layer.fill, "fill-opacity": layer.opacity },
-      });
-      map.addLayer({
-        id: `fire-layer-line-${layer.id}`,
-        type: "line",
-        source: srcId,
-        paint: { "line-color": layer.stroke, "line-width": 2 },
-      });
-    }
-  }, [fireGeoJsonLayers, styleVersion]);
-
-  // Render 2D Albini (1979) downwind ember spotting trajectories & landing points
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
-
-    for (const id of ["spot-lines-layer", "spot-dots-layer"]) {
-      if (map.getLayer(id)) map.removeLayer(id);
-    }
-    for (const src of ["spot-lines-src", "spot-dots-src"]) {
-      if (map.getSource(src)) map.removeSource(src);
-    }
-
-    if (!spotFires.length) return;
-
-    const lineFeatures = spotFires.map((s) => ({
-      type: "Feature",
-      properties: { distance_m: s.distance_m, arrival_hours: s.arrival_hours },
-      geometry: {
-        type: "LineString",
-        coordinates: [
-          [s.src_lon, s.src_lat],
-          [s.lon, s.lat],
-        ],
-      },
-    }));
-
-    const pointFeatures = spotFires.map((s) => ({
-      type: "Feature",
-      properties: { distance_m: s.distance_m, arrival_hours: s.arrival_hours },
-      geometry: { type: "Point", coordinates: [s.lon, s.lat] },
-    }));
-
-    map.addSource("spot-lines-src", {
-      type: "geojson",
-      data: { type: "FeatureCollection", features: lineFeatures } as any,
-    });
-    map.addSource("spot-dots-src", {
-      type: "geojson",
-      data: { type: "FeatureCollection", features: pointFeatures } as any,
-    });
-
-    map.addLayer({
-      id: "spot-lines-layer",
-      type: "line",
-      source: "spot-lines-src",
-      paint: {
-        "line-color": "#fbbf24",
-        "line-width": 1.5,
-        "line-dasharray": [2, 2],
-        "line-opacity": 0.85,
-      },
-    });
-    map.addLayer({
-      id: "spot-dots-layer",
-      type: "circle",
-      source: "spot-dots-src",
-      paint: {
-        "circle-radius": 4,
-        "circle-color": "#f59e0b",
-        "circle-stroke-color": "#fef3c7",
-        "circle-stroke-width": 1.5,
-      },
-    });
-  }, [spotFires, styleVersion]);
-
-  // Render live CAL FIRE active wildfire incident markers
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    calfireMarkersRef.current.forEach((m) => m.remove());
-    calfireMarkersRef.current = calfireIncidents.map((inc) => {
-      const el = document.createElement("div");
-      el.className =
-        "h-3 w-3 cursor-pointer rounded-full border-2 border-red-200 bg-red-600 shadow-sm hover:scale-125 transition-transform";
-      el.title = `CAL FIRE: ${inc.name} (${inc.county}) — ${inc.acres.toLocaleString()} ac (${inc.percent_contained}% contained)`;
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        onMapClick(inc.latitude, inc.longitude);
-      });
-      return new maplibregl.Marker({ element: el })
-        .setLngLat([inc.longitude, inc.latitude])
-        .addTo(map);
-    });
-  }, [calfireIncidents]);
-
-  // Render Monitored Addresses + Wildfire Alert Radius Circles
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-
-    monitorMarkersRef.current.forEach((m) => m.remove());
-    const active = monitoredAddresses.filter((m) => m.enabled);
-    monitorMarkersRef.current = active.map((m) => {
-      const el = document.createElement("div");
-      el.className =
-        "h-3.5 w-3.5 cursor-pointer rounded-full border-2 border-emerald-200 bg-emerald-500 shadow-md hover:scale-125 transition-transform";
-      el.title = `${m.label}: ${m.address} (Wildfire alert: ${m.wildfire_radius_miles} mi · Smoke: ${m.smoke_radius_miles} mi)`;
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        onMapClick(m.latitude, m.longitude);
-      });
-      return new maplibregl.Marker({ element: el })
-        .setLngLat([m.longitude, m.latitude])
-        .addTo(map);
-    });
-
-    if (!map.isStyleLoaded()) return;
-    for (const id of ["monitor-rings-fill", "monitor-rings-line"]) {
-      if (map.getLayer(id)) map.removeLayer(id);
-    }
-    if (map.getSource("monitor-rings-src")) map.removeSource("monitor-rings-src");
-    if (!active.length) return;
-
-    const ringFeatures = active.map((m) => {
-      const km = m.wildfire_radius_miles * 1.60934;
-      const dLat = km / 111.32;
-      const dLon = km / (111.32 * Math.max(Math.cos((m.latitude * Math.PI) / 180), 0.1));
-      const pts: Array<[number, number]> = [];
-      for (let i = 0; i <= 48; i++) {
-        const theta = (i / 48) * 2 * Math.PI;
-        pts.push([m.longitude + dLon * Math.cos(theta), m.latitude + dLat * Math.sin(theta)]);
-      }
-      return {
-        type: "Feature",
-        properties: { label: m.label, radius_miles: m.wildfire_radius_miles },
-        geometry: { type: "Polygon", coordinates: [pts] },
-      };
-    });
-
-    map.addSource("monitor-rings-src", {
-      type: "geojson",
-      data: { type: "FeatureCollection", features: ringFeatures } as any,
-    });
-    map.addLayer({
-      id: "monitor-rings-fill",
-      type: "fill",
-      source: "monitor-rings-src",
-      paint: { "fill-color": "#10b981", "fill-opacity": 0.08 },
-    });
-    map.addLayer({
-      id: "monitor-rings-line",
-      type: "line",
-      source: "monitor-rings-src",
-      paint: {
-        "line-color": "#34d399",
-        "line-width": 1.6,
-        "line-dasharray": [3, 2],
-        "line-opacity": 0.85,
-      },
-    });
-  }, [monitoredAddresses, styleVersion]);
-
-  // Animated Wind Particle Streamlines Canvas Overlay
-  useEffect(() => {
-    const canvas = windCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    if (!showWind) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    } catch {
+      setWebglError(true);
       return;
     }
-
-    let animId = 0;
-    const resize = () => {
-      canvas.width = canvas.clientWidth;
-      canvas.height = canvas.clientHeight;
-    };
-    resize();
-
-    // Wind blows FROM windDirDeg -> particles travel TOWARD (windDirDeg + 180)
-    const bearingRad = (((windDirDeg + 180) % 360) * Math.PI) / 180;
-    const speedPx = Math.max(0.7, Math.min(4.2, windSpeedMs * 0.16));
-    const vx = Math.sin(bearingRad) * speedPx;
-    const vy = -Math.cos(bearingRad) * speedPx;
-
-    const particles = Array.from({ length: 85 }, () => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      age: Math.floor(Math.random() * 65),
-      maxAge: 50 + Math.floor(Math.random() * 45),
-    }));
-
-    const tick = () => {
-      ctx.globalCompositeOperation = "destination-in";
-      ctx.fillStyle = "rgba(0,0,0,0.88)";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.globalCompositeOperation = "source-over";
-
-      ctx.strokeStyle = windSpeedMs >= 12 ? "rgba(251, 146, 60, 0.58)" : "rgba(56, 189, 248, 0.45)";
-      ctx.lineWidth = windSpeedMs >= 12 ? 1.5 : 1.1;
-
-      for (const p of particles) {
-        const nx = p.x + vx;
-        const ny = p.y + vy;
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(nx, ny);
-        ctx.stroke();
-
-        p.x = nx;
-        p.y = ny;
-        p.age++;
-        if (p.age > p.maxAge || p.x < 0 || p.x > canvas.width || p.y < 0 || p.y > canvas.height) {
-          p.x = Math.random() * canvas.width;
-          p.y = Math.random() * canvas.height;
-          p.age = 0;
-        }
+    overview(m, 0);
+    m.on("style.load", () => {
+      attachField(m);
+      setMap(m);
+    });
+    m.on("click", ({ lngLat }) => {
+      setOpen(false);
+      select(+lngLat.lat.toFixed(4), +lngLat.lng.toFixed(4));
+    });
+    const tileStatus = (id: string, fail: boolean) => {
+      if (["dark", "satellite", "terrain", "radar", "labels"].includes(id)) {
+        setFailed((prev) => (!!prev[id] === fail ? prev : { ...prev, [id]: fail }));
       }
-      animId = requestAnimationFrame(tick);
     };
-
-    animId = requestAnimationFrame(tick);
-    window.addEventListener("resize", resize);
+    m.on("error", (e) => {
+      const id = (e as { sourceId?: string }).sourceId;
+      if (id) tileStatus(id, true);
+      else console.warn("Map renderer", e.error);
+    });
+    m.on("sourcedata", (e) => {
+      if (e.tile?.state === "loaded") tileStatus(e.sourceId, false);
+    });
+    m.on("pitchend", () => setPitch(m.getPitch() > 10));
+    const prefers = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const mediaChange = () => setStill(prefers.matches);
+    prefers.addEventListener("change", mediaChange);
+    const observer = new ResizeObserver(() => m.resize());
+    observer.observe(container.current!);
     return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener("resize", resize);
+      observer.disconnect();
+      prefers.removeEventListener("change", mediaChange);
+      m.remove();
     };
-  }, [showWind, windSpeedMs, windDirDeg]);
+  }, [select]);
 
-  const legendMeta = {
-    temperature_c: { title: "Statewide Temp (°C)", min: "6°C", mid: "24°C", max: "42°C" },
-    vpd_kpa: { title: "Vapor Pressure Deficit", min: "0.3", mid: "2.9", max: "5.5 kPa" },
-    humidity_pct: { title: "Relative Humidity", min: "90%", mid: "50%", max: "10% Dry" },
-    off: null,
-  }[heatmapMetric];
+  useField(map, left, right, split, swipe);
+  const issue = useExternalLayers(map, metric);
+  useMarkers(
+    map,
+    showStations ? stations : empty,
+    calfireIncidents,
+    monitoredAddresses,
+    failed.labels || failed[base],
+    imperial,
+    select,
+  );
+  usePin(map, lon, lat, wind && !left?.hasWind, windDirDeg, windSpeedMs, imperial);
 
+  useEffect(() => {
+    if (!map) return;
+    for (const key of ["satellite", "terrain"])
+      map.setLayoutProperty(key, "visibility", base === key ? "visible" : "none");
+    map.setLayoutProperty("labels", "visibility", base === "terrain" ? "none" : "visible");
+    map.setPaintProperty("satellite", "raster-opacity", satellite / 100);
+  }, [map, base, satellite]);
+  useEffect(() => {
+    if (!map) return;
+    map.setPaintProperty("drought", "fill-opacity", opacity / 100);
+    // Preserve local road and fire detail while retaining the statewide color range.
+    map.setPaintProperty("weather", "raster-opacity", [
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      6,
+      opacity / 100,
+      10,
+      opacity / 285,
+    ]);
+    map.setPaintProperty("radar", "raster-opacity", opacity / 100);
+  }, [map, opacity]);
+  useEffect(() => {
+    map?.getSource<maplibregl.GeoJSONSource>("fire")?.setData(fire);
+  }, [map, fire]);
+  useEffect(() => {
+    map?.getSource<maplibregl.GeoJSONSource>("spots")?.setData(spotFeatures(showSpread ? spotFires : empty));
+  }, [map, spotFires, showSpread]);
+  useEffect(() => {
+    if (!map) return;
+    fitted.current = false;
+    if (mode !== previousMode.current && !zoom) {
+      overview(map, duration());
+    } else if (zoom || !map.getBounds().contains([lon, lat])) {
+      map.easeTo({ center: [lon, lat], zoom: zoom ?? map.getZoom(), duration: duration() });
+    }
+    previousMode.current = mode;
+  }, [lat, lon, zoom, map, focusKey, mode]);
+  // Frame the selected ignition once. Scrubbing and layer changes preserve the user's camera.
+  useEffect(() => {
+    if (!map || !autoFit || fitted.current || !fire.features.length) return;
+    fit(map, fire, [lon, lat], duration());
+    fitted.current = true;
+  }, [map, autoFit, fire, lon, lat, focusKey, mode]);
+
+  const activeGrid = !left?.image && right?.image ? comparison : snapshot;
+  const pointWind = !left?.hasWind && windDirDeg != null && windSpeedMs != null;
+  const observedTitle = [observed?.source, observed?.date && "Contained " + observed.date]
+    .filter(Boolean)
+    .join(" · ");
+  if (webglError)
+    return (
+      <div className="wx-error" role="alert">
+        <Map />
+        Map requires WebGL 2. Enable hardware acceleration or use another browser. The point analysis remains
+        available.
+      </div>
+    );
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-lg border border-border bg-slate-950">
-      <div ref={mapContainerRef} className="h-full w-full" />
-      <canvas
-        ref={windCanvasRef}
-        className="pointer-events-none absolute inset-0 h-full w-full z-10"
-      />
-
-      {/* Floating Map Controls (Basemap, 3D Tilt, Wind Streamlines) */}
-      <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5 rounded-lg border border-border bg-card/90 p-1 backdrop-blur-md">
-        {(["dark", "satellite", "terrain"] as BasemapId[]).map((id) => (
+    <section
+      className="wx-map"
+      aria-label="California weather and fire map"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setOpen(false);
+      }}
+    >
+      <div ref={container} className="wx-world" />
+      {map && wind && left?.hasWind && (
+        <WindField map={map} left={left} right={right} split={swipe ? split : 100} still={still} />
+      )}
+      <div className="wx-top">
+        <div className="wx-glass wx-tools">
+          {mode !== "replay" && (
+            <label>
+              <Layers size={15} />
+              <select
+                aria-label="Map layer"
+                value={metric}
+                onChange={(e) => onHeatmapChange?.(e.target.value as Metric)}
+              >
+                {Object.entries(groups(mode === "live")).map(([group, keys]) => (
+                  <optgroup key={group} label={group}>
+                    {keys.map((k) => (
+                      <option value={k} key={k}>
+                        {metrics[k]}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+                <option value="off">{metrics.off}</option>
+              </select>
+              <ChevronDown size={14} />
+            </label>
+          )}
           <button
-            key={id}
-            onClick={() => setBasemap(id)}
-            className={`rounded px-2 py-1 text-[11px] font-medium capitalize transition-colors ${
-              basemap === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-            }`}
+            title="Map settings"
+            aria-label="Map settings"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
           >
-            {id}
+            <Settings2 size={16} />
+            {mode === "replay" && "Layers"}
           </button>
-        ))}
-        <div className="h-4 w-px bg-border mx-0.5" />
+        </div>
+        <div className="wx-glass wx-view">
+          <button
+            aria-label="Show California"
+            title="Show California"
+            onClick={() => map && overview(map, duration())}
+          >
+            <Maximize size={15} />
+            <span>Statewide</span>
+          </button>
+          <button
+            aria-label="Center selected location"
+            title="Center selected location"
+            onClick={() => map?.easeTo({ center: [lon, lat], zoom: 11, duration: duration() })}
+          >
+            <Crosshair size={15} />
+            <span>Local</span>
+          </button>
+          {fire.features.length > 0 && (
+            <button
+              onClick={() => map && fit(map, fire, [lon, lat], duration())}
+              title="Fit fire perimeter"
+              aria-label="Fit fire perimeter"
+            >
+              Fit fire
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="wx-side wx-glass">
         <button
-          onClick={() => setPitch3D((v) => !v)}
-          className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium ${
-            pitch3D ? "bg-sky-500/20 text-sky-300" : "text-muted-foreground hover:text-foreground"
-          }`}
-          title="Toggle 3D Camera Tilt"
+          aria-label="Zoom in"
+          title="Zoom in"
+          onClick={() => map?.zoomIn({ duration: duration() / 2 })}
         >
-          <Compass className="h-3 w-3" /> 3D
+          <Plus size={17} />
         </button>
         <button
-          onClick={() => setShowWind((v) => !v)}
-          className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium ${
-            showWind ? "bg-sky-500/20 text-sky-300" : "text-muted-foreground hover:text-foreground"
-          }`}
-          title="Toggle Animated Wind Streamlines"
+          aria-label="Zoom out"
+          title="Zoom out"
+          onClick={() => map?.zoomOut({ duration: duration() / 2 })}
         >
-          <Wind className="h-3 w-3" /> Wind
+          <Minus size={17} />
+        </button>
+        <button
+          aria-label="Tilt map"
+          title="Tilt map"
+          aria-pressed={pitch}
+          onClick={() =>
+            map?.easeTo({ pitch: pitch ? 0 : 46, bearing: pitch ? 0 : -16, duration: duration() })
+          }
+        >
+          3D
+        </button>
+        <button
+          aria-label="Show wind"
+          title={pointWind ? "Point wind direction" : "Wind field"}
+          aria-pressed={wind}
+          onClick={() => setWind(!wind)}
+        >
+          <Wind size={17} />
         </button>
       </div>
-
-      {/* Floating Legend */}
-      {legendMeta && (
-        <div className="pointer-events-none absolute bottom-4 left-3 z-20 rounded-lg border border-border bg-card/90 px-3 py-2 text-[11px] backdrop-blur-md">
-          <div className="flex items-center gap-1.5 font-medium text-foreground">
-            <Layers className="h-3 w-3 text-sky-400" /> {legendMeta.title}
+      {open && (
+        <aside className="wx-panel wx-glass" aria-label="Map settings">
+          <div>
+            <b>Map settings</b>
+            <button title="Close" aria-label="Close map settings" onClick={() => setOpen(false)}>
+              <X size={16} />
+            </button>
           </div>
-          <div
-            className="my-1.5 h-2 w-40 rounded"
-            style={{ background: "linear-gradient(90deg,#2563eb,#10b981,#eab308,#f97316,#dc2626)" }}
-          />
-          <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
-            <span>{legendMeta.min}</span>
-            <span>{legendMeta.mid}</span>
-            <span>{legendMeta.max}</span>
+          {isHazard(metric) && (
+            <HazardInfo
+              metric={metric}
+              imperial={imperial}
+              snapshot={snapshot}
+              comparison={comparison}
+              labels={compareLabels}
+            />
+          )}
+          <div className="wx-bases">
+            {bases.map((b) => (
+              <button key={b} aria-pressed={base === b} onClick={() => setBase(b)}>
+                {b}
+              </button>
+            ))}
           </div>
-        </div>
+          {base === "satellite" && (
+            <label>
+              Satellite opacity · {satellite}%
+              <input type="range" value={satellite} onChange={(e) => setSatellite(+e.target.value)} />
+            </label>
+          )}
+          {metric !== "off" && (
+            <label>
+              Overlay opacity · {opacity}%
+              <input type="range" value={opacity} onChange={(e) => setOpacity(+e.target.value)} />
+            </label>
+          )}
+          <label>
+            <input
+              type="checkbox"
+              checked={showStations}
+              onChange={(e) => setShowStations(e.target.checked)}
+            />{" "}
+            Weather stations
+          </label>
+          <label>
+            <input type="checkbox" checked={wind} onChange={(e) => setWind(e.target.checked)} />{" "}
+            {pointWind ? "Point wind direction" : "Wind field"}
+          </label>
+          {!!fireGeoJsonLayers.length && (
+            <label>
+              <input type="checkbox" checked={showSpread} onChange={(e) => setShowSpread(e.target.checked)} />{" "}
+              Modeled spread
+            </label>
+          )}
+          {observed && <small>Final perimeter · {observedTitle}</small>}
+          {metric === "drought" && (
+            <small>
+              U.S. Drought Monitor via Esri · D0 abnormally dry, D1 moderate, D2 severe, D3 extreme, D4
+              exceptional
+            </small>
+          )}
+          {metric === "radar" && (
+            <small>
+              Iowa Environmental Mesonet · NEXRAD reflectivity, checked every 5 minutes. Independent of the
+              forecast timeline.
+            </small>
+          )}
+          {isGrid(metric) && activeGrid?.timestamp && (
+            <small>
+              {activeGrid.source} · {clock(activeGrid.timestamp, true)} PT · Interpolated statewide grid
+            </small>
+          )}
+          <small>Census county outlines · 2010</small>
+        </aside>
       )}
-    </div>
+      {swipe && (
+        <>
+          <div className="wx-labels">
+            <span>
+              {compareLabels[0]}
+              {!left?.image ? " · no grid" : ""}
+            </span>
+            <span>
+              {compareLabels[1]}
+              {!right?.image ? " · no grid" : ""}
+            </span>
+          </div>
+          <div className="wx-divider" style={{ left: split + "%" }}>
+            <button
+              type="button"
+              role="slider"
+              aria-label="Scenario divider"
+              aria-valuemin={5}
+              aria-valuemax={95}
+              aria-valuenow={split}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={(e) => {
+                if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                const box = container.current!.getBoundingClientRect();
+                setSplit(Math.min(95, Math.max(5, Math.round((100 * (e.clientX - box.left)) / box.width))));
+              }}
+              onKeyDown={(e) => {
+                const next: Record<string, number> = {
+                  ArrowRight: split + 1,
+                  ArrowUp: split + 1,
+                  ArrowLeft: split - 1,
+                  ArrowDown: split - 1,
+                  Home: 5,
+                  End: 95,
+                };
+                if (e.key in next) {
+                  e.preventDefault();
+                  setSplit(Math.min(95, Math.max(5, next[e.key])));
+                }
+              }}
+            >
+              <ChevronsLeftRight size={19} />
+            </button>
+          </div>
+        </>
+      )}
+      <Legend
+        metric={metric}
+        imperial={imperial}
+        unavailable={!left?.image && !right?.image}
+        settingsOpen={open}
+        toggleSettings={() => setOpen(!open)}
+        radarFailed={failed.radar}
+        drought={issue}
+        source={activeGrid?.source}
+        time={activeGrid?.timestamp}
+        fire={levels}
+        hours={layers.filter((l) => l.id.startsWith("2d-iso-")).map((l) => Number(l.id.slice(7)))}
+        observation={observedTitle}
+        noContours={!!layers.length && !layers.some((l) => l.data?.geometry)}
+      />
+      {(failed[base] || (pointWind && wind)) && (
+        <div className="wx-status">{failed[base] ? "Base tiles unavailable" : "Point wind"}</div>
+      )}
+    </section>
   );
 }

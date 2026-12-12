@@ -1,5 +1,7 @@
 # Proxmox k3s Deployment Guide
 
+**Required before application deployment.** [Provision the database and Grafana credentials](../k8s/README.md) on your cluster, including when upgrading. On a new K3s host the installer checks for this Secret after creating the namespace.
+
 This directory contains configurations and scripts for deploying the California Climate Model on k3s within a Proxmox environment.
 
 ## Prerequisites

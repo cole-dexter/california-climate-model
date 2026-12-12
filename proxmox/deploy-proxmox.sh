@@ -3,6 +3,7 @@
 # Deployment script for California Climate Model on Proxmox k3s
 
 set -e
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
 # Colors for output
 RED='\033[0;31m'
@@ -28,6 +29,11 @@ print_header() {
     echo -e "${BLUE}[STEP]${NC} $1"
 }
 
+# The local installers use the root-only K3s kubeconfig.
+if [[ "${CCM_LOCAL_K3S:-0}" == 1 ]]; then
+    kubectl() { sudo k3s kubectl "$@"; }
+fi
+
 # Check if kubectl is available
 if ! command -v kubectl &> /dev/null; then
     print_error "kubectl is not installed or not in PATH"
@@ -51,9 +57,16 @@ echo ""
 print_header "Creating namespace..."
 kubectl apply -f ../k8s/namespace.yaml
 
-# Create secrets
-print_header "Creating secrets..."
-kubectl apply -f ../k8s/secrets.yaml
+# Validate externally managed credentials before changing any workloads.
+source ../k8s/check-secrets.sh
+if ! require_climate_secrets; then
+    if [[ "${CCM_LOCAL_K3S:-0}" == 1 && -t 0 ]]; then
+        read -r -p "Provision the Secret in another terminal, then press Enter to retry. " _
+        require_climate_secrets
+    else
+        exit 1
+    fi
+fi
 
 # Deploy Longhorn storage
 print_header "Deploying Longhorn distributed storage..."
@@ -168,7 +181,7 @@ else
 fi
 
 if [ "$GRAFANA_IP" != "pending" ] && [ -n "$GRAFANA_IP" ]; then
-    echo "  Grafana: http://$GRAFANA_IP:3000 (admin/admin)"
+    echo "  Grafana: http://$GRAFANA_IP:3000"
 else
     echo "  Grafana: kubectl port-forward svc/grafana-service 3000:3000 -n climate-model"
 fi

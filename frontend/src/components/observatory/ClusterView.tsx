@@ -1,17 +1,31 @@
 import { useEffect, useState } from "react";
-import {
-  Bell,
-  CheckCircle2,
-  Cpu,
-  MapPin,
-  Plus,
-  Radio,
-  RefreshCw,
-  ShieldAlert,
-  Trash2,
-} from "lucide-react";
+import { Bell, CheckCircle2, Cpu, MapPin, Plus, Radio, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
 import { api, MonitoredAddress } from "@/lib/api";
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui/primitives";
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Select } from "@/components/ui/primitives";
+
+const riskOptions = ["low", "moderate", "high", "very_high", "extreme"].map((tier) => (
+  <option key={tier} value={tier}>
+    {tier.replace("_", " ")}
+  </option>
+));
+const feedNames = {
+  weather: "Open-Meteo weather",
+  air_quality: "Open-Meteo AQI",
+  nws: "NWS",
+  calfire: "CAL FIRE",
+  nifc: "NIFC",
+};
+
+function formatTime(iso: string) {
+  return new Date(iso).toLocaleString("en-US", {
+    timeZone: "America/Los_Angeles",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+}
 
 interface ClusterViewProps {
   onMonitorsChanged?: (monitors: MonitoredAddress[]) => void;
@@ -28,25 +42,25 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
   const [evalResults, setEvalResults] = useState<Record<number, any>>({});
   const [testMsg, setTestMsg] = useState<string>("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   // New monitored address form (defaults match incident-specific recommendations)
   const [label, setLabel] = useState("");
   const [address, setAddress] = useState("");
   const [wfRadius, setWfRadius] = useState(25);
-  const [rfRadius, setRfRadius] = useState(35);
-  const [smokeRadius, setSmokeRadius] = useState(50);
-  const [hfRadius, setHfRadius] = useState(30);
+  const [minRisk, setMinRisk] = useState("very_high");
   const [aqiThresh, setAqiThresh] = useState(100);
   const [formErr, setFormErr] = useState("");
   const [saving, setSaving] = useState(false);
 
   async function refresh() {
     setLoading(true);
+    setError("");
     try {
       const [mi, al, wf, ah, mons, ch] = await Promise.all([
         api.modelInfo(),
-        api.liveAlerts(),
-        api.liveWildfires(),
+        api.liveAlerts().catch(() => ({ status: "unavailable" })),
+        api.liveWildfires().catch(() => ({ status: "unavailable" })),
         api.alertHistory(),
         api.monitors(),
         api.alertChannels().catch(() => ({ channels: [] })),
@@ -59,6 +73,10 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
       const list = mons.monitors || [];
       setMonitors(list);
       onMonitorsChanged?.(list);
+    } catch {
+      setAlerts({ status: "unavailable" });
+      setWildfires({ status: "unavailable" });
+      setError("Refresh failed. Saved locations and history may be out of date.");
     } finally {
       setLoading(false);
     }
@@ -88,9 +106,7 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
         label: label.trim(),
         address: address.trim(),
         wildfire_radius_miles: wfRadius,
-        red_flag_radius_miles: rfRadius,
-        smoke_radius_miles: smokeRadius,
-        heat_flood_radius_miles: hfRadius,
+        min_fire_risk: minRisk,
         aqi_threshold: aqiThresh,
       });
       setLabel("");
@@ -103,9 +119,15 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
     }
   }
 
-  async function handleUpdateRadius(m: MonitoredAddress, field: string, value: number) {
-    await api.updateMonitor(m.id, { [field]: value });
-    await refresh();
+  async function handleUpdate(m: MonitoredAddress, field: keyof MonitoredAddress, value: number | string) {
+    if (m[field] === value) return;
+    try {
+      await api.updateMonitor(m.id, { [field]: value });
+      setEvalResults((prev) => ({ ...prev, [m.id]: null }));
+      await refresh();
+    } catch {
+      setError("Could not save the threshold. Check its range and try again.");
+    }
   }
 
   async function handleToggleEnabled(m: MonitoredAddress) {
@@ -119,11 +141,18 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
   }
 
   async function handleEvaluate(id: number, sendNotifications = false) {
-    const res = await api.evaluateMonitor(id, sendNotifications);
-    setEvalResults((prev) => ({ ...prev, [id]: res }));
-    if (sendNotifications) {
-      const ah = await api.alertHistory();
-      setAlertHist(ah.alerts || []);
+    setEvalResults((prev) => ({ ...prev, [id]: { status: "checking" } }));
+    try {
+      const res = await api.evaluateMonitor(id, sendNotifications);
+      setEvalResults((prev) => ({ ...prev, [id]: res }));
+      if (sendNotifications) {
+        api
+          .alertHistory()
+          .then((ah) => setAlertHist(ah.alerts || []))
+          .catch(() => setError("Could not refresh notification history."));
+      }
+    } catch {
+      setEvalResults((prev) => ({ ...prev, [id]: { status: "unavailable" } }));
     }
   }
 
@@ -131,14 +160,13 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">
-            Monitored Alert Addresses, Homelab Cluster &amp; Live Feeds
-          </h2>
+          <h2 className="text-sm font-semibold text-foreground">Location alerts and data feeds</h2>
           <p className="text-xs text-muted-foreground">
-            Monitor custom California addresses with incident-aware radii (Wildfire 25 mi · Red Flag 35 mi · Smoke 50 mi · Heat/Flood 30 mi) via zero-key geocoding &amp; webhooks.
+            Check nearby wildfires, modeled fire danger, air quality and official NWS alerts for a California
+            location.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={handleTestWebhook}>
             <Bell className="h-3.5 w-3.5" /> Send Test Webhook
           </Button>
@@ -148,6 +176,11 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
         </div>
       </div>
 
+      {error && (
+        <p role="alert" className="text-sm text-amber-300">
+          {error}
+        </p>
+      )}
       {testMsg && (
         <div className="rounded-md border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-xs text-sky-200">
           {testMsg}
@@ -156,7 +189,7 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
 
       {/* Notification Channels & Smart-Home Integrations */}
       <Card>
-        <CardHeader>
+        <CardHeader className="flex-wrap gap-2">
           <CardTitle className="flex items-center gap-1.5">
             <Bell className="h-3.5 w-3.5 text-sky-400" />
             Notification Channels &amp; Smart-Home Integrations
@@ -173,41 +206,48 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
                   : "border-border/70 bg-background/50 text-muted-foreground"
               }`}
             >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  ch.configured ? "bg-emerald-400" : "bg-slate-600"
-                }`}
-              />
+              <span className={`h-2 w-2 rounded-full ${ch.configured ? "bg-emerald-400" : "bg-slate-600"}`} />
               <span className="font-medium">{ch.name}</span>
-              <span className="font-mono text-[10px]">
-                {ch.configured ? "Active" : "Not set"}
-              </span>
+              <span className="font-mono text-xs">{ch.configured ? "Active" : "Not set"}</span>
             </div>
           ))}
           <div className="flex items-center gap-2 rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-xs text-sky-200">
             <span className="h-2 w-2 rounded-full bg-sky-400" />
             <span className="font-medium">Apple HomeKit (Homebridge Plugin)</span>
-            <span className="font-mono text-[10px]">Ready</span>
+            <span className="font-mono text-xs">Optional</span>
           </div>
         </CardContent>
       </Card>
 
       {/* Monitored Addresses & Alert Ranges Card */}
       <Card>
-        <CardHeader>
+        <CardHeader className="flex-wrap gap-2">
           <CardTitle className="flex items-center gap-1.5">
             <MapPin className="h-3.5 w-3.5 text-emerald-400" />
             Monitored Alert Addresses ({monitors.length})
           </CardTitle>
-          <Badge variant="secondary">Zero-Key OpenStreetMap Nominatim Geocoding</Badge>
+          <span className="text-xs text-muted-foreground">
+            Addresses are sent to OpenStreetMap for geocoding.
+          </span>
         </CardHeader>
         <CardContent className="space-y-4">
-          <form onSubmit={handleAddMonitor} className="grid grid-cols-1 gap-3 rounded-md border border-border/70 bg-background/60 p-3 md:grid-cols-12">
+          <p className="text-xs text-muted-foreground">
+            The radius applies to wildfire reports. NWS warnings, AQI and modeled fire danger are checked at
+            the address.
+          </p>
+          <form
+            onSubmit={handleAddMonitor}
+            className="grid grid-cols-1 gap-3 rounded-md border border-border/70 bg-background/60 p-3 md:grid-cols-12"
+          >
             <div className="md:col-span-3">
-              <label className="block text-[10px] font-semibold uppercase text-muted-foreground mb-1">
+              <label
+                htmlFor="monitor-label"
+                className="block text-xs font-semibold uppercase text-muted-foreground mb-1"
+              >
                 Location Label
               </label>
               <input
+                id="monitor-label"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder="Home, Tahoe Cabin..."
@@ -215,10 +255,14 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
               />
             </div>
             <div className="md:col-span-5">
-              <label className="block text-[10px] font-semibold uppercase text-muted-foreground mb-1">
+              <label
+                htmlFor="monitor-address"
+                className="block text-xs font-semibold uppercase text-muted-foreground mb-1"
+              >
                 California Street Address, City, or ZIP
               </label>
               <input
+                id="monitor-address"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="e.g. Malibu, CA or 123 Main St, Paradise, CA"
@@ -232,13 +276,17 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
             </div>
 
             {/* Incident-Specific Alert Radius Preferences */}
-            <div className="md:col-span-12 grid grid-cols-2 gap-3 pt-1 sm:grid-cols-5">
+            <div className="md:col-span-12 grid grid-cols-1 gap-4 pt-1 sm:grid-cols-3">
               <div>
-                <label className="flex justify-between text-[10px] text-muted-foreground">
+                <label
+                  htmlFor="monitor-wfRadius"
+                  className="flex justify-between text-xs text-muted-foreground"
+                >
                   <span>Wildfire Range</span>
                   <span className="font-mono text-orange-300">{wfRadius} mi</span>
                 </label>
                 <input
+                  id="monitor-wfRadius"
                   type="range"
                   min={1}
                   max={100}
@@ -247,54 +295,22 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
                   className="w-full accent-orange-400"
                 />
               </div>
+              <label className="flex flex-col gap-2 text-xs text-muted-foreground">
+                Minimum modeled fire danger
+                <Select value={minRisk} onChange={(e) => setMinRisk(e.target.value)}>
+                  {riskOptions}
+                </Select>
+              </label>
               <div>
-                <label className="flex justify-between text-[10px] text-muted-foreground">
-                  <span>Red Flag Range</span>
-                  <span className="font-mono text-red-300">{rfRadius} mi</span>
-                </label>
-                <input
-                  type="range"
-                  min={5}
-                  max={120}
-                  value={rfRadius}
-                  onChange={(e) => setRfRadius(Number(e.target.value))}
-                  className="w-full accent-red-400"
-                />
-              </div>
-              <div>
-                <label className="flex justify-between text-[10px] text-muted-foreground">
-                  <span>Smoke Plume</span>
-                  <span className="font-mono text-sky-300">{smokeRadius} mi</span>
-                </label>
-                <input
-                  type="range"
-                  min={5}
-                  max={150}
-                  value={smokeRadius}
-                  onChange={(e) => setSmokeRadius(Number(e.target.value))}
-                  className="w-full accent-sky-400"
-                />
-              </div>
-              <div>
-                <label className="flex justify-between text-[10px] text-muted-foreground">
-                  <span>Heat / Flood</span>
-                  <span className="font-mono text-emerald-300">{hfRadius} mi</span>
-                </label>
-                <input
-                  type="range"
-                  min={5}
-                  max={100}
-                  value={hfRadius}
-                  onChange={(e) => setHfRadius(Number(e.target.value))}
-                  className="w-full accent-emerald-400"
-                />
-              </div>
-              <div>
-                <label className="flex justify-between text-[10px] text-muted-foreground">
+                <label
+                  htmlFor="monitor-aqiThresh"
+                  className="flex justify-between text-xs text-muted-foreground"
+                >
                   <span>US AQI Trigger</span>
                   <span className="font-mono text-amber-300">≥ {aqiThresh}</span>
                 </label>
                 <input
+                  id="monitor-aqiThresh"
                   type="range"
                   min={50}
                   max={250}
@@ -306,15 +322,14 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
               </div>
             </div>
 
-            {formErr && (
-              <div className="md:col-span-12 text-xs text-red-400">{formErr}</div>
-            )}
+            {formErr && <div className="md:col-span-12 text-xs text-red-400">{formErr}</div>}
           </form>
 
           {/* Saved Monitored Addresses List */}
           {monitors.length === 0 ? (
             <div className="rounded-md border border-dashed border-border py-5 text-center text-xs text-muted-foreground">
-              No monitored addresses configured yet. Add an address above to display its alert radius on the map and trigger proximity notifications.
+              No monitored addresses configured yet. Add an address above to display its alert radius on the
+              map and trigger proximity notifications.
             </div>
           ) : (
             <div className="space-y-2">
@@ -327,7 +342,7 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-semibold text-foreground">{m.label}</span>
                           <Badge variant={m.enabled ? "default" : "secondary"}>
                             {m.enabled ? "Active" : "Paused"}
@@ -335,15 +350,31 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
                           {ev && (
                             <Badge variant={ev.status === "alert" ? "destructive" : "secondary"}>
                               {ev.status === "alert" ? (
-                                <span className="flex items-center gap-1"><ShieldAlert className="h-3 w-3" /> {ev.triggered_count} Alert(s)</span>
+                                <span className="flex items-center gap-1">
+                                  <ShieldAlert className="h-3 w-3" /> {ev.triggered_count} Alert(s)
+                                </span>
+                              ) : ev.status === "clear" && ev.coverage_complete ? (
+                                <span className="flex items-center gap-1">
+                                  <CheckCircle2 className="h-3 w-3 text-emerald-400" /> No alerts at last
+                                  check
+                                </span>
                               ) : (
-                                <span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-400" /> Clear</span>
+                                <span className="text-amber-300">
+                                  {ev.status === "checking"
+                                    ? "Checking"
+                                    : ev.status === "partial"
+                                      ? "Partial coverage"
+                                      : "Data unavailable"}
+                                </span>
                               )}
                             </Badge>
                           )}
                         </div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {m.address} <span className="font-mono">({m.latitude.toFixed(4)}, {m.longitude.toFixed(4)})</span>
+                        <div className="text-xs text-muted-foreground">
+                          {m.address}{" "}
+                          <span className="font-mono">
+                            ({m.latitude.toFixed(4)}, {m.longitude.toFixed(4)})
+                          </span>
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -352,23 +383,42 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
                             View on Map
                           </Button>
                         )}
-                        <Button size="sm" variant="secondary" onClick={() => handleEvaluate(m.id, false)}>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={ev?.status === "checking"}
+                          onClick={() => handleEvaluate(m.id, false)}
+                        >
                           Check Threats
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => handleEvaluate(m.id, true)}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={ev?.status === "checking"}
+                          onClick={() => handleEvaluate(m.id, true)}
+                        >
                           Check &amp; Notify
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => handleToggleEnabled(m)}>
                           {m.enabled ? "Pause" : "Resume"}
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => handleDeleteMonitor(m.id)} title="Delete address">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleDeleteMonitor(m.id)}
+                          title="Delete address"
+                          aria-label={`Delete ${m.label}`}
+                        >
                           <Trash2 className="h-3.5 w-3.5 text-red-400" />
                         </Button>
                       </div>
                     </div>
 
                     {/* Inline editable ranges */}
-                    <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] text-muted-foreground">
+                    <fieldset
+                      disabled={ev?.status === "checking"}
+                      className="flex flex-wrap items-center gap-4 font-mono text-xs text-muted-foreground"
+                    >
                       <label className="flex items-center gap-1.5">
                         Wildfire:
                         <input
@@ -376,34 +426,19 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
                           min={1}
                           max={200}
                           defaultValue={m.wildfire_radius_miles}
-                          onBlur={(e) => handleUpdateRadius(m, "wildfire_radius_miles", Number(e.target.value))}
+                          onBlur={(e) => handleUpdate(m, "wildfire_radius_miles", Number(e.target.value))}
                           className="w-14 rounded border border-border bg-card px-1.5 py-0.5 text-orange-300"
                         />
                         mi
                       </label>
                       <label className="flex items-center gap-1.5">
-                        Red Flag:
-                        <input
-                          type="number"
-                          min={5}
-                          max={200}
-                          defaultValue={m.red_flag_radius_miles}
-                          onBlur={(e) => handleUpdateRadius(m, "red_flag_radius_miles", Number(e.target.value))}
-                          className="w-14 rounded border border-border bg-card px-1.5 py-0.5 text-red-300"
-                        />
-                        mi
-                      </label>
-                      <label className="flex items-center gap-1.5">
-                        Smoke:
-                        <input
-                          type="number"
-                          min={5}
-                          max={250}
-                          defaultValue={m.smoke_radius_miles}
-                          onBlur={(e) => handleUpdateRadius(m, "smoke_radius_miles", Number(e.target.value))}
-                          className="w-14 rounded border border-border bg-card px-1.5 py-0.5 text-sky-300"
-                        />
-                        mi
+                        Minimum danger
+                        <Select
+                          value={m.min_fire_risk}
+                          onChange={(e) => handleUpdate(m, "min_fire_risk", e.target.value)}
+                        >
+                          {riskOptions}
+                        </Select>
                       </label>
                       <label className="flex items-center gap-1.5">
                         AQI ≥
@@ -412,20 +447,92 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
                           min={25}
                           max={350}
                           defaultValue={m.aqi_threshold}
-                          onBlur={(e) => handleUpdateRadius(m, "aqi_threshold", Number(e.target.value))}
+                          onBlur={(e) => handleUpdate(m, "aqi_threshold", Number(e.target.value))}
                           className="w-14 rounded border border-border bg-card px-1.5 py-0.5 text-amber-300"
                         />
                       </label>
-                    </div>
+                    </fieldset>
 
                     {ev && (
-                      <div className="rounded bg-card/80 px-2.5 py-1.5 text-[11px] text-muted-foreground space-y-1">
-                        <div className="font-mono">
-                          Live Weather: <b className="text-foreground">{ev.current_weather?.temperature}°C</b> · RH <b className="text-foreground">{ev.current_weather?.humidity}%</b> · FWI <b className="text-orange-300">{ev.current_weather?.fwi}</b> · US AQI <b className="text-foreground">{ev.air_quality?.us_aqi}</b> ({ev.air_quality?.category}) · Fires in range: <b className="text-red-300">{ev.nearby_wildfires?.length ?? 0}</b>
-                        </div>
-                        {ev.triggered_alerts?.map((al: any, idx: number) => (
-                          <div key={idx} className="text-amber-300">• {al.message}</div>
-                        ))}
+                      <div
+                        role="status"
+                        className="space-y-2 rounded bg-card/80 p-3 text-xs text-muted-foreground"
+                      >
+                        {ev.status === "checking" ? (
+                          <div>Checking feeds…</div>
+                        ) : (
+                          <>
+                            <div>
+                              {ev.evaluated_at
+                                ? `Last check ${formatTime(ev.evaluated_at)}`
+                                : "Check failed. Try again."}
+                            </div>
+                            {ev.triggered_alerts?.map((al: any, idx: number) => (
+                              <div key={idx} className="text-amber-300">
+                                {al.message}{" "}
+                                {al.url && (
+                                  <a href={al.url} className="underline">
+                                    NWS bulletin
+                                  </a>
+                                )}
+                              </div>
+                            ))}
+                            {ev.feeds && (
+                              <>
+                                <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-foreground">
+                                  <span>
+                                    Temp{" "}
+                                    {ev.current_weather?.temperature != null
+                                      ? `${ev.current_weather.temperature}°C`
+                                      : "—"}
+                                  </span>
+                                  <span>
+                                    RH{" "}
+                                    {ev.current_weather?.humidity != null
+                                      ? `${ev.current_weather.humidity}%`
+                                      : "—"}
+                                  </span>
+                                  <span>FWI {ev.current_weather?.fwi ?? "—"}</span>
+                                  <span>
+                                    US AQI {ev.air_quality?.us_aqi ?? "—"} {ev.air_quality?.category}
+                                  </span>
+                                  <span>
+                                    Fires in range{" "}
+                                    {ev.nearby_wildfires?.length ||
+                                      (ev.feeds.calfire?.status === "live" && ev.feeds.nifc?.status === "live"
+                                        ? 0
+                                        : "—")}
+                                  </span>
+                                </div>
+                                <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                                  {Object.entries(feedNames).map(([key, name]) => {
+                                    const feed = ev.feeds[key];
+                                    const time = feed?.observed_at ?? feed?.fetched_at;
+                                    return (
+                                      <li
+                                        key={key}
+                                        className={feed?.status === "live" ? "" : "text-amber-300"}
+                                      >
+                                        {name} ·{" "}
+                                        {feed?.status === "live"
+                                          ? feed.observed_at
+                                            ? "valid"
+                                            : "checked"
+                                          : "unavailable"}
+                                        {time && <time dateTime={time}> {formatTime(time)}</time>}
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                                {!ev.coverage_complete && (
+                                  <p className="text-amber-300">
+                                    Some feeds are unavailable. This check cannot rule out other hazards.
+                                  </p>
+                                )}
+                              </>
+                            )}
+                          </>
+                        )}
                       </div>
                     )}
                   </div>
@@ -438,20 +545,26 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-1.5"><Cpu className="h-3.5 w-3.5" /> ML Fire Ensemble</CardTitle>
-            <Badge variant="default">Active</Badge>
+          <CardHeader className="flex-wrap gap-2">
+            <CardTitle className="flex items-center gap-1.5">
+              <Cpu className="h-3.5 w-3.5" /> ML Fire Ensemble
+            </CardTitle>
+            <Badge variant="secondary">{modelInfo ? "Synthetic data" : "Unavailable"}</Badge>
           </CardHeader>
           <CardContent className="space-y-2 text-xs">
-            <div className="text-muted-foreground">{modelInfo?.ensemble || "Loading..."}</div>
+            <div className="text-muted-foreground">
+              {modelInfo?.ensemble || (loading ? "Loading…" : "Model details unavailable")}
+            </div>
             {modelInfo?.validation_metrics && (
               <div className="grid grid-cols-2 gap-2 pt-1 font-mono">
                 <div className="rounded bg-background/70 p-2">
-                  <div className="text-[10px] text-muted-foreground">Held-Out R²</div>
-                  <div className="text-base font-bold text-emerald-400">{modelInfo.validation_metrics.r2}</div>
+                  <div className="text-xs text-muted-foreground">Synthetic R²</div>
+                  <div className="text-base font-bold text-emerald-400">
+                    {modelInfo.validation_metrics.r2}
+                  </div>
                 </div>
                 <div className="rounded bg-background/70 p-2">
-                  <div className="text-[10px] text-muted-foreground">RMSE</div>
+                  <div className="text-xs text-muted-foreground">RMSE</div>
                   <div className="text-base font-bold text-sky-300">{modelInfo.validation_metrics.rmse}</div>
                 </div>
               </div>
@@ -460,49 +573,69 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-1.5"><Radio className="h-3.5 w-3.5" /> Live NWS Alerts (CA)</CardTitle>
+          <CardHeader className="flex-wrap gap-2">
+            <CardTitle className="flex items-center gap-1.5">
+              <Radio className="h-3.5 w-3.5" /> NWS alerts (CA)
+            </CardTitle>
             <Badge variant={alerts?.red_flag_warnings > 0 ? "destructive" : "secondary"}>
               {alerts?.status || "loading"}
             </Badge>
           </CardHeader>
           <CardContent className="space-y-1.5 text-xs">
+            {alerts?.fetched_at && (
+              <div className="text-muted-foreground">Checked {formatTime(alerts.fetched_at)}</div>
+            )}
             <div className="font-mono">
               Total Active: <b>{alerts?.total_alerts ?? "—"}</b> • Red Flag:{" "}
               <b className="text-red-400">{alerts?.red_flag_warnings ?? "—"}</b>
             </div>
-            <ul className="max-h-36 space-y-1 overflow-y-auto text-[11px] text-muted-foreground">
+            <ul className="max-h-36 space-y-1 overflow-y-auto text-xs text-muted-foreground">
               {(alerts?.alerts || []).slice(0, 6).map((a: any, i: number) => (
-                <li key={i} className="truncate">• [{a.severity}] {a.event} — {a.area_desc}</li>
+                <li key={i}>
+                  <a href={a.url} className="text-sky-300 underline">
+                    {a.event}
+                  </a>{" "}
+                  · {a.area_desc} · until {formatTime(a.expires)}
+                </li>
               ))}
             </ul>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Live NIFC Active CA Wildfires</CardTitle>
+          <CardHeader className="flex-wrap gap-2">
+            <CardTitle>NIFC wildfires (CA)</CardTitle>
             <Badge variant="secondary">{wildfires?.status || "loading"}</Badge>
           </CardHeader>
           <CardContent className="space-y-1.5 text-xs">
-            <div className="font-mono">Active Incidents: <b>{wildfires?.active_incidents ?? "—"}</b></div>
-            <ul className="max-h-36 space-y-1 overflow-y-auto text-[11px] text-muted-foreground">
+            {wildfires?.fetched_at && (
+              <div className="text-muted-foreground">Checked {formatTime(wildfires.fetched_at)}</div>
+            )}
+            <div className="font-mono">
+              Active Incidents: <b>{wildfires?.active_incidents ?? "—"}</b>
+            </div>
+            <ul className="max-h-36 space-y-1 overflow-y-auto text-xs text-muted-foreground">
               {(wildfires?.incidents || []).slice(0, 6).map((f: any, i: number) => (
-                <li key={i}>• <b>{f.name}</b> ({f.county || "CA"}) — {f.acres} ac</li>
+                <li key={i}>
+                  • <b>{f.name}</b> ({f.county || "CA"}) —{" "}
+                  {f.acres != null ? `${f.acres} ac` : "Area unknown"}
+                </li>
               ))}
-              {wildfires && wildfires.active_incidents === 0 && <li>No active WFIGS incidents reported.</li>}
+              {wildfires?.status === "live" && wildfires.active_incidents === 0 && (
+                <li>No active WFIGS incidents reported.</li>
+              )}
             </ul>
           </CardContent>
         </Card>
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex-wrap gap-2">
           <CardTitle>Persisted Homelab Alert Audit Log ({alertHist.length})</CardTitle>
         </CardHeader>
         <CardContent className="p-0 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-secondary/40 text-[10px] uppercase text-muted-foreground">
+            <thead className="border-b border-border bg-secondary/40 text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="px-3.5 py-2">Time</th>
                 <th className="px-3 py-2">Target</th>
@@ -515,16 +648,24 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
             <tbody className="divide-y divide-border/50">
               {alertHist.slice(0, 15).map((a) => (
                 <tr key={a.id}>
-                  <td className="px-3.5 py-2 font-mono text-muted-foreground">{a.created_at.slice(0, 19).replace("T", " ")}</td>
+                  <td className="px-3.5 py-2 font-mono text-muted-foreground">
+                    {a.created_at.slice(0, 19).replace("T", " ")}
+                  </td>
                   <td className="px-3 py-2 font-mono font-semibold">{a.station_id}</td>
                   <td className="px-3 py-2">{a.alert_type}</td>
-                  <td className="px-3 py-2"><Badge>{a.severity}</Badge></td>
+                  <td className="px-3 py-2">
+                    <Badge>{a.severity}</Badge>
+                  </td>
                   <td className="px-3 py-2 font-mono text-muted-foreground">{a.channel || "—"}</td>
                   <td className="px-3 py-2 text-muted-foreground truncate max-w-md">{a.message}</td>
                 </tr>
               ))}
               {alertHist.length === 0 && (
-                <tr><td colSpan={6} className="px-3.5 py-6 text-center text-muted-foreground">No alert events recorded yet.</td></tr>
+                <tr>
+                  <td colSpan={6} className="px-3.5 py-6 text-center text-muted-foreground">
+                    No alert events recorded yet.
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>

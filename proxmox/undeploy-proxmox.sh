@@ -76,11 +76,7 @@ kubectl delete -f networking/metallb.yaml --ignore-not-found=true
 print_status "Deleting Longhorn storage..."
 kubectl delete -f storage/longhorn.yaml --ignore-not-found=true
 
-# Delete secrets
-print_status "Deleting secrets..."
-kubectl delete -f ../k8s/secrets.yaml --ignore-not-found=true
-
-# Delete namespace (this will delete any remaining resources)
+# Deleting the namespace also removes externally provisioned Secrets.
 print_status "Deleting namespace..."
 kubectl delete -f ../k8s/namespace.yaml --ignore-not-found=true
 

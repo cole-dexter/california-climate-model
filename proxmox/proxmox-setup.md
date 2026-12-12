@@ -1,5 +1,7 @@
 # Proxmox k3s Setup Guide
 
+**Required before application deployment.** [Provision the database and Grafana credentials](../k8s/README.md) on your cluster, including when upgrading. On a new K3s host the installer checks for this Secret after creating the namespace.
+
 This guide will help you set up a k3s cluster on Proxmox for deploying the California Climate Model.
 
 ## Prerequisites
@@ -69,16 +71,16 @@ This guide will help you set up a k3s cluster on Proxmox for deploying the Calif
 1. **On Master Node**:
    ```bash
    # Install k3s server
-   curl -sfL https://get.k3s.io | sh -s - --write-kubeconfig-mode 644
+   curl -sfL https://get.k3s.io | sh -s - --write-kubeconfig-mode 600
    
-   # Get node token
-   sudo cat /var/lib/rancher/k3s/server/node-token
+   # Securely provision /var/lib/rancher/k3s/server/node-token on each worker
+   # as /etc/rancher/k3s/join-token (root-owned, mode 0600).
    ```
 
 2. **On Worker Nodes**:
    ```bash
    # Install k3s agent
-   curl -sfL https://get.k3s.io | K3S_URL=https://192.168.100.10:6443 K3S_TOKEN=<node-token> sh -
+   curl -sfL https://get.k3s.io | K3S_URL=https://192.168.100.10:6443 K3S_TOKEN_FILE=/etc/rancher/k3s/join-token sh -
    ```
 
 3. **Verify Installation**:
@@ -132,10 +134,10 @@ This guide will help you set up a k3s cluster on Proxmox for deploying the Calif
 2. **Install k3s** (same as VM method):
    ```bash
    # Master node
-   curl -sfL https://get.k3s.io | sh -s - --write-kubeconfig-mode 644
+   curl -sfL https://get.k3s.io | sh -s - --write-kubeconfig-mode 600
    
    # Worker nodes
-   curl -sfL https://get.k3s.io | K3S_URL=https://<master-ip>:6443 K3S_TOKEN=<token> sh -
+   curl -sfL https://get.k3s.io | K3S_URL=https://<master-ip>:6443 K3S_TOKEN_FILE=/etc/rancher/k3s/join-token sh -
    ```
 
 ## Option 3: k3s on Proxmox with Terraform
@@ -165,8 +167,8 @@ terraform {
 provider "proxmox" {
   pm_api_url      = "https://your-proxmox-ip:8006/api2/json"
   pm_user         = "root@pam"
-  pm_password     = "your-password"
-  pm_tls_insecure = true
+  # Supply PM_PASS through your credential manager.
+  pm_tls_insecure = false
 }
 
 resource "proxmox_vm_qemu" "k3s-master" {
@@ -192,7 +194,6 @@ resource "proxmox_vm_qemu" "k3s-master" {
   os_type = "cloud-init"
   
   ciuser     = "ubuntu"
-  cipassword = "your-password"
   
   sshkeys = "your-ssh-public-key"
 }
@@ -221,7 +222,6 @@ resource "proxmox_vm_qemu" "k3s-workers" {
   os_type = "cloud-init"
   
   ciuser     = "ubuntu"
-  cipassword = "your-password"
   
   sshkeys = "your-ssh-public-key"
 }
@@ -240,13 +240,7 @@ terraform apply
 
 ### Step 1: Configure kubectl
 
-```bash
-# Copy kubeconfig to local machine
-scp ubuntu@<master-ip>:/etc/rancher/k3s/k3s.yaml ~/.kube/config
-
-# Update server address
-sed -i 's/127.0.0.1/<master-ip>/g' ~/.kube/config
-```
+Use `sudo k3s kubectl` on the server or a securely provisioned, least-privilege kubeconfig on your workstation. Keep kubeconfig files private (mode 0600).
 
 ### Step 2: Verify Cluster
 
@@ -321,7 +315,7 @@ curl http://localhost:9100/metrics
 ### Grafana Dashboards
 
 1. Access Grafana: `http://<grafana-ip>:3000`
-2. Login with admin/admin
+2. Use the Grafana administrator credentials stored in your secret manager.
 3. Import dashboards for:
    - Kubernetes cluster monitoring
    - Application metrics
@@ -394,7 +388,7 @@ curl -sfL https://get.k3s.io | sh -s - \
   --disable traefik \
   --disable servicelb \
   --disable local-storage \
-  --write-kubeconfig-mode 644
+  --write-kubeconfig-mode 600
 ```
 
 ### Resource Optimization

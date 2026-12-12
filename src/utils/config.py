@@ -4,7 +4,7 @@ Configuration management for the California Climate Model.
 
 from pathlib import Path
 from typing import Dict, List, Optional
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +26,7 @@ class ClimateModelConfig(BaseSettings):
 
     # Database Configuration (supports PostgreSQL in Docker/k8s or SQLite locally)
     database_url: str = Field(default="sqlite:///./california_climate.db")
+    postgres_password: Optional[SecretStr] = Field(default=None, exclude=True)
 
     # Redis & Celery Configuration
     redis_url: str = Field(default="redis://localhost:6379/0")

@@ -1,0 +1,333 @@
+.bt-tabs {
+  width: fit-content;
+  max-width: 100%;
+}
+.bt-tabs button,
+.bt-link,
+.bt-key,
+.bt-key span,
+.bt-size-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.bt-tabs button {
+  min-height: 38px;
+  justify-content: center;
+}
+.bt-link {
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 550;
+  padding: 5px 0;
+}
+.bt-link:hover {
+  text-decoration: underline;
+}
+.bt-growth,
+.bt-study,
+.bt-size-layout {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.bt-growth > div {
+  padding: 14px;
+  background: #102431;
+  border: 1px solid #253e4d;
+  border-radius: 9px;
+}
+.bt-growth p {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.bt-source-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 13px;
+  color: var(--soft);
+}
+.bt-source-row strong {
+  color: var(--teal);
+  font-size: 15px;
+  white-space: nowrap;
+  font-weight: 580;
+}
+.bt-growth small {
+  color: var(--hint);
+  font-size: 12px;
+}
+.bt-study {
+  grid-template-columns: minmax(336px, 1fr) minmax(364px, 1.24fr) minmax(300px, 0.9fr);
+}
+.bt-size-layout {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bt-sample {
+  margin: 16px 0;
+}
+.bt-sample button {
+  flex: 1;
+  min-height: 34px;
+  padding: 0 5px;
+}
+.bt-compare {
+  width: 100%;
+  font-size: 13px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bt-compare :is(th, td) {
+  padding: 9px 0 9px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.bt-compare th {
+  font-weight: 500;
+  color: var(--soft);
+}
+.bt-compare th:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.bt-compare td {
+  font-weight: 550;
+  white-space: nowrap;
+}
+.bt-compare thead th {
+  font-size: 12px;
+  color: var(--hint);
+}
+.bt-compare i {
+  margin-right: 6px;
+}
+.bt-key {
+  font-size: 12px;
+  gap: 16px;
+  margin: 13px 0;
+  color: var(--soft);
+}
+.hz .bt-station {
+  background: var(--teal);
+  border-radius: 50%;
+  height: 10px;
+  width: 10px;
+}
+.hz .bt-forecast {
+  background: #ffb973;
+  transform: rotate(45deg);
+  border-radius: 1px;
+  width: 9px;
+  height: 9px;
+}
+.bt-report h3 {
+  margin-top: 16px;
+}
+.bt-big {
+  font-size: clamp(29px, 2.6vw, 40px);
+  letter-spacing: -0.04em;
+  font-weight: 610;
+  color: var(--teal);
+  margin: 6px 0;
+}
+.bt-reading {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+.bt-reading strong {
+  font-weight: 580;
+}
+.bt-reading .hz-note {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.bt-list {
+  max-height: 326px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #435c6d transparent;
+}
+.bt-row {
+  display: grid;
+  grid-template-columns: minmax(88px, 34%) minmax(0, 1fr);
+  width: 100%;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 14px 6px 8px;
+  text-align: left;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.bt-row small {
+  display: block;
+  font-size: 11px;
+  color: var(--hint);
+  margin-top: 1px;
+}
+.bt-list button:hover {
+  background: #1c3342;
+}
+.bt-list button[aria-pressed="true"] {
+  background: #14383c;
+  color: var(--teal);
+  box-shadow: inset 3px 0 var(--teal);
+}
+.shell .bt-list button:focus-visible {
+  outline-offset: -2px;
+}
+.bt-axis {
+  font-size: 11px;
+  color: var(--hint);
+  border-top: 0;
+}
+.bt-axis > span:last-child {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+}
+.bt-axis b {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--soft);
+}
+.bt-track {
+  display: block;
+  position: relative;
+  height: 36px;
+  background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
+}
+.bt-track::before,
+.bt-band {
+  position: absolute;
+  inset: 0;
+}
+.bt-track::before {
+  content: "";
+  left: 50%;
+  border-left: 1px dashed #8ab4bc;
+}
+.bt-band {
+  background: #4cdfc924;
+  border-radius: 3px;
+}
+.bt-track i {
+  position: absolute;
+  margin-left: -5px;
+  box-shadow: 0 0 0 1px #0f202c;
+}
+.bt-track .bt-station {
+  top: 6px;
+}
+.bt-track .bt-forecast {
+  bottom: 6px;
+}
+.bt-unscored {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+  font-size: 12px;
+  color: var(--hint);
+}
+.bt-size-toggle {
+  font-size: 14px;
+  cursor: pointer;
+  padding: 5px 0;
+}
+.bt-size-toggle input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--teal);
+}
+.bt-frequencies {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  font-size: 13px;
+  color: var(--soft);
+  margin: 20px 0;
+}
+.bt-frequencies strong {
+  display: block;
+  font-weight: 580;
+  color: var(--teal);
+  font-size: 23px;
+  margin: 4px 0;
+}
+.bt-frequencies > div > div {
+  background: var(--line);
+  border-radius: 3px;
+}
+.bt-frequencies span {
+  display: block;
+  height: 7px;
+  background: var(--teal);
+  border-radius: 3px;
+}
+.bt-frequencies > div:last-child strong {
+  color: #ffb973;
+}
+.bt-frequencies > div:last-child span {
+  background: #ffb973;
+}
+.bt-size-layout .hz-inputs label {
+  min-width: 0;
+}
+@media (max-width: 1110px) {
+  .bt-study {
+    grid-template-columns: 1.1fr 1fr;
+  }
+  .bt-study > section:first-child {
+    grid-column: 1/-1;
+  }
+  .bt-study .bt-sample {
+    max-width: 440px;
+  }
+}
+@media (max-width: 800px) {
+  .bt-growth,
+  .bt-study,
+  .bt-size-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .bt-tabs.switcher {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .bt-tabs.switcher button {
+    grid-column: span 2;
+    min-height: 38px;
+    padding: 0 2px;
+  }
+  .bt-tabs.switcher button:nth-last-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .bt-list {
+    max-height: 196px;
+  }
+  .bt-growth > div {
+    padding: 11px;
+  }
+}
+@media (max-width: 510px) {
+  .bt-tabs.switcher button {
+    font-size: 12px;
+  }
+  .bt-tabs svg {
+    display: none;
+  }
+  .bt-compare {
+    font-size: 12px;
+  }
+  .bt-compare td {
+    white-space: normal;
+  }
+}

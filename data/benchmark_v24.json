@@ -1,0 +1,166 @@
+{
+  "version": "d289284db7c50239246fe4a8967168bc9745d92b",
+  "input_sha256": "a00a802f293d03a496aa8bfc68ccb7c56e35a67daec1d2d56ce3955f0d356246",
+  "cases": {
+    "palisades_fire_2025": {
+      "predicted_acres": 18548.8,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "eaton_fire_2025": {
+      "predicted_acres": 15684.8,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "camp_fire_2018": {
+      "predicted_acres": 76871.5,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "woolsey_fire_2018": {
+      "predicted_acres": 41278.5,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "tubbs_fire_2017": {
+      "predicted_acres": 45464.2,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "thomas_fire_2017": {
+      "predicted_acres": 39082.4,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "cedar_fire_2003": {
+      "predicted_acres": 102951.5,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "witch_creek_2007": {
+      "predicted_acres": 114832.1,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "glass_fire_2020": {
+      "predicted_acres": 97262.3,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "park_fire_2024": {
+      "predicted_acres": 129569.0,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "valley_fire_2015": {
+      "predicted_acres": 34992.9,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "mendocino_complex_2018": {
+      "predicted_acres": 57217.1,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": false
+    },
+    "dixie_fire_2021": {
+      "predicted_acres": 48862.9,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": false
+    },
+    "creek_fire_2020": {
+      "predicted_acres": 59863.8,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "caldor_fire_2021": {
+      "predicted_acres": 94188.2,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "rim_fire_2013": {
+      "predicted_acres": 58954.1,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "mckinney_fire_2022": {
+      "predicted_acres": 96237.5,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "carr_fire_2018": {
+      "predicted_acres": 69945.9,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "czu_complex_2020": {
+      "predicted_acres": 29339.6,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": false
+    },
+    "mosquito_fire_2022": {
+      "predicted_acres": 45245.5,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": false
+    },
+    "line_fire_2024": {
+      "predicted_acres": 30241.4,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": false
+    },
+    "corral_grass_fire_2024": {
+      "predicted_acres": 22441.7,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "coastal_marine_brush_control": {
+      "predicted_acres": 1100.0,
+      "predicted_risk_level": "very_high",
+      "predicted_red_flag": false
+    },
+    "prescribed_burn_control": {
+      "predicted_acres": 21.9,
+      "predicted_risk_level": "moderate",
+      "predicted_red_flag": false
+    },
+    "north_complex_bear_2020": {
+      "predicted_acres": 334244.9,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "august_complex_doe_2020": {
+      "predicted_acres": 163584.6,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "lnu_complex_2020": {
+      "predicted_acres": 178672.8,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "scu_complex_2020": {
+      "predicted_acres": 177686.8,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "bobcat_fire_2020": {
+      "predicted_acres": 45562.2,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": false
+    },
+    "nuns_fire_2017": {
+      "predicted_acres": 82862.1,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    },
+    "airport_fire_2024": {
+      "predicted_acres": 35435.7,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": false
+    },
+    "bridge_fire_2024": {
+      "predicted_acres": 64278.2,
+      "predicted_risk_level": "extreme",
+      "predicted_red_flag": true
+    }
+  }
+}

@@ -126,3 +126,22 @@ class MonitoredAddress(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class DiscoveryForecast(Base):
+    """First forecast for a Pacific station-day, paired once with delayed WFIGS reports."""
+
+    __tablename__ = "discovery_forecasts"
+
+    station_id: Mapped[str] = mapped_column(String(4), primary_key=True)
+    target_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    issued_utc: Mapped[datetime] = mapped_column(DateTime)
+    model_version: Mapped[str] = mapped_column(String(64))
+    model_sha256: Mapped[str] = mapped_column(String(64))
+    network_sha256: Mapped[str] = mapped_column(String(64))
+    inputs_json: Mapped[str] = mapped_column(Text)
+    probability: Mapped[float] = mapped_column(Float)
+    baseline_probability: Mapped[float] = mapped_column(Float)
+    reports: Mapped[Optional[int]] = mapped_column(Integer)
+    verified_utc: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    outcome_sha256: Mapped[Optional[str]] = mapped_column(String(64))

@@ -24,6 +24,7 @@ from ..climate.models import (
     GeographicPoint,
     AtmosphericConditions,
     FireRiskFactors,
+    FireWeatherIndices,
     FireRiskLevel,
     FireRiskAssessment,
     ClimateSimulation,
@@ -37,6 +38,18 @@ from .fire_indices import (
 )
 from ..utils.config import config
 from ..utils.logging import ClimateModelLogger
+
+
+@dataclass(frozen=True)
+class RiskInput:
+    """Inputs to one independent assessment, including any precomputed indices."""
+
+    point: GeographicPoint
+    conditions: AtmosphericConditions
+    days_since_rain: int
+    seasonal_precipitation: float
+    assessment_time: datetime
+    fire_indices: Optional[FireWeatherIndices] = None
 
 
 @dataclass
@@ -196,6 +209,8 @@ class FireRiskEngine:
         self.gb_model.fit(X_train_s, y_train)
 
         preds = 0.5 * self.rf_model.predict(X_test_s) + 0.5 * self.gb_model.predict(X_test_s)
+        # Interactive forecasts score individual rows. Avoid starting a thread pool for each hour.
+        self.rf_model.n_jobs = 1
         self.ml_metrics = {
             "r2": round(float(r2_score(y_test, preds)), 4),
             "rmse": round(float(math.sqrt(mean_squared_error(y_test, preds))), 4),
@@ -205,23 +220,24 @@ class FireRiskEngine:
 
     def predict_ml_risk(self, factors: FireRiskFactors) -> float:
         """Predict fire risk score (0-1) using the physics-informed ML ensemble."""
+        return self._predict_ml_batch([factors])[0]
+
+    def _predict_ml_batch(self, samples: List[FireRiskFactors]) -> List[float]:
+        """Transform the feature matrix once and dispatch each fitted estimator once."""
+        if not samples:
+            return []
         if self.rf_model is None or self.gb_model is None:
-            return factors.calculate_risk_score()
-        x = np.array([[
-            factors.temperature,
-            factors.humidity,
-            factors.wind_speed,
-            factors.precipitation,
-            factors.fuel_moisture,
-            factors.vegetation_density,
-            factors.slope_angle,
-            factors.aspect,
-            factors.elevation,
-            factors.drought_index,
-        ]])
-        x_s = self.scaler.transform(x)
-        pred = 0.5 * float(self.rf_model.predict(x_s)[0]) + 0.5 * float(self.gb_model.predict(x_s)[0])
-        return float(max(0.0, min(1.0, pred)))
+            return [f.calculate_risk_score() for f in samples]
+        features = np.array([
+            [
+                f.temperature, f.humidity, f.wind_speed, f.precipitation, f.fuel_moisture,
+                f.vegetation_density, f.slope_angle, f.aspect, f.elevation, f.drought_index,
+            ]
+            for f in samples
+        ])
+        scaled = self.scaler.transform(features)
+        scores = 0.5 * self.rf_model.predict(scaled) + 0.5 * self.gb_model.predict(scaled)
+        return np.clip(scores, 0.0, 1.0).tolist()
 
     def determine_vegetation_type(self, point: GeographicPoint) -> str:
         """Determine California vegetation type for a given geographic point."""
@@ -317,13 +333,31 @@ class FireRiskEngine:
         days_since_rain: int = 14,
         seasonal_precipitation: float = 150.0,
         assessment_time: Optional[datetime] = None,
+        fire_indices: Optional[FireWeatherIndices] = None,
     ) -> FireRiskAssessment:
         """
         Perform a comprehensive wildfire risk assessment combining physical fire
         weather indices (FWI, Fosberg FFWI, HDW, Red Flag), terrain/fuel factors,
         and the physics-informed ML ensemble.
         """
-        now = assessment_time or datetime.now()
+        request = RiskInput(
+            point, conditions, days_since_rain, seasonal_precipitation, assessment_time or datetime.now(), fire_indices
+        )
+        pt, vegetation, factors = self._prepare_assessment(request)
+        return self._finish_assessment(request, pt, vegetation, factors, self.predict_ml_risk(factors))
+
+    def assess_fire_risk_batch(self, requests: List[RiskInput]) -> List[FireRiskAssessment]:
+        """Batch ML inference while keeping each case's weather, terrain and time independent."""
+        prepared = [self._prepare_assessment(request) for request in requests]
+        scores = self._predict_ml_batch([factors for _, _, factors in prepared])
+        return [
+            self._finish_assessment(request, pt, vegetation, factors, score)
+            for request, (pt, vegetation, factors), score in zip(requests, prepared, scores)
+        ]
+
+    def _prepare_assessment(self, request: RiskInput) -> Tuple[GeographicPoint, str, FireRiskFactors]:
+        point, conditions = request.point, request.conditions
+        days_since_rain = request.days_since_rain
         elev = (
             point.elevation
             if point.elevation != 0.0
@@ -333,7 +367,7 @@ class FireRiskEngine:
 
         vegetation_type = self.determine_vegetation_type(pt)
         fuel_moisture = self.calculate_fuel_moisture(pt, conditions, vegetation_type, days_since_rain)
-        drought_index = self.calculate_drought_index(pt, conditions, days_since_rain, seasonal_precipitation)
+        drought_index = self.calculate_drought_index(pt, conditions, days_since_rain, request.seasonal_precipitation)
         vegetation_density = self.calculate_vegetation_density(pt, vegetation_type)
         slope_angle, aspect = self.calculate_slope_and_aspect(pt)
 
@@ -350,14 +384,27 @@ class FireRiskEngine:
             drought_index=drought_index,
         )
 
-        # Standard fire weather indices
-        indices = evaluate_fire_weather_indices(conditions, month=now.month, days_since_rain=days_since_rain)
+        return pt, vegetation_type, risk_factors
+
+    def _finish_assessment(
+        self,
+        request: RiskInput,
+        pt: GeographicPoint,
+        vegetation_type: str,
+        risk_factors: FireRiskFactors,
+        ml_score: float,
+    ) -> FireRiskAssessment:
+        conditions = request.conditions
+        now = request.assessment_time
+        days_since_rain = request.days_since_rain
+        indices = request.fire_indices or evaluate_fire_weather_indices(
+            conditions, month=now.month, days_since_rain=days_since_rain
+        )
 
         # Combine physical index score + ML ensemble score
         phys_score = risk_factors.calculate_risk_score()
         fwi_norm = min(indices.fwi / 55.0, 1.0)
         ffwi_norm = min(indices.fosberg_ffwi / 70.0, 1.0)
-        ml_score = self.predict_ml_risk(risk_factors)
 
         combined_score = 0.40 * phys_score + 0.25 * fwi_norm + 0.15 * ffwi_norm + 0.20 * ml_score
         if indices.red_flag_warning:
@@ -391,7 +438,7 @@ class FireRiskEngine:
                 "fwi": indices.fwi,
                 "fosberg_ffwi": indices.fosberg_ffwi,
                 "red_flag_warning": indices.red_flag_warning,
-                "fuel_moisture": fuel_moisture,
+                "fuel_moisture": risk_factors.fuel_moisture,
                 "vegetation_type": vegetation_type,
             },
         )
@@ -425,8 +472,8 @@ class FireRiskEngine:
 
         if red_flag_warning:
             recommendations.append(
-                "RED FLAG WARNING ACTIVE: Critical fire weather — suspend all outdoor burning, "
-                "pre-position aerial & ground strike teams, and consider Public Safety Power Shutoffs (PSPS)."
+                "The model indicates critical fire weather. Check the National Weather Service "
+                "for warnings in effect at this location."
             )
 
         if risk_level in (FireRiskLevel.VERY_HIGH, FireRiskLevel.EXTREME):
@@ -488,12 +535,16 @@ class FireRiskEngine:
         vegetation_type: Optional[str] = None,
         time_hours: float = 24.0,
         days_since_rain: int = 14,
+        month: int = 9,
     ) -> Dict[str, Any]:
         """
         Predict elliptical surface wildfire spread, Byram fireline intensity,
         flame length, suppression difficulty, and GeoJSON perimeter using
         Rothermel (1972) and Anderson (1983).
         """
+        if ignition_point.elevation == 0.0:
+            lat, lon = ignition_point.latitude, ignition_point.longitude
+            ignition_point = GeographicPoint(lat, lon, self.geography.estimate_elevation(lat, lon))
         veg = vegetation_type or self.determine_vegetation_type(ignition_point)
         if veg not in ROTHERMEL_FUEL_MODELS:
             veg = "chaparral"
@@ -510,6 +561,8 @@ class FireRiskEngine:
             fuel_moisture_pct=fuel_moisture,
             slope_deg=slope_deg,
             time_hours=time_hours,
+            days_since_rain=days_since_rain,
+            month=month,
         )
 
     def load_fire_history(self) -> Dict[str, Any]:

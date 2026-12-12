@@ -4,7 +4,7 @@
 FROM node:22-alpine AS frontend-builder
 WORKDIR /frontend
 COPY frontend/package*.json ./
-RUN npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
@@ -23,7 +23,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     curl \
     gcc \
-    && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal \
+    && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh \
+    && sh /tmp/rustup-init.sh -y --profile minimal \
     && rm -rf /var/lib/apt/lists/*
 
 RUN python -m venv /opt/venv
@@ -34,7 +35,7 @@ RUN pip install --upgrade pip && \
     pip install "maturin>=1.7,<2.0"
 
 COPY rust_core/ ./rust_core/
-RUN maturin build --release --manifest-path rust_core/Cargo.toml -i /opt/venv/bin/python && \
+RUN maturin build --locked --release --manifest-path rust_core/Cargo.toml -i /opt/venv/bin/python && \
     pip install --force-reinstall rust_core/target/wheels/ca_climate_core-*.whl && \
     pip uninstall -y maturin && \
     rm -rf rust_core/target
@@ -48,6 +49,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    libexpat1 \
     netcat-openbsd \
     && rm -rf /var/lib/apt/lists/*
 
@@ -66,6 +68,9 @@ RUN chown -R climate:climate /app && \
     chmod +x entrypoint.sh
 
 USER climate
+
+# Check the final stage for native libraries missing from the slim base image.
+RUN python -c "import rasterio, psycopg, flower, _ca_climate_core"
 
 EXPOSE 8000
 

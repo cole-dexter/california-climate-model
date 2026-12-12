@@ -107,7 +107,14 @@ jobs:
 
       - name: Create and push multi-arch manifest list
         working-directory: /tmp/digests
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
         run: |
-          docker buildx imagetools create \
-            $(printf -- '-t %s ' ${{ steps.meta.outputs.tags }}) \
-            $(printf '${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@sha256:%s ' *)
+          args=()
+          while IFS= read -r tag; do
+            [[ -z "$tag" ]] || args+=(-t "$tag")
+          done <<< "$IMAGE_TAGS"
+          for digest in *; do
+            args+=("$REGISTRY/${IMAGE_NAME,,}@sha256:$digest")
+          done
+          docker buildx imagetools create "${args[@]}"

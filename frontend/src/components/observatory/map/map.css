@@ -1,0 +1,599 @@
+.wx-map,
+.wx-error {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  border: 1px solid #27414f;
+  border-radius: 12px;
+  background: #0a1c28;
+  color: #eaf4fa;
+  font:
+    500 13px/1.35 "Inter Variable",
+    system-ui,
+    sans-serif;
+  container-type: inline-size;
+  --wx-teal: #43ddc7;
+  --wx-pad: 14px;
+}
+.wx-error {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 32px;
+  gap: 16px;
+  text-align: center;
+}
+.wx-world,
+.wx-wind {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wx-wind {
+  pointer-events: none;
+  z-index: 1;
+}
+.wx-world .maplibregl-canvas-container.maplibregl-interactive,
+.wx-world .maplibregl-canvas-container.maplibregl-interactive canvas {
+  cursor: crosshair;
+}
+.wx-world .maplibregl-ctrl-bottom-right {
+  z-index: 5;
+}
+.wx-world .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+.wx-glass,
+.wx-labels span,
+.wx-status {
+  color: #f2f8f9;
+  background: rgb(10 25 37 / 0.95);
+  border: 1px solid #3c5261;
+  border-radius: 9px;
+  box-shadow: 0 3px 10px #020c1633;
+}
+.wx-top {
+  position: absolute;
+  z-index: 4;
+  inset: var(--wx-pad) var(--wx-pad) auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.wx-glass {
+  pointer-events: auto;
+}
+.wx-view,
+.wx-tools,
+.wx-side,
+.wx-bases {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+}
+.wx-glass button,
+.wx-tools label,
+.wx-divider button {
+  font: inherit;
+  font-weight: 600;
+  color: #dbe8ed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 6px;
+  padding: 0 10px;
+  min-height: 32px;
+  min-width: 32px;
+  cursor: pointer;
+  background: none;
+}
+.wx-glass button:hover,
+.wx-tools label:hover,
+.wx-glass button[aria-expanded="true"] {
+  background: #213e50;
+  color: #fff;
+}
+.wx-glass button[aria-pressed="true"] {
+  background: #153d41;
+  color: var(--wx-teal);
+}
+.wx-glass button svg,
+.wx-tools label svg {
+  flex: none;
+}
+.wx-map :focus-visible {
+  outline: 2px solid var(--wx-teal);
+  outline-offset: 1px;
+}
+.wx-tools label {
+  position: relative;
+  width: 200px;
+  max-width: 214px;
+  padding: 0;
+}
+.wx-tools label svg {
+  pointer-events: none;
+  position: absolute;
+}
+.wx-tools label svg:first-child {
+  left: 8px;
+  color: var(--wx-teal);
+}
+.wx-tools label svg:last-child {
+  right: 8px;
+  color: #b0c8d3;
+}
+.wx-tools label select {
+  background: none;
+  appearance: none;
+  cursor: pointer;
+  margin: 0;
+  padding: 0 28px 0 31px;
+  border-radius: 6px;
+  width: 100%;
+  height: 32px;
+  text-overflow: ellipsis;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  field-sizing: content;
+}
+.wx-tools label option {
+  background: #132936;
+  color: #e9f6fb;
+}
+.wx-tools button,
+.wx-side button {
+  padding: 0 8px;
+}
+.wx-view button + button {
+  border-left: 1px solid #344650;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.wx-view button:last-child:nth-child(3) {
+  color: #ffbc85;
+}
+.wx-side {
+  position: absolute;
+  flex-direction: column;
+  right: var(--wx-pad);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+}
+.wx-side button {
+  width: 34px;
+  height: 34px;
+  font-size: 12px;
+}
+.wx-panel {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--wx-pad) + 47px);
+  left: var(--wx-pad);
+  width: min(285px, calc(100% - var(--wx-pad) * 2));
+  max-height: calc(100% - 75px);
+  padding: 10px 14px 14px;
+  overflow: auto;
+  scrollbar-color: #49616e transparent;
+  scrollbar-width: thin;
+  background: #102330;
+}
+.wx-panel > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.wx-panel .wx-bases {
+  margin: 5px -3px 9px;
+}
+.wx-panel .wx-bases button {
+  flex: 1;
+  text-transform: capitalize;
+  background-color: #071825;
+}
+.wx-panel .wx-bases button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px #35b7a3;
+}
+.wx-panel label {
+  display: block;
+  padding: 7px 0;
+  cursor: pointer;
+}
+.wx-panel label input {
+  vertical-align: middle;
+  accent-color: var(--wx-teal);
+  cursor: pointer;
+}
+.wx-panel label input[type="range"] {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+.wx-panel input[type="checkbox"] {
+  margin-right: 6px;
+  width: 16px;
+  height: 16px;
+}
+.wx-panel small,
+.wx-key small {
+  display: block;
+  color: #a8c1cf;
+  font-size: 11px;
+  margin-top: 5px;
+  line-height: 1.4;
+}
+.wx-key {
+  position: absolute;
+  bottom: var(--wx-pad);
+  left: var(--wx-pad);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 10px 13px;
+  max-width: calc(100% - 90px);
+  z-index: 3;
+  pointer-events: none;
+}
+.wx-key b {
+  display: block;
+  font-size: 12px;
+  font-weight: 650;
+}
+.wx-key b span {
+  color: #bdcfd7;
+}
+.wx-scale {
+  width: 186px;
+}
+.wx-ramp {
+  height: 7px;
+  margin: 7px 0 3px;
+  display: flex;
+  overflow: hidden;
+  border-radius: 3px;
+}
+.wx-ramp i {
+  flex: 1;
+}
+.wx-ticks,
+.wx-fire > div {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  justify-content: space-between;
+  color: #d7e8ef;
+}
+.wx-key small {
+  max-width: 192px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.wx-fire {
+  font-size: 12px;
+}
+.wx-fire > div {
+  margin-top: 7px;
+  gap: 6px 11px;
+  flex-wrap: wrap;
+}
+.wx-fire > div:only-child {
+  flex-direction: column;
+  margin: 0;
+}
+.wx-fire span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: #f1f5f9;
+}
+.wx-fire i {
+  display: inline-block;
+  width: 18px;
+  border-top-width: 2px;
+}
+.wx-status {
+  position: absolute;
+  bottom: 40px;
+  right: var(--wx-pad);
+  padding: 4px 8px;
+  font-size: 11px;
+  pointer-events: none;
+  z-index: 2;
+}
+.wx-labels {
+  pointer-events: none;
+  position: absolute;
+  top: 65px;
+  left: var(--wx-pad);
+  right: var(--wx-pad);
+  display: flex;
+  justify-content: space-between;
+  z-index: 3;
+}
+.wx-labels span {
+  padding: 5px 10px;
+  font-size: 12px;
+  color: #e7f3f7;
+  font-weight: 600;
+  max-width: 46%;
+}
+.wx-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 2px;
+  transform: translateX(-50%);
+  background: #fff;
+  box-shadow: 0 0 7px #0a1a22;
+  pointer-events: none;
+}
+.wx-divider button {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  box-shadow: 0 2px 12px #10232b66;
+  color: #102330;
+  background: white;
+  touch-action: none;
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+.wx-world .wx-dot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.wx-dot::before,
+.wx-pin {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #52d6ef;
+  border: 1.4px solid #def7ff;
+  box-shadow:
+    0 1px 3px #051520b3,
+    0 0 0 1px #0a253b8a;
+}
+.wx-dot:hover::before,
+.wx-dot:focus-visible::before {
+  transform: scale(1.45);
+}
+.wx-incident::before {
+  background: #ff4644;
+  border: 2px solid #ffe4be;
+  width: 13px;
+  height: 13px;
+}
+.wx-monitor::before {
+  background: #15a479;
+  width: 13px;
+  height: 13px;
+  border: 2px solid #c6ffe2;
+}
+.wx-city {
+  color: white;
+  font-weight: 600;
+  font-size: 12px;
+  text-shadow:
+    1px 1px 2px #04121c,
+    -1px -1px 2px #04121c,
+    0 1px 3px #00111c;
+  pointer-events: none;
+}
+.wx-pin,
+.wx-arrow {
+  pointer-events: none;
+  z-index: 1;
+}
+.wx-pin {
+  width: 15px;
+  height: 15px;
+  background: #ff812a;
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 3px #0c131b80,
+    0 0 0 7px #ff842951;
+}
+.wx-arrow {
+  height: 80px;
+  width: 15px;
+  filter: drop-shadow(0 1px 1px #031321);
+}
+.wx-arrow::before {
+  content: "";
+  width: 100%;
+  height: 22px;
+  display: block;
+  background: #fff;
+  clip-path: polygon(50% 0, 100% 46%, 60% 36%, 60% 100%, 40% 100%, 40% 36%, 0 46%);
+}
+@container (max-width:645px) {
+  .wx-top,
+  .wx-panel,
+  .wx-side,
+  .wx-key,
+  .wx-labels,
+  .wx-status {
+    --wx-pad: 8px;
+  }
+  .wx-view span {
+    display: none;
+  }
+  .wx-view button,
+  .wx-tools button {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .wx-tools label {
+    max-width: min(172px, 45cqw);
+    font-size: 12px;
+  }
+  .wx-tools label svg {
+    width: 13px;
+  }
+  .wx-tools label select {
+    padding: 0 20px 0 25px;
+  }
+  .wx-key {
+    display: grid;
+    gap: 6px;
+    max-width: calc(100% - 86px);
+    padding: 8px 10px;
+  }
+  .wx-scale {
+    width: 142px;
+  }
+  .wx-fire > div,
+  .wx-fire > div:only-child {
+    margin-top: 0;
+    flex-direction: row;
+    gap: 5px 10px;
+  }
+  .wx-key small {
+    max-width: 142px;
+  }
+  .wx-city {
+    font-size: 10px;
+  }
+  .wx-labels {
+    top: 53px;
+  }
+  .wx-labels span {
+    font-size: 11px;
+  }
+  .wx-status {
+    bottom: 43px;
+    max-width: 90px;
+    text-align: center;
+  }
+  .wx-panel {
+    max-height: calc(100% - 64px);
+  }
+}
+@container (max-width:375px) {
+  .wx-view,
+  .wx-tools {
+    padding: 2px;
+    gap: 0;
+  }
+  .wx-tools label {
+    max-width: calc(100cqw - 183px);
+  }
+  .wx-view button {
+    padding: 0 3px;
+  }
+}
+
+@container (max-width: 900px) {
+  .wx-key {
+    bottom: 35px;
+  }
+  .wx-world .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
+    margin-bottom: 4px;
+  }
+}
+@container (max-width: 645px) {
+  .wx-scale {
+    width: 135px;
+  }
+  .wx-key small {
+    max-width: 135px;
+    white-space: normal;
+  }
+  .wx-ticks,
+  .wx-key small {
+    font-size: 10px;
+  }
+}
+@container (max-width:645px) {
+  .wx-key {
+    padding: 7px 9px;
+    gap: 4px;
+    max-width: calc(100% - 25px);
+  }
+  .wx-key b,
+  .wx-fire > div {
+    font-size: 11px;
+  }
+  .wx-key .wx-scale {
+    width: 144px;
+  }
+  .wx-ramp {
+    height: 5px;
+    margin: 4px 0 2px;
+  }
+  .wx-fire i {
+    width: 12px;
+  }
+  .wx-scale > small {
+    max-width: 155px;
+    margin-top: 2px;
+  }
+  .wx-scale:has(.wx-ramp) > small[title^="Simulation"] {
+    display: none;
+  }
+}
+
+.wx-tools optgroup {
+  background: #132936;
+  color: var(--wx-teal);
+}
+.wx-scale .wx-about {
+  pointer-events: auto;
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  padding: 3px;
+  min-height: 27px;
+  margin: -4px -3px -1px;
+  box-sizing: content-box;
+  color: inherit;
+}
+.wx-about svg,
+.wx-hazard b {
+  color: var(--wx-teal);
+}
+.wx-hazard {
+  padding: 10px 0;
+  margin-bottom: 7px;
+  border-bottom: 1px solid #344650;
+}
+.wx-hazard p {
+  color: #dbe8ed;
+  line-height: 1.45;
+  margin: 4px 0 7px;
+}
+@container (max-width: 645px) {
+  .wx-key .wx-scale:has(.wx-about) {
+    width: min(166px, 53cqw);
+  }
+  .wx-scale .wx-about {
+    gap: 4px;
+    min-height: 25px;
+    margin-top: -5px;
+  }
+  .wx-scale .wx-about b {
+    font-size: 11px;
+  }
+}

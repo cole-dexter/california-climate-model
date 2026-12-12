@@ -2,7 +2,7 @@
 Core data models for California climate simulation and wildfire risk assessment.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Any
 from dataclasses import dataclass, field
 from enum import Enum
@@ -204,7 +204,7 @@ class FireWeatherIndices:
     fosberg_ffwi: float       # Fosberg Fire Weather Index (0-100)
     hdw_index: float          # Hot-Dry-Windy Index (Srock et al. 2018)
     vpd_kpa: float            # Vapor Pressure Deficit (kPa)
-    red_flag_warning: bool    # NWS Red Flag Warning criteria met
+    red_flag_warning: bool    # Modeled critical fire weather, independent of issued NWS alerts
 
 
 @dataclass
@@ -321,7 +321,10 @@ class WeatherForecast(BaseModel):
 
     @model_validator(mode="after")
     def validate_conditions_length(self) -> "WeatherForecast":
-        expected_length = int((self.end_time - self.start_time) / self.timestep) + 1
+        start, end = self.start_time, self.end_time
+        if start.tzinfo and end.tzinfo:
+            start, end = start.astimezone(timezone.utc), end.astimezone(timezone.utc)
+        expected_length = int((end - start) / self.timestep) + 1
         if len(self.conditions) != expected_length:
             raise ValueError(f"Expected {expected_length} conditions, got {len(self.conditions)}")
         return self

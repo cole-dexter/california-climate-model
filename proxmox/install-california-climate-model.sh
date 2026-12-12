@@ -200,7 +200,7 @@ install_k3s() {
         --disable traefik \
         --disable servicelb \
         --disable local-storage \
-        --write-kubeconfig-mode 644
+        --write-kubeconfig-mode 600
     
     # Wait for k3s to be ready
     log_info "Waiting for k3s to be ready..."
@@ -322,7 +322,7 @@ deploy_application() {
     
     # Run deployment script
     log_info "Running deployment script..."
-    ./proxmox/deploy-proxmox.sh
+    CCM_LOCAL_K3S=1 ./proxmox/deploy-proxmox.sh
     
     log_success "Application deployed successfully"
 }
@@ -432,7 +432,7 @@ print_access_info() {
     echo ""
     echo -e "${BLUE}=== Access URLs ===${NC}"
     echo "API Server: http://$cluster_ip:8000"
-    echo "Grafana: http://$cluster_ip:3000 (admin/admin)"
+    echo "Grafana: http://$cluster_ip:3000"
     echo "Prometheus: http://$cluster_ip:9090"
     echo "Flower: http://$cluster_ip:5555"
     echo "Longhorn UI: http://$cluster_ip:8080"

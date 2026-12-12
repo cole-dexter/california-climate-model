@@ -1,0 +1,19 @@
+{
+  "retrieved_utc": "2026-12-12T06:57:35.125175+00:00",
+  "daily": "https://mesonet.agron.iastate.edu/cgi-bin/request/daily.py",
+  "network": "https://mesonet.agron.iastate.edu/geojson/network/CA_ASOS.geojson",
+  "incidents": "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations/FeatureServer/0/query",
+  "where": "POOState = 'US-CA' AND IncidentTypeCategory = 'WF' AND IsValid=1 AND IsQuarantined=0 AND FireDiscoveryDateTime >= TIMESTAMP '2021-01-01 08:00:00' AND FireDiscoveryDateTime < TIMESTAMP '2026-12-01 08:00:00'",
+  "all_records": 76581,
+  "unique_ids": 76581,
+  "usable_positions": 76564,
+  "reports_within_40km": 23580,
+  "sha256": {
+    "daily_observations.csv.gz": "53ea3fdd7480368733c0d51d34daee3f8bcc2855a8d25548e5c605911232f789",
+    "daily_discoveries.csv.gz": "138a411ec9ea6574d7cfed00d655d0c009fa46484d4e0df3df18be766520eab5",
+    "stations.csv": "ad50fe131d4f1ab6cdaf9e2ce8fc0a5df929357bf5685cad738ec4c85a996e35",
+    "daily_scores.csv.gz": "3b645a13e73dab842a338e0d2ca7c03e59a40f319cf1bb3e0b5f14b993d41ae0"
+  },
+  "holdout_year": 2026,
+  "score_source": "California Climate Model d289284 (v2.4)"
+}

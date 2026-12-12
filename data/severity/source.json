@@ -1,0 +1,8 @@
+{
+  "endpoint": "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations/FeatureServer/0/query",
+  "where": "POOState = 'US-CA' AND IncidentTypeCategory = 'WF' AND IsValid=1 AND IsQuarantined=0 AND FireDiscoveryDateTime >= TIMESTAMP '2021-01-01 08:00:00' AND FireDiscoveryDateTime < TIMESTAMP '2026-12-01 08:00:00' AND FinalAcres>0 AND DiscoveryAcres>0 AND DiscoveryAcres<100",
+  "records": 17089,
+  "included": 17073,
+  "retrieved": "2026-12-12T07:23:02.767008+00:00",
+  "sha256": "428d3d1c83135de37844f90119bb944d5265e89cae31c1a8563a8b0e1791b759"
+}

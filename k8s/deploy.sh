@@ -3,6 +3,7 @@
 # Deployment script for California Climate Model on Kubernetes
 
 set -e
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
 # Colors for output
 RED='\033[0;31m'
@@ -41,9 +42,9 @@ print_status "Starting deployment of California Climate Model..."
 print_status "Creating namespace..."
 kubectl apply -f namespace.yaml
 
-# Create secrets
-print_status "Creating secrets..."
-kubectl apply -f secrets.yaml
+# Validate externally managed credentials before changing any workloads.
+source ./check-secrets.sh
+require_climate_secrets
 
 # Create configmap
 print_status "Creating configmap..."
@@ -118,7 +119,7 @@ print_status "To access Flower:"
 echo "  http://localhost:5555"
 echo ""
 print_status "To access Grafana:"
-echo "  http://localhost:3000 (admin/admin)"
+echo "  http://localhost:3000"
 echo ""
 print_status "To access Prometheus:"
 echo "  http://localhost:9090"

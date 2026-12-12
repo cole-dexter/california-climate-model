@@ -2,7 +2,7 @@
   "pluginAlias": "CaliforniaClimate",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "Exposes your monitored California addresses from the California Climate & Wildfire Observatory as native Apple HomeKit sensors (Wildfire Smoke Sensor, Air Quality / PM2.5, Temperature, Humidity, and Red Flag Warning).",
+  "headerDisplay": "Shows nearby reported wildfires, air quality, temperature, humidity and official NWS Red Flag Warnings. The virtual smoke sensor uses incident reports and AQI. It cannot detect smoke at your home.",
   "schema": {
     "type": "object",
     "properties": {

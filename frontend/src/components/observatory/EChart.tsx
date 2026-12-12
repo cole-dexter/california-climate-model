@@ -1,5 +1,26 @@
 import { useEffect, useRef } from "react";
-import * as echarts from "echarts";
+import * as echarts from "echarts/core";
+import { LineChart, BarChart, ScatterChart } from "echarts/charts";
+import {
+  GridComponent,
+  TooltipComponent,
+  LegendComponent,
+  MarkLineComponent,
+  AriaComponent,
+} from "echarts/components";
+import { CanvasRenderer } from "echarts/renderers";
+
+echarts.use([
+  LineChart,
+  BarChart,
+  ScatterChart,
+  GridComponent,
+  TooltipComponent,
+  LegendComponent,
+  MarkLineComponent,
+  AriaComponent,
+  CanvasRenderer,
+]);
 
 interface EChartProps {
   option: echarts.EChartsCoreOption;
@@ -29,7 +50,14 @@ export function EChart({ option, className = "h-48 w-full", onChartClick }: ECha
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
-    chart.setOption(option, { notMerge: true });
+    chart.setOption(
+      {
+        aria: { enabled: true },
+        ...option,
+        animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      },
+      { notMerge: true },
+    );
   }, [option]);
 
   useEffect(() => {

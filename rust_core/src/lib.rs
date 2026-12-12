@@ -4,29 +4,26 @@
 //! 1. Analytical California DEM (`estimate_elevation`, `estimate_elevation_grid`)
 //! 2. California state boundary ray-casting (`is_in_california`, `is_in_california_grid`)
 //! 3. 16-direction anisotropic 2D terrain-aware Dijkstra Rothermel fire spread,
-//!    downwind Albini (1979) ember-spotting jumps, and multi-hour isochrones
+//!    downwind Albini (1979) ember-spotting jumps, and arrival grids for hourly isochrones
 //! 4. Rayon-parallelized (zero-GIL) Monte Carlo wildfire burn-probability ensembles
 
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList};
+use pyo3::pybacked::PyBackedBytes;
+use pyo3::types::{PyBytes, PyDict};
+use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+mod history;
+mod raster;
+mod statewide;
 use rayon::prelude::*;
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
-use std::f64::consts::{PI, SQRT_2};
-use std::time::Instant;
+use std::f64::consts::SQRT_2;
 
 const METERS_PER_DEG_LAT: f64 = 111_320.0;
-const SQ_METERS_PER_ACRE: f64 = 4046.8564;
+const NONBURNABLE: usize = 6;
+const MAX_IGNITIONS: usize = 129;
+const MAX_ENSEMBLE_MEMBERS: usize = 1024;
 const SQRT_5: f64 = 2.23606797749979;
-
-const VEG_NAMES: [&str; 6] = [
-    "chaparral",
-    "grassland",
-    "coniferous_forest",
-    "oak_woodland",
-    "desert_shrub",
-    "agricultural",
-];
 
 /// Simplified California state boundary polygon (lat, lon).
 const CALIFORNIA_BOUNDARY: [(f64, f64); 24] = [
@@ -72,22 +69,22 @@ const COAST_PTS: [(f64, f64); 8] = [
 /// Includes 8 cardinal/diagonal moves plus 8 knight's moves (22.5-deg angular resolution)
 /// to eliminate octagonal grid distortion on elongated wind-driven fires.
 const NEIGHBORS_16: [(isize, isize, f64, f64); 16] = [
-    (-1, 0, 1.0, 0.0),               // N
-    (-2, 1, SQRT_5, 26.565051),      // NNE
-    (-1, 1, SQRT_2, 45.0),           // NE
-    (-1, 2, SQRT_5, 63.434949),      // ENE
-    (0, 1, 1.0, 90.0),               // E
-    (1, 2, SQRT_5, 116.565051),      // ESE
-    (1, 1, SQRT_2, 135.0),           // SE
-    (2, 1, SQRT_5, 153.434949),      // SSE
-    (1, 0, 1.0, 180.0),              // S
-    (2, -1, SQRT_5, 206.565051),     // SSW
-    (1, -1, SQRT_2, 225.0),          // SW
-    (1, -2, SQRT_5, 243.434949),     // WSW
-    (0, -1, 1.0, 270.0),             // W
-    (-1, -2, SQRT_5, 296.565051),    // WNW
-    (-1, -1, SQRT_2, 315.0),         // NW
-    (-2, -1, SQRT_5, 333.434949),    // NNW
+    (-1, 0, 1.0, 0.0),            // N
+    (-2, 1, SQRT_5, 26.565051),   // NNE
+    (-1, 1, SQRT_2, 45.0),        // NE
+    (-1, 2, SQRT_5, 63.434949),   // ENE
+    (0, 1, 1.0, 90.0),            // E
+    (1, 2, SQRT_5, 116.565051),   // ESE
+    (1, 1, SQRT_2, 135.0),        // SE
+    (2, 1, SQRT_5, 153.434949),   // SSE
+    (1, 0, 1.0, 180.0),           // S
+    (2, -1, SQRT_5, 206.565051),  // SSW
+    (1, -1, SQRT_2, 225.0),       // SW
+    (1, -2, SQRT_5, 243.434949),  // WSW
+    (0, -1, 1.0, 270.0),          // W
+    (-1, -2, SQRT_5, 296.565051), // WNW
+    (-1, -1, SQRT_2, 315.0),      // NW
+    (-2, -1, SQRT_5, 333.434949), // NNW
 ];
 
 #[inline]
@@ -159,10 +156,8 @@ fn estimate_elevation_core(latitude: f64, longitude: f64) -> f64 {
     }
 
     if latitude >= 39.8 {
-        let shasta_d2 =
-            ((latitude - 41.41) / 0.45).powi(2) + ((longitude + 122.19) / 0.55).powi(2);
-        let lassen_d2 =
-            ((latitude - 40.49) / 0.45).powi(2) + ((longitude + 121.50) / 0.55).powi(2);
+        let shasta_d2 = ((latitude - 41.41) / 0.45).powi(2) + ((longitude + 122.19) / 0.55).powi(2);
+        let lassen_d2 = ((latitude - 40.49) / 0.45).powi(2) + ((longitude + 121.50) / 0.55).powi(2);
         let klamath_d2 =
             ((latitude - 41.20) / 0.85).powi(2) + ((longitude + 123.10) / 0.70).powi(2);
         elev += 2600.0 * (-shasta_d2).exp()
@@ -172,8 +167,7 @@ fn estimate_elevation_core(latitude: f64, longitude: f64) -> f64 {
 
     let san_bernardino_d2 =
         ((latitude - 34.18) / 0.32).powi(2) + ((longitude + 117.0) / 0.75).powi(2);
-    let san_jacinto_d2 =
-        ((latitude - 33.75) / 0.35).powi(2) + ((longitude + 116.7) / 0.40).powi(2);
+    let san_jacinto_d2 = ((latitude - 33.75) / 0.35).powi(2) + ((longitude + 116.7) / 0.40).powi(2);
     let laguna_d2 = ((latitude - 32.95) / 0.45).powi(2) + ((longitude + 116.5) / 0.30).powi(2);
     elev += 2100.0 * (-san_bernardino_d2).exp()
         + 1650.0 * (-san_jacinto_d2).exp()
@@ -269,8 +263,8 @@ fn determine_vegetation_id(latitude: f64, longitude: f64, elev: f64) -> usize {
 #[derive(Copy, Clone, Debug)]
 struct SpreadParams {
     r_head: f64,
-    ecc: f64,
-    heading_rad: f64,
+    directional_rates: [f64; 16],
+    bearing: f64,
     intensity: f64,
     flame: f64,
     spotting_m: f64,
@@ -300,7 +294,8 @@ impl Ord for HeapNode {
             .time
             .partial_cmp(&self.time)
             .unwrap_or(Ordering::Equal)
-            .then_with(|| self.idx.cmp(&other.idx))
+            // Match Python heapq tie-breaking (smallest row, then column).
+            .then_with(|| other.idx.cmp(&self.idx))
     }
 }
 
@@ -320,40 +315,81 @@ struct TerrainGrid {
 }
 
 impl TerrainGrid {
-    fn build(ig_lat: f64, ig_lon: f64, cell_size_m: f64, radius: usize) -> Self {
+    fn build(
+        ig_lat: f64,
+        ig_lon: f64,
+        cell_size_m: f64,
+        radius: usize,
+        landscape: Option<Landscape>,
+    ) -> PyResult<Self> {
+        if radius == 0
+            || radius > 100
+            || !ig_lat.is_finite()
+            || !ig_lon.is_finite()
+            || !cell_size_m.is_finite()
+            || cell_size_m <= 0.0
+        {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "Invalid grid dimensions",
+            ));
+        }
         let n = 2 * radius + 1;
         let total = n * n;
-        let meters_per_deg_lon = METERS_PER_DEG_LAT * ig_lat.to_radians().cos().max(0.1);
+        let lon_scale = ig_lat.to_radians().cos().max(0.1);
         let dlat = cell_size_m / METERS_PER_DEG_LAT;
-        let dlon = cell_size_m / meters_per_deg_lon;
-
-        let mut lat = vec![0.0; total];
-        let mut lon = vec![0.0; total];
-        let mut elev = vec![0.0; total];
-        let mut veg = vec![0usize; total];
-
-        for r in 0..n {
-            let lat_r = ig_lat + (radius as isize - r as isize) as f64 * dlat;
-            let row_off = r * n;
-            for c in 0..n {
-                let lon_c = ig_lon + (c as isize - radius as isize) as f64 * dlon;
-                let idx = row_off + c;
-                let z = estimate_elevation_core(lat_r, lon_c);
-                lat[idx] = lat_r;
-                lon[idx] = lon_c;
-                elev[idx] = z;
-                veg[idx] = determine_vegetation_id(lat_r, lon_c, z);
+        let lat: Vec<_> = (0..n)
+            .map(|r| ig_lat - (r as f64 - radius as f64) * dlat)
+            .collect();
+        let lon: Vec<_> = (0..n)
+            .map(|c| ig_lon + (c as f64 - radius as f64) * dlat / lon_scale)
+            .collect();
+        let supplied = landscape.is_some();
+        let (mut elev, mut veg) = match landscape {
+            Some(Landscape::Packed((heights, fuels))) => {
+                if heights.len() != total * 8 || fuels.len() != total {
+                    return Err(pyo3::exceptions::PyValueError::new_err(
+                        "Invalid packed landscape dimensions",
+                    ));
+                }
+                let z = heights
+                    .chunks_exact(8)
+                    .map(|b| f64::from_ne_bytes(b.try_into().unwrap()))
+                    .collect();
+                (z, fuels.iter().map(|&id| usize::from(id)).collect())
             }
+            Some(Landscape::Lists(arrays)) => arrays,
+            None => (vec![0.0; total], vec![0usize; total]),
+        };
+        if elev.len() != total
+            || veg.len() != total
+            || veg.iter().any(|&v| v > NONBURNABLE)
+            || elev.iter().any(|z| !z.is_finite())
+        {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "Invalid landscape grid",
+            ));
         }
 
-        Self {
+        if !supplied {
+            elev.par_chunks_mut(n)
+                .zip(veg.par_chunks_mut(n))
+                .enumerate()
+                .for_each(|(r, (heights, fuels))| {
+                    for (c, &x) in lon.iter().enumerate() {
+                        heights[c] = estimate_elevation_core(lat[r], x);
+                        fuels[c] = determine_vegetation_id(lat[r], x, heights[c]);
+                    }
+                });
+        }
+
+        Ok(Self {
             n,
             center: radius,
             lat,
             lon,
             elev,
             veg,
-        }
+        })
     }
 }
 
@@ -364,21 +400,22 @@ fn run_dijkstra_core(
     cell_size_m: f64,
     max_time_s: f64,
     params_by_hour_veg: &[SpreadParams],
-    n_hours: usize,
+    starts: &[(usize, usize)],
     enable_spotting: bool,
 ) -> (Vec<f64>, f64, f64, Vec<SpotFireEvent>) {
     let n = grid.n;
     let total = n * n;
-    let center_idx = grid.center * n + grid.center;
-
+    let n_hours = params_by_hour_veg.len() / 6;
     let mut arrival = vec![f64::INFINITY; total];
-    arrival[center_idx] = 0.0;
-
     let mut pq = BinaryHeap::with_capacity(n * 4);
-    pq.push(HeapNode {
-        time: 0.0,
-        idx: center_idx,
-    });
+    // One queue and one spotting budget for all simultaneous sources.
+    for &(row, col) in starts {
+        let idx = row * n + col;
+        if grid.veg[idx] != NONBURNABLE && arrival[idx].is_infinite() {
+            arrival[idx] = 0.0;
+            pq.push(HeapNode { time: 0.0, idx });
+        }
+    }
 
     let mut max_intensity = 0.0f64;
     let mut max_flame = 0.0f64;
@@ -394,7 +431,7 @@ fn run_dijkstra_core(
         let c = idx % n;
         let hr_idx = ((t_curr / 3600.0).floor() as usize).min(n_hours.saturating_sub(1));
         let veg_id = grid.veg[idx];
-        let p = params_by_hour_veg[hr_idx * 6 + veg_id];
+        let p = &params_by_hour_veg[hr_idx * 6 + veg_id];
 
         if p.intensity > max_intensity {
             max_intensity = p.intensity;
@@ -411,18 +448,30 @@ fn run_dijkstra_core(
         let c_isize = c as isize;
         let n_isize = n as isize;
 
-        for &(dr, dc, dist_mult, bearing_deg) in &NEIGHBORS_16 {
+        for (&(dr, dc, dist_mult, _), &r_dir) in NEIGHBORS_16.iter().zip(&p.directional_rates) {
             let nr = r_isize + dr;
             let nc = c_isize + dc;
             if nr < 0 || nr >= n_isize || nc < 0 || nc >= n_isize {
                 continue;
             }
             let nidx = (nr as usize) * n + (nc as usize);
+            // A knight move crosses two intermediate cells along its longer axis.
+            if arrival[nidx] <= t_curr || grid.veg[nidx] == NONBURNABLE {
+                continue;
+            }
+            let blocked = |r: usize, c: usize| grid.veg[r * n + c] == NONBURNABLE;
+            if dr.abs() == 2 {
+                let mid = (r + nr as usize) / 2;
+                if blocked(mid, c) || blocked(mid, nc as usize) {
+                    continue;
+                }
+            } else if dc.abs() == 2 {
+                let mid = (c + nc as usize) / 2;
+                if blocked(r, mid) || blocked(nr as usize, mid) {
+                    continue;
+                }
+            }
             let dist_m = cell_size_m * dist_mult;
-
-            let theta_diff = bearing_deg.to_radians() - p.heading_rad;
-            let dir_factor = (1.0 - p.ecc) / (1.0 - p.ecc * theta_diff.cos()).max(1e-6);
-            let r_dir = p.r_head * dir_factor;
 
             let dz = grid.elev[nidx] - z_curr;
             let slope_tan = dz / dist_m;
@@ -451,32 +500,31 @@ fn run_dijkstra_core(
             && (hr_idx as isize) > last_spot_hour
             && spot_events.len() < 12
         {
-            // Project 3 deterministic ember landings along the downwind fan (-12, 0, +12 deg)
+            // Project 3 deterministic ember landings along the downwind fan (-10, 0, +10 deg)
             let spot_dist = p.spotting_m.min(cell_size_m * (grid.center as f64 * 0.75));
-            let loft_delay_s = 420.0 + spot_dist / 8.0; // lofting + ignition buildup (~7-12 min)
-            let t_spot = t_curr + loft_delay_s;
+            let t_spot = t_curr + 420.0 + spot_dist / 8.0;
 
             if t_spot <= max_time_s {
                 last_spot_hour = hr_idx as isize;
                 for &(angle_off, dist_frac) in &[(-10.0f64, 0.72), (0.0, 1.0), (10.0, 0.78)] {
-                    let b_rad = p.heading_rad + angle_off.to_radians();
+                    let b_rad = (p.bearing + angle_off).to_radians();
                     let d_cells = (spot_dist * dist_frac) / cell_size_m;
                     // row increases southward (-cos), col increases eastward (+sin)
-                    let sr = r_isize - (d_cells * b_rad.cos()).round() as isize;
-                    let sc = c_isize + (d_cells * b_rad.sin()).round() as isize;
+                    let sr = r_isize - (d_cells * b_rad.cos()).round_ties_even() as isize;
+                    let sc = c_isize + (d_cells * b_rad.sin()).round_ties_even() as isize;
                     if sr >= 0 && sr < n_isize && sc >= 0 && sc < n_isize {
                         let sidx = (sr as usize) * n + (sc as usize);
-                        if t_spot < arrival[sidx] {
+                        if grid.veg[sidx] != NONBURNABLE && t_spot < arrival[sidx] {
                             arrival[sidx] = t_spot;
                             pq.push(HeapNode {
                                 time: t_spot,
                                 idx: sidx,
                             });
                             spot_events.push(SpotFireEvent {
-                                src_lat: grid.lat[idx],
-                                src_lon: grid.lon[idx],
-                                dst_lat: grid.lat[sidx],
-                                dst_lon: grid.lon[sidx],
+                                src_lat: grid.lat[r],
+                                src_lon: grid.lon[c],
+                                dst_lat: grid.lat[sr as usize],
+                                dst_lon: grid.lon[sc as usize],
                                 arrival_hours: t_spot / 3600.0,
                                 distance_m: spot_dist * dist_frac,
                             });
@@ -488,125 +536,6 @@ fn run_dijkstra_core(
     }
 
     (arrival, max_intensity, max_flame, spot_events)
-}
-
-fn mask_to_ring(
-    mask: &[bool],
-    grid: &TerrainGrid,
-    ig_lat: f64,
-    ig_lon: f64,
-    n_sectors: usize,
-) -> Vec<[f64; 2]> {
-    let mut sum_lat = 0.0;
-    let mut sum_lon = 0.0;
-    let mut count = 0usize;
-
-    for (i, &burned) in mask.iter().enumerate() {
-        if burned {
-            sum_lat += grid.lat[i];
-            sum_lon += grid.lon[i];
-            count += 1;
-        }
-    }
-
-    if count < 3 {
-        let d = 0.002;
-        return vec![
-            [round5(ig_lon), round5(ig_lat + d)],
-            [round5(ig_lon + d), round5(ig_lat)],
-            [round5(ig_lon), round5(ig_lat - d)],
-            [round5(ig_lon - d), round5(ig_lat)],
-            [round5(ig_lon), round5(ig_lat + d)],
-        ];
-    }
-
-    let cy = sum_lat / (count as f64);
-    let cx = sum_lon / (count as f64);
-    let two_pi = 2.0 * PI;
-
-    let mut sector_max_r = vec![0.0f64; n_sectors];
-    let mut sector_pt: Vec<Option<[f64; 2]>> = vec![None; n_sectors];
-
-    for (i, &burned) in mask.iter().enumerate() {
-        if !burned {
-            continue;
-        }
-        let dy = grid.lat[i] - cy;
-        let dx = grid.lon[i] - cx;
-        let mut ang = dy.atan2(dx) % two_pi;
-        if ang < 0.0 {
-            ang += two_pi;
-        }
-        let idx = ((ang / two_pi * n_sectors as f64) as usize) % n_sectors;
-        let dist = dx.hypot(dy);
-        if dist >= sector_max_r[idx] {
-            sector_max_r[idx] = dist;
-            sector_pt[idx] = Some([round5(grid.lon[i]), round5(grid.lat[i])]);
-        }
-    }
-
-    let mut coords: Vec<[f64; 2]> = sector_pt.into_iter().flatten().collect();
-    if let Some(&first) = coords.first() {
-        coords.push(first);
-    }
-    coords
-}
-
-#[inline]
-fn round1(v: f64) -> f64 {
-    (v * 10.0).round() / 10.0
-}
-
-#[inline]
-fn round2(v: f64) -> f64 {
-    (v * 100.0).round() / 100.0
-}
-
-#[inline]
-fn round5(v: f64) -> f64 {
-    (v * 100_000.0).round() / 100_000.0
-}
-
-fn ring_to_geojson_py<'py>(
-    py: Python<'py>,
-    ring: &[[f64; 2]],
-    label: &str,
-    time_hours: f64,
-) -> PyResult<Bound<'py, PyDict>> {
-    let props = PyDict::new(py);
-    props.set_item("label", label)?;
-    props.set_item("time_hours", time_hours)?;
-
-    let py_ring = PyList::empty(py);
-    for pt in ring {
-        py_ring.append([pt[0], pt[1]])?;
-    }
-    let coords = PyList::empty(py);
-    coords.append(py_ring)?;
-
-    let geom = PyDict::new(py);
-    geom.set_item("type", "Polygon")?;
-    geom.set_item("coordinates", coords)?;
-
-    let feat = PyDict::new(py);
-    feat.set_item("type", "Feature")?;
-    feat.set_item("properties", props)?;
-    feat.set_item("geometry", geom)?;
-    Ok(feat)
-}
-
-fn percentile_sorted(sorted: &[f64], p: f64) -> f64 {
-    if sorted.is_empty() {
-        return 0.0;
-    }
-    if sorted.len() == 1 {
-        return sorted[0];
-    }
-    let pos = (p / 100.0) * (sorted.len() - 1) as f64;
-    let lo = pos.floor() as usize;
-    let hi = pos.ceil() as usize;
-    let frac = pos - lo as f64;
-    sorted[lo] * (1.0 - frac) + sorted[hi] * frac
 }
 
 // ---------------------------------------------------------------------------
@@ -643,292 +572,213 @@ fn is_in_california_grid(py: Python<'_>, lats: Vec<f64>, lons: Vec<f64>) -> Vec<
     })
 }
 
-/// High-speed 16-direction anisotropic 2D terrain-aware Dijkstra Rothermel fire spread simulator
-/// with optional Albini (1979) downwind ember spotting jumps.
-///
-/// `spread_table`: list of `(r_head, lb, heading_deg, intensity_kw_m, flame_m, spotting_m)`
-/// with length `n_hours * 6` (indexed by `hour_idx * 6 + veg_id`).
-#[pyfunction]
-#[pyo3(signature = (ig_lat, ig_lon, time_hours, cell_size_m, grid_radius_cells, spread_table, n_hours, enable_spotting = true))]
-fn simulate_2d_dijkstra<'py>(
-    py: Python<'py>,
-    ig_lat: f64,
-    ig_lon: f64,
-    time_hours: f64,
-    cell_size_m: f64,
-    grid_radius_cells: usize,
-    spread_table: Vec<(f64, f64, f64, f64, f64, f64)>,
-    n_hours: usize,
-    enable_spotting: bool,
-) -> PyResult<Bound<'py, PyDict>> {
-    let t0 = Instant::now();
-    let params: Vec<SpreadParams> = spread_table
-        .into_iter()
-        .map(|(r_head, lb, heading_deg, intensity, flame, spotting_m)| {
+type SpreadRow = (f64, f64, f64, f64, f64, f64);
+#[derive(FromPyObject)]
+enum Landscape {
+    Packed((PyBackedBytes, PyBackedBytes)),
+    Lists((Vec<f64>, Vec<usize>)),
+}
+
+fn parse_table(rows: &[SpreadRow]) -> Vec<SpreadParams> {
+    rows.iter()
+        .copied()
+        .map(|(r_head, lb, bearing, intensity, flame, spotting_m)| {
             let ecc = (1.0 - 1.0 / (lb * lb)).max(0.0).sqrt();
+            let directional_rates = NEIGHBORS_16.map(|(_, _, _, angle)| {
+                let cos = (angle - bearing).to_radians().cos();
+                r_head * ((1.0 - ecc) / (1.0 - ecc * cos).max(1e-6))
+            });
             SpreadParams {
                 r_head,
-                ecc,
-                heading_rad: heading_deg.to_radians(),
+                directional_rates,
+                bearing,
                 intensity,
                 flame,
                 spotting_m,
             }
         })
-        .collect();
-
-    let max_time_s = time_hours * 3600.0;
-
-    let (
-        grid,
-        arrival,
-        max_intensity,
-        max_flame,
-        burned_cells,
-        main_ring,
-        iso_results,
-        spot_events,
-    ) = py.allow_threads(|| {
-        let grid = TerrainGrid::build(ig_lat, ig_lon, cell_size_m, grid_radius_cells);
-        let (arrival, max_intensity, max_flame, spot_events) =
-            run_dijkstra_core(&grid, cell_size_m, max_time_s, &params, n_hours, enable_spotting);
-
-        let burned_mask: Vec<bool> = arrival
-            .iter()
-            .map(|&t| t.is_finite() && t <= max_time_s)
-            .collect();
-        let burned_cells = burned_mask.iter().filter(|&&b| b).count();
-        let main_ring = mask_to_ring(&burned_mask, &grid, ig_lat, ig_lon, 48);
-
-        let max_hr = (time_hours.ceil() as usize).max(1);
-        let mut step_hrs: Vec<usize> = [1, 2, 3, 4, 6, 8, 10, 12]
-            .into_iter()
-            .filter(|&h| h <= max_hr)
-            .collect();
-        if !step_hrs.contains(&max_hr) {
-            step_hrs.push(max_hr);
-        }
-
-        let iso_results: Vec<(usize, f64, Vec<[f64; 2]>)> = step_hrs
-            .into_iter()
-            .map(|hr| {
-                let cutoff = (hr as f64) * 3600.0;
-                let hr_mask: Vec<bool> = arrival
-                    .iter()
-                    .map(|&t| t.is_finite() && t <= cutoff)
-                    .collect();
-                let hr_cells = hr_mask.iter().filter(|&&b| b).count();
-                let hr_acres =
-                    round1((hr_cells as f64) * cell_size_m * cell_size_m / SQ_METERS_PER_ACRE);
-                let ring = mask_to_ring(&hr_mask, &grid, ig_lat, ig_lon, 48);
-                (hr, hr_acres, ring)
-            })
-            .collect();
-
-        (
-            grid,
-            arrival,
-            max_intensity,
-            max_flame,
-            burned_cells,
-            main_ring,
-            iso_results,
-            spot_events,
-        )
-    });
-
-    let compute_ms = round2(t0.elapsed().as_secs_f64() * 1000.0);
-    let burned_area_m2 = (burned_cells as f64) * cell_size_m * cell_size_m;
-    let burned_area_acres = burned_area_m2 / SQ_METERS_PER_ACRE;
-    let center_idx = grid.center * grid.n + grid.center;
-
-    let ig_dict = PyDict::new(py);
-    ig_dict.set_item("latitude", ig_lat)?;
-    ig_dict.set_item("longitude", ig_lon)?;
-    ig_dict.set_item("elevation_m", round1(grid.elev[center_idx]))?;
-
-    let perim_geo = ring_to_geojson_py(py, &main_ring, "burned_perimeter", time_hours)?;
-
-    let py_isos = PyList::empty(py);
-    for (hr, hr_acres, ring) in &iso_results {
-        let iso_d = PyDict::new(py);
-        iso_d.set_item("hour", *hr)?;
-        iso_d.set_item("burned_acres", *hr_acres)?;
-        let label = format!("{}h", hr);
-        iso_d.set_item("geojson", ring_to_geojson_py(py, ring, &label, *hr as f64)?)?;
-        py_isos.append(iso_d)?;
-    }
-
-    let py_spots = PyList::empty(py);
-    for s in &spot_events {
-        let sd = PyDict::new(py);
-        sd.set_item("src_lat", round5(s.src_lat))?;
-        sd.set_item("src_lon", round5(s.src_lon))?;
-        sd.set_item("lat", round5(s.dst_lat))?;
-        sd.set_item("lon", round5(s.dst_lon))?;
-        sd.set_item("arrival_hours", round2(s.arrival_hours))?;
-        sd.set_item("distance_m", round1(s.distance_m))?;
-        py_spots.append(sd)?;
-    }
-
-    let burned_indices: Vec<usize> = arrival
-        .iter()
-        .enumerate()
-        .filter_map(|(i, &t)| (t.is_finite() && t <= max_time_s).then_some(i))
-        .collect();
-    let step = (burned_indices.len() / 120).max(1);
-    let py_sample = PyList::empty(py);
-    for &idx in burned_indices.iter().step_by(step) {
-        let pt = PyDict::new(py);
-        pt.set_item("lat", round5(grid.lat[idx]))?;
-        pt.set_item("lon", round5(grid.lon[idx]))?;
-        pt.set_item("arrival_hours", round2(arrival[idx] / 3600.0))?;
-        pt.set_item("elevation_m", round1(grid.elev[idx]))?;
-        pt.set_item("vegetation", VEG_NAMES[grid.veg[idx]])?;
-        py_sample.append(pt)?;
-    }
-
-    let out = PyDict::new(py);
-    out.set_item("model", "2d_terrain_rothermel_dijkstra_16dir")?;
-    out.set_item("engine", "rust_pyo3")?;
-    out.set_item("directions", 16)?;
-    out.set_item("compute_time_ms", compute_ms)?;
-    out.set_item("ignition_point", ig_dict)?;
-    out.set_item("time_hours", time_hours)?;
-    out.set_item("cell_size_m", cell_size_m)?;
-    out.set_item("grid_dimension", grid.n)?;
-    out.set_item("burned_cells", burned_cells)?;
-    out.set_item("burned_area_m2", round1(burned_area_m2))?;
-    out.set_item("burned_area_acres", round2(burned_area_acres))?;
-    out.set_item("max_byram_intensity_kw_m", round1(max_intensity))?;
-    out.set_item("max_flame_length_m", round2(max_flame))?;
-    out.set_item("perimeter_geojson", perim_geo)?;
-    out.set_item("isochrones", py_isos)?;
-    out.set_item("spot_fires", py_spots)?;
-    out.set_item("arrival_sample", py_sample)?;
-    Ok(out)
+        .collect()
 }
 
-/// Rayon-parallelized (zero-GIL) 16-direction Monte Carlo wildfire burn-probability ensemble.
+fn float_bytes<'py>(py: Python<'py>, values: &[f64]) -> PyResult<Bound<'py, PyBytes>> {
+    PyBytes::new_with(py, std::mem::size_of_val(values), |buf| {
+        for (out, val) in buf.chunks_exact_mut(8).zip(values) {
+            out.copy_from_slice(&val.to_ne_bytes());
+        }
+        Ok(())
+    })
+}
+
+// Return raw cells so both engines use a single Python implementation for exact
+// polygonization, cumulative arrival frames and ensemble distributions.
 #[pyfunction]
-#[pyo3(signature = (ig_lat, ig_lon, time_hours, cell_size_m, grid_radius_cells, member_tables))]
-fn run_monte_carlo_ensemble<'py>(
+#[pyo3(signature = (ig_lat, ig_lon, time_hours, cell_size_m, grid_radius_cells, spread_table, enable_spotting, landscape = None, *, starts=None, packed=false))]
+fn spread_grid<'py>(
     py: Python<'py>,
     ig_lat: f64,
     ig_lon: f64,
     time_hours: f64,
     cell_size_m: f64,
     grid_radius_cells: usize,
-    member_tables: Vec<Vec<(f64, f64, f64, f64, f64, f64)>>,
+    spread_table: Vec<SpreadRow>,
+    enable_spotting: bool,
+    landscape: Option<Landscape>,
+    starts: Option<Vec<(usize, usize)>>,
+    packed: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
-    let t0 = Instant::now();
-    let n_members = member_tables.len().max(1);
-    let max_time_s = time_hours * 3600.0;
-
-    let parsed_members: Vec<[SpreadParams; 6]> = member_tables
-        .into_iter()
-        .map(|tbl| {
-            let mut arr = [SpreadParams {
-                r_head: 0.0,
-                ecc: 0.0,
-                heading_rad: 0.0,
-                intensity: 0.0,
-                flame: 0.0,
-                spotting_m: 0.0,
-            }; 6];
-            for (i, (r_head, lb, heading_deg, intensity, flame, spotting_m)) in
-                tbl.into_iter().take(6).enumerate()
-            {
-                arr[i] = SpreadParams {
-                    r_head,
-                    ecc: (1.0 - 1.0 / (lb * lb)).max(0.0).sqrt(),
-                    heading_rad: heading_deg.to_radians(),
-                    intensity,
-                    flame,
-                    spotting_m,
-                };
+    if !time_hours.is_finite() || time_hours <= 0.0 {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "Invalid spread duration",
+        ));
+    }
+    if spread_table.is_empty() || spread_table.len() % 6 != 0 {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "Expected 6 fuel rows per hour",
+        ));
+    }
+    let (grid, arrival, intensity, flame, spots) = py.allow_threads(|| -> PyResult<_> {
+        let grid = TerrainGrid::build(ig_lat, ig_lon, cell_size_m, grid_radius_cells, landscape)?;
+        let starts = starts.unwrap_or_else(|| vec![(grid.center, grid.center)]);
+        if starts.len() > MAX_IGNITIONS || starts.iter().any(|&(r, c)| r >= grid.n || c >= grid.n) {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "Invalid start cells",
+            ));
+        }
+        let params = parse_table(&spread_table);
+        let (arrival, intensity, flame, spots) = run_dijkstra_core(
+            &grid,
+            cell_size_m,
+            time_hours * 3600.0,
+            &params,
+            &starts,
+            enable_spotting,
+        );
+        Ok((grid, arrival, intensity, flame, spots))
+    })?;
+    let out = PyDict::new(py);
+    if packed {
+        out.set_item("arrival", float_bytes(py, &arrival)?)?;
+        out.set_item("elevation", float_bytes(py, &grid.elev)?)?;
+        let vegetation = PyBytes::new_with(py, grid.veg.len(), |buf| {
+            for (out, value) in buf.iter_mut().zip(&grid.veg) {
+                *out = *value as u8;
             }
-            arr
+            Ok(())
+        })?;
+        out.set_item("vegetation", vegetation)?;
+    } else {
+        out.set_item("elevation", grid.elev)?;
+        out.set_item("vegetation", grid.veg)?;
+        out.set_item("arrival", arrival)?;
+    }
+    out.set_item("intensity", intensity)?;
+    out.set_item("flame", flame)?;
+    let events: Vec<_> = spots
+        .into_iter()
+        .map(|s| {
+            (
+                s.src_lat,
+                s.src_lon,
+                s.dst_lat,
+                s.dst_lon,
+                s.arrival_hours,
+                s.distance_m,
+            )
         })
         .collect();
+    out.set_item("spots", events)?;
+    Ok(out)
+}
 
-    let (member_acres, ring_p10, ring_p50, ring_p90) = py.allow_threads(|| {
-        let grid = TerrainGrid::build(ig_lat, ig_lon, cell_size_m, grid_radius_cells);
-        let total = grid.n * grid.n;
-        let cell_acres = (cell_size_m * cell_size_m) / SQ_METERS_PER_ACRE;
-
-        let member_results: Vec<(f64, Vec<bool>)> = parsed_members
-            .par_iter()
-            .map(|params| {
-                let (arrival, _, _, _) =
-                    run_dijkstra_core(&grid, cell_size_m, max_time_s, params, 1, false);
-                let mut burned_count = 0usize;
-                let mut mask = vec![false; total];
-                for i in 0..total {
-                    if arrival[i].is_finite() && arrival[i] <= max_time_s {
-                        mask[i] = true;
-                        burned_count += 1;
+/// Return per-cell member counts and per-member burned cell totals in input order.
+#[pyfunction]
+#[pyo3(signature = (ig_lat, ig_lon, time_hours, cell_size_m, grid_radius_cells, member_tables, landscape = None, *, probe=false))]
+fn ensemble_grid(
+    py: Python<'_>,
+    ig_lat: f64,
+    ig_lon: f64,
+    time_hours: f64,
+    cell_size_m: f64,
+    grid_radius_cells: usize,
+    member_tables: Vec<Vec<SpreadRow>>,
+    landscape: Option<Landscape>,
+    probe: bool,
+) -> PyResult<Option<(Vec<usize>, Vec<usize>)>> {
+    if !time_hours.is_finite()
+        || time_hours <= 0.0
+        || member_tables.is_empty()
+        || member_tables.len() > MAX_ENSEMBLE_MEMBERS
+        || member_tables.iter().any(|t| t.len() != 6)
+    {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "Expected a positive duration and 1 to 1024 members with 6 fuel rows each",
+        ));
+    }
+    py.allow_threads(|| {
+        let grid = TerrainGrid::build(ig_lat, ig_lon, cell_size_m, grid_radius_cells, landscape)?;
+        let max_time = time_hours * 3600.0;
+        let n = grid.n;
+        let starts = [(grid.center, grid.center)];
+        // Bound temporary grid storage by the pool size, not the number of members.
+        // Indexed chunks preserve member order regardless of Rayon scheduling.
+        let chunk_size = member_tables
+            .len()
+            .div_ceil(rayon::current_num_threads().min(32));
+        let clipped = AtomicBool::new(false);
+        let chunks: Vec<_> = member_tables
+            .par_chunks(chunk_size)
+            .map(|tables| {
+                let mut counts = vec![0usize; n * n];
+                let mut totals = Vec::with_capacity(tables.len());
+                for table in tables {
+                    if probe && clipped.load(AtomicOrdering::Relaxed) {
+                        break;
                     }
+                    let (arrival, _, _, _) = run_dijkstra_core(
+                        &grid,
+                        cell_size_m,
+                        max_time,
+                        &parse_table(table),
+                        &starts,
+                        false,
+                    );
+                    // A probe is requested only if a larger analytical grid is guaranteed.
+                    if probe
+                        && (0..n).any(|i| {
+                            arrival[i].is_finite()
+                                || arrival[n * (n - 1) + i].is_finite()
+                                || arrival[i * n].is_finite()
+                                || arrival[(i + 1) * n - 1].is_finite()
+                        })
+                    {
+                        clipped.store(true, AtomicOrdering::Relaxed);
+                        break;
+                    }
+                    let mut total = 0;
+                    for (count, t) in counts.iter_mut().zip(arrival) {
+                        if t.is_finite() && t <= max_time {
+                            *count += 1;
+                            total += 1;
+                        }
+                    }
+                    totals.push(total);
                 }
-                ((burned_count as f64) * cell_acres, mask)
+                (counts, totals)
             })
             .collect();
-
-        let mut burn_counts = vec![0usize; total];
-        let mut acres: Vec<f64> = Vec::with_capacity(n_members);
-        for (a, mask) in member_results {
-            acres.push(a);
-            for (i, burned) in mask.into_iter().enumerate() {
-                if burned {
-                    burn_counts[i] += 1;
-                }
-            }
+        if clipped.load(AtomicOrdering::Relaxed) {
+            return Ok(None);
         }
-
-        let denom = n_members as f64;
-        let mask_p10: Vec<bool> = burn_counts.iter().map(|&c| (c as f64) / denom >= 0.10).collect();
-        let mask_p50: Vec<bool> = burn_counts.iter().map(|&c| (c as f64) / denom >= 0.50).collect();
-        let mask_p90: Vec<bool> = burn_counts.iter().map(|&c| (c as f64) / denom >= 0.90).collect();
-
-        let ring_p10 = mask_to_ring(&mask_p10, &grid, ig_lat, ig_lon, 48);
-        let ring_p50 = mask_to_ring(&mask_p50, &grid, ig_lat, ig_lon, 48);
-        let ring_p90 = mask_to_ring(&mask_p90, &grid, ig_lat, ig_lon, 48);
-
-        (acres, ring_p10, ring_p50, ring_p90)
-    });
-
-    let compute_ms = round2(t0.elapsed().as_secs_f64() * 1000.0);
-    let mut sorted = member_acres.clone();
-    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(Ordering::Equal));
-    let mean = sorted.iter().sum::<f64>() / (sorted.len().max(1) as f64);
-    let max_val = sorted.last().copied().unwrap_or(0.0);
-
-    let stats = PyDict::new(py);
-    stats.set_item("p10", round2(percentile_sorted(&sorted, 10.0)))?;
-    stats.set_item("p50_median", round2(percentile_sorted(&sorted, 50.0)))?;
-    stats.set_item("p90", round2(percentile_sorted(&sorted, 90.0)))?;
-    stats.set_item("mean", round2(mean))?;
-    stats.set_item("max", round2(max_val))?;
-
-    let contours = PyDict::new(py);
-    contours.set_item("p10_outer", ring_to_geojson_py(py, &ring_p10, "p10_outer", time_hours)?)?;
-    contours.set_item("p50_median", ring_to_geojson_py(py, &ring_p50, "p50_median", time_hours)?)?;
-    contours.set_item("p90_core", ring_to_geojson_py(py, &ring_p90, "p90_core", time_hours)?)?;
-
-    let ig_dict = PyDict::new(py);
-    ig_dict.set_item("latitude", ig_lat)?;
-    ig_dict.set_item("longitude", ig_lon)?;
-
-    let out = PyDict::new(py);
-    out.set_item("engine", "rust_pyo3_rayon")?;
-    out.set_item("directions", 16)?;
-    out.set_item("compute_time_ms", compute_ms)?;
-    out.set_item("ensemble_members", n_members)?;
-    out.set_item("time_hours", time_hours)?;
-    out.set_item("ignition_point", ig_dict)?;
-    out.set_item("burned_area_acres_stats", stats)?;
-    out.set_item("probability_contours_geojson", contours)?;
-    Ok(out)
+        let mut counts = vec![0usize; n * n];
+        let mut totals = Vec::with_capacity(member_tables.len());
+        for (partial, members) in chunks {
+            for (count, value) in counts.iter_mut().zip(partial) {
+                *count += value;
+            }
+            totals.extend(members);
+        }
+        Ok(Some((counts, totals)))
+    })
 }
 
 #[pyfunction]
@@ -938,18 +788,58 @@ fn core_info(py: Python<'_>) -> PyResult<Bound<'_, PyDict>> {
     d.set_item("version", env!("CARGO_PKG_VERSION"))?;
     d.set_item("directions", 16)?;
     d.set_item("spotting_2d", true)?;
+    d.set_item("max_ignitions", MAX_IGNITIONS)?;
+    d.set_item("max_ensemble_members", MAX_ENSEMBLE_MEMBERS)?;
     d.set_item("rayon_threads", rayon::current_num_threads())?;
     Ok(d)
 }
 
 #[pymodule]
 fn _ca_climate_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    history::register(m)?;
+    raster::register(m)?;
+    statewide::register(m)?;
+    m.add("MAX_IGNITIONS", MAX_IGNITIONS)?;
+    m.add("MAX_ENSEMBLE_MEMBERS", MAX_ENSEMBLE_MEMBERS)?;
     m.add_function(wrap_pyfunction!(estimate_elevation, m)?)?;
     m.add_function(wrap_pyfunction!(estimate_elevation_grid, m)?)?;
     m.add_function(wrap_pyfunction!(is_in_california, m)?)?;
     m.add_function(wrap_pyfunction!(is_in_california_grid, m)?)?;
-    m.add_function(wrap_pyfunction!(simulate_2d_dijkstra, m)?)?;
-    m.add_function(wrap_pyfunction!(run_monte_carlo_ensemble, m)?)?;
+    m.add_function(wrap_pyfunction!(spread_grid, m)?)?;
+    m.add_function(wrap_pyfunction!(ensemble_grid, m)?)?;
     m.add_function(wrap_pyfunction!(core_info, m)?)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn multi_source_front_respects_barriers_and_earliest_arrival() {
+        let n = 9;
+        let mut grid = TerrainGrid {
+            n,
+            center: 4,
+            lat: vec![0.0; n],
+            lon: vec![0.0; n],
+            elev: vec![50.0; n * n],
+            veg: vec![0; n * n],
+        };
+        // A full row separates the southern strip from both ignitions.
+        grid.veg[6 * n..7 * n].fill(NONBURNABLE);
+        let rates = parse_table(&[(1.0, 1.0, 45.0, 500.0, 1.0, 0.0); 6]);
+        let run = |starts: &[(usize, usize)]| {
+            run_dijkstra_core(&grid, 100.0, 3600.0, &rates, starts, false).0
+        };
+        let both = run(&[(1, 1), (1, 7), (1, 7), (6, 1)]);
+        let left = run(&[(1, 1)]);
+        let right = run(&[(1, 7)]);
+        for i in 0..n * n {
+            assert_eq!(both[i], left[i].min(right[i]));
+        }
+        assert_eq!(both[n + 4], 300.0);
+        assert!(both[6 * n..].iter().all(|x| x.is_infinite()));
+        assert!(run(&[]).iter().all(|x| x.is_infinite()));
+    }
 }
