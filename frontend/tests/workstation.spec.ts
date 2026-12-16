@@ -34,7 +34,7 @@ test("save, compare, export and restore a complete study without changing the cl
   const file = page.waitForEvent("download");
   await button(page, "Export study").click();
   const result = JSON.parse(readFileSync(await (await file).path(), "utf8"));
-  expect(result.run.version).toBe("3.5.0");
+  expect(result.run.version).toBe("4.0.0.dev0");
   expect(result.settings.seed).toBe(61);
   expect(result.settings.moisture).toBe(7.5);
   expect(result.spread.grid_status.ignitions_used).toBe(2);

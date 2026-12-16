@@ -62,7 +62,7 @@ function shade(frac: number, light: number, solid?: string) {
   return "rgb(" + color.map((n) => Math.round(n * light)).join(",") + ")";
 }
 
-export function renderMesh(canvas: HTMLCanvasElement, tile: Terrain, camera: Camera, layer: Layer) {
+export function renderMesh(canvas: HTMLCanvasElement, tile: Terrain, camera: Camera, layer: Layer, burn?:number[], members?:number) {
   const ctx = prepare(canvas);
   const { dimension: n, elevation_m: heights, cell_size_m: cell } = tile;
   const [lo, hi] = limits(tile);
@@ -167,7 +167,7 @@ export function renderMesh(canvas: HTMLCanvasElement, tile: Terrain, camera: Cam
     const dz = (e.h + d.h - a.h - b.h) / (cell * 2);
     // Northwest hillshade uses physical gradients independent of the height slider.
     const light = (0.8 + 0.47 * dx + 0.4 * dz) / Math.hypot(1, dx, dz);
-    const fill =
+    const fill = burn?.[i] && layer !== "Coverage" ? (burn[i] === members ? "#f44939" : "#ffa12e") :
       layer === "Coverage"
         ? coverage[Number(valid) + (fuel === null ? 0 : 2)][1]
         : layer === "Fuels"

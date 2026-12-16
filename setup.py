@@ -25,7 +25,7 @@ if Path("frontend/dist/index.html").is_file():
 
 setup(
     name="california-climate-model",
-    version="3.5.0",
+    version="4.0.0.dev0",
     author="Cole Dexter",
     description=(
         "Physics-based California climate simulation, atmospheric diagnostics, "

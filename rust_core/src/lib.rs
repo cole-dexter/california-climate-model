@@ -11,6 +11,7 @@ use pyo3::prelude::*;
 use pyo3::pybacked::PyBackedBytes;
 use pyo3::types::{PyBytes, PyDict};
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+mod front;
 mod history;
 mod raster;
 mod statewide;
@@ -912,6 +913,7 @@ fn core_info(py: Python<'_>) -> PyResult<Bound<'_, PyDict>> {
 #[pymodule]
 fn _ca_climate_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     history::register(m)?;
+    m.add_function(wrap_pyfunction!(front::advance_front, m)?)?;
     raster::register(m)?;
     statewide::register(m)?;
     m.add("GRID_PHYSICS", true)?;

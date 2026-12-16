@@ -5,6 +5,8 @@ Explore California weather, county climate history, hourly hazards and wildfire 
 [![CI](https://github.com/cole-dexter/california-climate-model/actions/workflows/ci.yml/badge.svg)](https://github.com/cole-dexter/california-climate-model/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
+**Development preview** · [Explore local fire fronts, mapped weather and basin scenarios](docs/experimental-front.md). These tools are opt-in and unvalidated.
+
 ## Observatory 3.5
 
 [Get started](#quick-start) · [What changed and how to upgrade](docs/upgrade-3.5.md) · [Reproduce the validation](docs/upgrade-3.5.md#reproduce-the-results) · [Performance](docs/grid-physics.md#reproduce-offline)
@@ -105,7 +107,7 @@ python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000
 
 Open the [Observatory](http://localhost:8000/dashboard), [API reference](http://localhost:8000/docs) or [Prometheus metrics](http://localhost:8000/metrics/). The map requires WebGL 2. External tiles and current feeds need network access. County history, scenario calculations, event reconstructions and bundled perimeters work locally.
 
-**Upgrading an existing installation** requires reinstalling the Python dependencies and rebuilding the frontend. Version 3.5 reuses the 3.0 database schema. See the [upgrade notes](docs/upgrade-3.5.md) and [optional deployment settings](docs/deployment-3.5.md). If you have the optional Rust extension, install version 0.4.0 with the steps below to enable the new kernels. Before rebuilding Docker images, configure the two credentials described below.
+**Upgrading an existing installation** requires reinstalling the Python dependencies and rebuilding the frontend. Version 3.5 reuses the 3.0 database schema. See the [upgrade notes](docs/upgrade-3.5.md) and [optional deployment settings](docs/deployment-3.5.md). If you have the optional Rust extension, install version 0.5.0.dev0 with the steps below to enable the new kernels. Before rebuilding Docker images, configure the two credentials described below.
 
 
 ### 2. Command-Line Interface
@@ -168,7 +170,7 @@ Check the active engine at [API status](http://localhost:8000/api/v1/status). Se
   ```bash
   pip install maturin
   maturin build --release --manifest-path rust_core/Cargo.toml -i python3
-  pip install --force-reinstall rust_core/target/wheels/ca_climate_core-0.4.0-*.whl
+  pip install --force-reinstall rust_core/target/wheels/ca_climate_core-0.5.0.dev0-*.whl
   ```
 - **Standard Kubernetes** requires [cluster secrets](k8s/README.md) before running `bash k8s/deploy.sh`.
 - **Proxmox k3s**: See [`proxmox/INSTALLATION_GUIDE.md`](proxmox/INSTALLATION_GUIDE.md) and [`proxmox/README.md`](proxmox/README.md).

@@ -1,3 +1,4 @@
+import { FrontStudy, useStudy } from "./FrontStudy";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Crosshair, Mountain, RotateCcw, Scan, Wind } from "lucide-react";
 import {
@@ -75,7 +76,7 @@ function Legend({ tile, layer, us }: { tile: Terrain; layer: Layer; us: boolean 
   );
 }
 
-function Surface({ tile, weather, us }: { tile: Terrain; weather?: Hour; us: boolean }) {
+function Surface({ tile, weather, us, burn, members }: { burn?:number[]; members?:number; tile: Terrain; weather?: Hour; us: boolean }) {
   const ground = useRef<HTMLCanvasElement>(null);
   const air = useRef<HTMLCanvasElement>(null);
   const [size, resize] = useState(0);
@@ -110,8 +111,8 @@ function Surface({ tile, weather, us }: { tile: Terrain; weather?: Hour; us: boo
     return () => observer.disconnect();
   }, []);
   useLayoutEffect(() => {
-    setMesh(renderMesh(ground.current!, tile, camera, layer));
-  }, [tile, camera, layer, size]);
+    setMesh(renderMesh(ground.current!, tile, camera, layer, burn, members));
+  }, [tile, camera, layer, size, burn, members]);
   useEffect(() => {
     const ctx = prepare(air.current!);
     if (!canTrace || !traces || !mesh || wind == null || direction == null) return;
@@ -249,6 +250,7 @@ function Surface({ tile, weather, us }: { tile: Terrain; weather?: Hour; us: boo
             {heightLabel(tile.elevation_m[probe], us)} ·{" "}
             {fuel === null ? "No fuel data" : fuelName(tile.fuel_classes[fuel])}
           </span>
+          {burn && layer!=="Coverage" && <span>Burned in {burn[probe]} of {members} runs</span>}
           {probe !== center && (
             <span className="tr-offset">
               {[
@@ -372,6 +374,7 @@ export default function TerrainScene({ lat, lon, timeline, index, seek, us }: Pr
   const tile = query.data;
   const rows = timeline?.timeline;
   const weather = rows?.[index];
+  const study = useStudy(lat,lon,year,rows);
   useEffect(() => {
     if (!playing || !rows?.length) return;
     const handle = setTimeout(() => seek((index + 1) % rows.length), 1200);
@@ -408,7 +411,7 @@ export default function TerrainScene({ lat, lon, timeline, index, seek, us }: Pr
               </button>
             </div>
           ) : (
-            <Surface key={lat + "," + lon + "," + year} tile={tile} us={us} weather={weather} />
+            <Surface key={lat + "," + lon + "," + year} tile={tile} us={us} weather={weather} burn={study.trial?.counts[index-1]} members={study.trial?.members} />
           )}
           {rows && weather && (
             <WeatherTimeline
@@ -425,6 +428,7 @@ export default function TerrainScene({ lat, lon, timeline, index, seek, us }: Pr
         </div>
         <aside>
           <Conditions timeline={timeline} index={index} us={us} />
+          {tile && rows && rows.length>1 && !query.isError ? <FrontStudy study={study} index={index} us={us}/> : null}
           {tile && !query.isError && <Availability tile={tile} us={us} retry={() => query.refetch()} />}
         </aside>
       </div>

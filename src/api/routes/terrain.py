@@ -1,11 +1,18 @@
 """North-up samples for the terrain viewer. Missing measurements stay missing."""
 
+from threading import BoundedSemaphore
 from typing import Literal
 
 import numpy as np
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, HTTPException, Path
+from pydantic import Field
 
+from ...climate.basin import route
+from ...climate.hazards import HazardRequest
+from ...climate.models import GeographicPoint
+from ...data_ingestion.front_inputs import surfaces, weather_fields
 from ...data_ingestion.landscape import load_landscape
+from ...fire_risk import front
 
 router = APIRouter()
 
@@ -38,3 +45,89 @@ def terrain(
         "fuel": [ids.get(v) for v in vegetation],
         **grid.metadata,
     }
+
+
+_limit = BoundedSemaphore(2)
+
+
+class BasinRequest(HazardRequest):
+    area_km2: float = Field(gt=0, le=100000)
+    storage_mm: float = Field(gt=0, le=5000)
+    travel_h: float = Field(ge=0.1, le=720)
+
+
+@router.post("/basin")
+def basin(request: BasinRequest):
+    try:
+        return route(request, request.area_km2, request.storage_mm, request.travel_h)
+    except ValueError as ex:
+        raise HTTPException(422, str(ex)) from ex
+
+
+class FrontRequest(HazardRequest):
+    latitude: float = Field(ge=32, le=42.2)
+    longitude: float = Field(ge=-125, le=-113.8)
+    cell: Literal[40, 120] = 120
+    year: Literal[2016, 2025] = 2025
+    spatial: bool = False
+    mapped_inputs: bool = False
+    spotting: bool = False
+    feedback: bool = False
+    members: Literal[1, 5] = 1
+    dead_pct: float = Field(default=6, ge=1, le=100)
+    live_pct: float = Field(default=80, ge=10, le=400)
+
+
+@router.post("/front")
+def experiment(req: FrontRequest):
+    """Fixed tile, explicitly experimental, never used for notifications."""
+    if len(req.timeline) > 12 or any(
+        None in (h.temperature_c, h.humidity_pct, h.wind_speed_ms, h.wind_direction_deg, h.precipitation_mm_hr)
+        for h in req.timeline
+    ):
+        raise HTTPException(422, "Supply one to twelve complete weather hours")
+    if not _limit.acquire(False):
+        raise HTTPException(503, "Scenario workers busy")
+    try:
+        lat, lon = req.latitude, req.longitude
+        grid = load_landscape(lat, lon, req.cell, 32, year=req.year)
+        weather, source = weather_fields(req.timeline, lat, lon, 65, req.cell, req.spatial)
+        layers, ages = surfaces(lat, lon, 65, req.cell, req.timeline[0].timestamp) if req.mapped_inputs else ({}, {})
+        options = dict(dead=req.dead_pct, live=req.live_pct)
+        options.update(layers)
+        runs = []
+        outside = 0
+        for i in range(req.members):
+            arr, rows = front.spread(
+                GeographicPoint(lat, lon),
+                grid,
+                req.cell,
+                weather,
+                **options,
+                spotting=req.spotting,
+                feedback=req.feedback,
+                seed=42 + i,
+            )
+            if not runs:
+                history = rows
+            outside += rows[-1]["off_grid_landings"]
+            runs.append(arr)
+        counts = np.stack([(np.asarray(runs) <= 3600 * (i + 1)).sum(axis=0) for i in range(len(weather))])
+        return dict(
+            engine="rust" if front.advance_front is not None else "python",
+            source=source,
+            members=req.members,
+            cell=req.cell,
+            dimension=65,
+            history=history,
+            layer_age_hours=ages,
+            counts=counts.reshape(len(weather), -1).tolist(),
+            off_grid_landings=outside,
+            clipped=bool(outside or counts[:, [0, -1], :].any() or counts[:, :, [0, -1]].any()),
+            missing_fuel=int((grid.vegetation == None).sum()),  # noqa: E711
+            limitation="First member history. Counts are scenario frequencies. Unvalidated for safety decisions.",
+        )
+    except (KeyError, OSError, ValueError, TypeError, IndexError) as e:
+        raise HTTPException(422, "Check mapped fuel at ignition, terrain coverage and optional inputs") from e
+    finally:
+        _limit.release()

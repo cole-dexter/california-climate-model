@@ -134,3 +134,38 @@ def forecast_skill() -> dict:
             "folds": [],
             "limitations": ["Missing or invalid verification archive."],
         }
+
+
+def correct_ensemble(training, forecasts):
+    """Blend earlier-cycle residual learners with a raw, lead-matched forecast.
+
+    Rows are [wind, rain, temperature, previous wind, previous rain, UTC hour, lead].
+    Training tuples contain a row and the corresponding [wind, rain] observations.
+    """
+    from sklearn.ensemble import HistGradientBoostingRegressor
+    from threadpoolctl import threadpool_limits
+    import numpy as np
+
+    x, y = map(np.asarray, zip(*training))
+    query = np.asarray(forecasts)
+    if (
+        x.ndim != 2
+        or x.shape[1] != 7
+        or y.shape != (len(x), 2)
+        or query.ndim != 2
+        or query.shape[1] != 7
+        or not all(np.isfinite(a).all() for a in (x, y, query))
+    ):
+        raise ValueError("Invalid forecast panel")
+    predictions = []
+    with threadpool_limits(1):
+        for i in range(2):
+            offsets = []
+            for loss in ("absolute_error", "squared_error"):
+                model = HistGradientBoostingRegressor(
+                    loss=loss, max_iter=40, max_leaf_nodes=8, min_samples_leaf=40, early_stopping=False, random_state=42
+                )
+                model.fit(x, y[:, i] - x[:, i])
+                offsets.append(model.predict(query))
+            predictions.append(np.maximum(0.0, query[:, i] + np.mean(offsets, axis=0)))
+    return np.stack(predictions, axis=1)

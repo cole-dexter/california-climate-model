@@ -456,3 +456,11 @@
     max-width: 105px;
   }
 }
+.tr-study { padding:16px; display:grid; gap:10px; font-size:13px; align-content:start; }
+.tr-study label{display:flex; gap:8px;align-items:center;flex-wrap:wrap;}
+.tr-study input{accent-color:var(--teal);}
+.tr-study input[type=range]{width:100%;}
+.tr-study p{color:var(--soft);line-height:1.5;overflow-wrap:anywhere;}
+.tr-study b{color:#ff745e;}
+.tr-study em{color:#ffba55;font-style:normal;}
+.tr-study strong{color:var(--teal);}

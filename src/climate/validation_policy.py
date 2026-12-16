@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from numbers import Real
 import zlib
 from copy import deepcopy
 from statistics import fmean
@@ -117,3 +118,38 @@ def research_results() -> dict:
             "policy": POLICY,
         },
     }
+
+
+def independent_review(development_ids, comparisons, *, minimum_events=30):
+    """Screen a frozen candidate against both controls on paired, lower-is-better losses.
+
+    This never modifies a default. Event IDs must be stable across all runs and
+    supplied by the evaluator, who is responsible for the independence of units.
+    """
+    import numpy as np
+
+    if type(minimum_events) is not int or minimum_events < 2:
+        raise ValueError("Invalid event requirement")
+    known = set(development_ids)
+    seen = set()
+    losses = []
+    for row in comparisons:
+        uid = row["event_id"]
+        if not isinstance(uid, str) or not uid.strip() or uid in known or uid in seen:
+            raise ValueError("Duplicate, empty or development event")
+        seen.add(uid)
+        values = [row[k] for k in ("candidate", "current", "baseline")]
+        if any(isinstance(v, bool) or not isinstance(v, Real) or not math.isfinite(v) or v < 0 for v in values):
+            raise ValueError("Incomplete or invalid losses")
+        losses.append(values)
+    result = dict(n=len(losses), status="hold", upper95={})
+    if len(losses) < minimum_events:
+        return result
+    matrix = np.asarray(losses, float)
+    rng = np.random.default_rng(42)
+    delta = matrix[:, 0, None] - matrix[:, 1:]
+    means = [delta[rng.integers(len(matrix), size=len(matrix))].mean(axis=0) for _ in range(2000)]
+    result["upper95"] = dict(zip(("current", "baseline"), np.quantile(means, 0.975, axis=0).tolist()))
+    if max(result["upper95"].values()) < 0:
+        result["status"] = "eligible_for_review"
+    return result
