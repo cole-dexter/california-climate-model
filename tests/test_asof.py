@@ -174,6 +174,25 @@ def test_cpu_benchmark_records_raw_timings_and_requires_gpu(monkeypatch):
         benchmark_front.benchmark(repeats=0)
 
 
+def test_rotating_native_comparison_excludes_warmups(monkeypatch):
+    calls = []
+    advance = benchmark_front.advance_ensemble
+
+    def sample(*args, **kwargs):
+        calls.append("rust" if kwargs.get("native") else "cpu")
+        return advance(*args)
+
+    monkeypatch.setattr(benchmark_front, "_cuda", lambda: (None, "offline"))
+    monkeypatch.setattr(benchmark_front, "advance_ensemble", sample)
+    monkeypatch.setattr(benchmark_front, "advance_batch", None)
+    with pytest.raises(RuntimeError, match="Rust"):
+        benchmark_front.benchmark(1, 3, 2, require_native=True)
+    monkeypatch.setattr(benchmark_front, "advance_batch", object())
+    out = benchmark_front.benchmark(1, 3, 2, require_native=True, interleave=True)
+    assert calls == ["cpu", "cpu", "rust", "cpu", "rust", "rust", "cpu"]
+    assert [len(v) for v in out["samples_ms"].values()] == [2, 2]
+
+
 def test_hourly_water_fields_exact_ranges_and_one_version(monkeypatch):
     index = """1:10:d=2024080600:TMP:2 m above ground:12 hour fcst:
 2:16:d=2024080600:APCP:surface:0-12 hour acc fcst:

@@ -83,3 +83,14 @@ Use the soil saturation and starting snow water controls to compare runoff assum
 ## Historical observation inputs
 
 [Freeze the observation versions for a replay and check both input logs](observation-inputs.md). The helper uses an explicit issue schedule and leaves unavailable observations blank.
+
+## Compare transport on one host
+
+With the matching Rust wheel, CuPy and a CUDA device, run this from the repository root.
+
+```sh
+RAYON_NUM_THREADS=4 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  python -m scripts.benchmark_front --suite --interleave --require-native --require-gpu --repeats 12
+```
+
+For each synthetic batch size, the benchmark first warms each backend and verifies its output against NumPy. Interleaving rotates the order of NumPy, Rust, vectorized CuPy and fused CUDA across rounds. A multiple of four timed rounds balances the starting method. The reported medians include host conversions, transfers and synchronization. Allocation and validation of the input arrays inside the transport call are timed. Source generation, parity checks and initial kernel compilation are outside the timer. The JSON includes the requested Rayon thread count and every measured duration. Record the CPU, available cores, software versions and GPU alongside the results. Use separate processes when changing thread counts. These timings cannot estimate whole-incident runtime.

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import platform
 from statistics import median
 from time import perf_counter
@@ -12,7 +13,7 @@ from scripts.benchmark_gpu import _cuda
 from src.fire_risk.transport import advance_batch, advance_ensemble
 
 
-def benchmark(members=32, side=121, repeats=5, *, require_gpu=False):
+def benchmark(members=32, side=121, repeats=5, *, require_gpu=False, require_native=False, interleave=False):
     if not 1 <= members <= 256 or not 3 <= side <= 401 or members * side * side > 5_000_000 or not 1 <= repeats <= 30:
         raise ValueError("Invalid benchmark dimensions or repetitions")
     rng = np.random.default_rng(42)
@@ -29,6 +30,8 @@ def benchmark(members=32, side=121, repeats=5, *, require_gpu=False):
     cp, reason = _cuda()
     if require_gpu and cp is None:
         raise RuntimeError(reason)
+    if require_native and advance_batch is None:
+        raise RuntimeError("The matching Rust extension is required")
     reference = advance_ensemble(*args)
     result = dict(
         members=members,
@@ -44,6 +47,8 @@ def benchmark(members=32, side=121, repeats=5, *, require_gpu=False):
         numpy=np.__version__,
         python=platform.python_version(),
         seed=42,
+        rayon_threads_requested=os.getenv("RAYON_NUM_THREADS"),
+        interleaved=interleave,
         reference_sum=float(reference.sum()),
     )
     if cp is not None:
@@ -60,20 +65,27 @@ def benchmark(members=32, side=121, repeats=5, *, require_gpu=False):
         methods["rust_ms"] = {"native": True}
     if cp is not None:
         methods.update(vector_gpu_ms={"cuda": True, "fused": False}, gpu_ms={"cuda": True})
-    for key, options in methods.items():
-        timings = []
-        error = 0.0
-        for _ in range(1 + repeats):
-            start = perf_counter()
-            values = advance_ensemble(*args, **options)
-            if options.get("cuda"):
-                cp.cuda.get_current_stream().synchronize()
-            timings.append((perf_counter() - start) * 1000)
-            error = max(error, float(np.max(np.abs(values - reference))))
-            np.testing.assert_allclose(values, reference, atol=1e-9, rtol=1e-9)
-        result[key] = median(timings[1:])
-        result["samples_ms"][key] = timings[1:]
-        result["max_abs_error"][key] = error
+    keys = list(methods)
+    if interleave:
+        # One warm-up per backend, then rotate the first method on every timed round.
+        order = keys + [keys[(i + j) % len(keys)] for i in range(repeats) for j in range(len(keys))]
+    else:
+        order = [key for key in keys for _ in range(1 + repeats)]
+    timings = {k: [] for k in keys}
+    for key in order:
+        options = methods[key]
+        start = perf_counter()
+        values = advance_ensemble(*args, **options)
+        if options.get("cuda"):
+            cp.cuda.get_current_stream().synchronize()
+        timings[key].append((perf_counter() - start) * 1000)
+        error = float(np.max(np.abs(values - reference)))
+        np.testing.assert_allclose(values, reference, atol=1e-9, rtol=1e-9)
+        result["max_abs_error"][key] = max(result["max_abs_error"].get(key, 0.0), error)
+        del values
+    for key in keys:
+        result[key] = median(timings[key][1:])
+        result["samples_ms"][key] = timings[key][1:]
     return result
 
 
@@ -81,8 +93,20 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", action="store_true")
     parser.add_argument("--require-gpu", action="store_true")
+    parser.add_argument("--require-native", action="store_true")
+    parser.add_argument("--interleave", action="store_true", help="Rotate backend order across timing rounds")
     parser.add_argument("--repeats", type=int, default=5)
     args = parser.parse_args()
     cases = [(1, 65), (5, 65), (32, 121), (128, 121), (64, 201)] if args.suite else [(32, 121)]
-    results = [benchmark(n, s, args.repeats, require_gpu=args.require_gpu) for n, s in cases]
+    results = [
+        benchmark(
+            n,
+            s,
+            args.repeats,
+            require_gpu=args.require_gpu,
+            require_native=args.require_native,
+            interleave=args.interleave,
+        )
+        for n, s in cases
+    ]
     print(json.dumps(results if args.suite else results[0], indent=2, allow_nan=False))
