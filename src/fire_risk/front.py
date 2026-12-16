@@ -200,7 +200,13 @@ def spread(
     return arrival, history
 
 
-def advance_ensemble(phi, rate, x, y, seconds, *, cuda=False):
+try:
+    from _ca_climate_core import advance_batch
+except ImportError:
+    advance_batch = None
+
+
+def advance_ensemble(phi, rate, x, y, seconds, *, cuda=False, native=False):
     """Advance a batch of independent fronts under fixed rates. GPU is explicit."""
     arrays = [np.asarray(a, dtype=np.float64) for a in (phi, rate, x, y)]
     phi, rate, x, y = arrays
@@ -214,6 +220,13 @@ def advance_ensemble(phi, rate, x, y, seconds, *, cuda=False):
     ):
         raise ValueError("Expected finite, matching member x row x column arrays")
     steps = max(1, math.ceil(seconds * np.max(2 * rate + abs(x) + abs(y)) / 0.8))
+    if native:
+        if cuda or phi.shape[1] != phi.shape[2]:
+            raise ValueError("Rust requires square grids and CPU mode")
+        if advance_batch is None:
+            raise RuntimeError("Rebuild the Rust extension for ensemble support")
+        data = advance_batch(*(a.tobytes() for a in arrays), phi.shape[1], seconds / steps, steps)
+        return np.frombuffer(data, dtype=np.float64).reshape(phi.shape).copy()
     if cuda:
         import cupy as cp
 

@@ -81,6 +81,13 @@ def test_terrain_and_water_api(monkeypatch, tmp_path):
     c = TestClient(app)
     result = c.post(url + "front", json=dict(q, year=2016, spotting=True, members=5)).json()
     counts = np.asarray(result["counts"])
+    for h, row in enumerate(result["history"]):
+        assert row["min_cells"] <= row["median_cells"] <= row["max_cells"]
+        assert row["min_cells"] <= counts[h].sum() / 5 <= row["max_cells"]
+        assert 0 <= row["edge_members"] <= 5
+        assert bool(row["edge_members"]) == bool(
+            counts[h].reshape(65, 65)[[0, -1]].any() or counts[h].reshape(65, 65)[:, [0, -1]].any()
+        )
     assert counts.shape == (3, 4225) and counts.max() == 5 and (np.diff(counts, axis=0) >= 0).all()
     assert c.post(url + "front", json=dict(q, year=2016, spatial=True)).status_code == 422
     assert c.post(url + "front", json=dict(q, timeline=timeline[::2])).status_code == 422
@@ -94,6 +101,9 @@ def test_terrain_and_water_api(monkeypatch, tmp_path):
     data = c.post(url + "basin", json=basin).json()["series"]
     assert data[0]["snow_mm"] == 3 and data[1]["melt_mm"] > 0
     last = data[-1]
+    assert data[1]["rain_on_snow_mm"] == 25
+    assert last["peak_cms"] == max(r["discharge_cms"] for r in data)
+    assert last["cumulative_m3"] == pytest.approx(sum(r["routed_mm"] for r in data) * 1000)
     total = (
         sum(r["routed_mm"] + r["evaporation_mm"] for r in data)
         + last["stored_runoff_mm"]
@@ -158,3 +168,43 @@ def test_extension_follows_moving_edge():
     assert y[5, 8] and not y[5, 2] and not y[5, 9]
     assert np.array_equal(local_extension(a, a, 6, 6), a)
     assert np.array_equal(local_extension(a, b, 6, 6, cells=5), b)
+
+
+def test_fractional_growth_mass_and_direction():
+    from src.fire_risk.growth import fractional_growth
+
+    a = np.zeros((11, 11), bool)
+    a[5, 5] = True
+    b = a.copy()
+    b[5, 6] = True
+    ring = fractional_growth(a, 1.5)
+    assert ring[5, 4] == ring[4, 5] == 0.125
+    directed = fractional_growth(b, 2.5, before=a, elapsed=3, horizon=3)
+    assert directed[5, 7] > directed[5, 4]
+    for target in [0, 2, 2.01, 6, 91.5, 200]:
+        f = fractional_growth(b, target, before=a, elapsed=2, horizon=8)
+        assert f.sum() == pytest.approx(np.clip(target, 2, b.size))
+        assert np.all(f[b] == 1) and f.min() >= 0 and f.max() <= 1
+    with pytest.raises(ValueError):
+        fractional_growth(b, 2.2, before=a, elapsed=0, horizon=3)
+
+
+def test_threshold_retention():
+    from src.climate.hazard_skill import correct_ensemble
+
+    x = [9, 12.7, 25, 1, 0, 4, 3]
+    training = [(x, [2, 0])] * 100
+    assert (correct_ensemble(training, [x])[0] < x[:2]).all()
+    np.testing.assert_equal(correct_ensemble(training, [x], retain_exceedances=True)[0], x[:2])
+
+
+@pytest.mark.skipif(front.advance_batch is None, reason="Requires rebuilt native batch extension")
+def test_native_transport_batch():
+    rng = np.random.default_rng(598)
+    inputs = [rng.normal(size=(5, 17, 17)), rng.uniform(0, 0.001, (5, 17, 17)), *rng.normal(0, 0.003, (2, 5, 17, 17))]
+    expected = front.advance_ensemble(*inputs, 900)
+    np.testing.assert_allclose(front.advance_ensemble(*inputs, 900, native=True), expected, atol=1e-12)
+    with pytest.raises(ValueError):
+        front.advance_batch(b"", b"", b"", b"", 3, 1.0, 1)
+    with pytest.raises(ValueError):
+        front.advance_batch(*(a.tobytes() for a in inputs), 17, 10000.0, 1)

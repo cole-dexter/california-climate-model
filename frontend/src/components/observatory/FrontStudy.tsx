@@ -12,6 +12,11 @@ export type Trial = {
   clipped: boolean;
   history: {
     cells: number;
+    min_cells: number;
+    median_cells: number;
+    max_cells: number;
+    edge_members: number;
+    ensemble_off_grid_landings: number;
     spots: number;
     crown_cells: number;
     consumed_equivalent_cells: number;
@@ -25,6 +30,9 @@ type Water = {
     soil_mm: number;
     snow_mm: number;
     discharge_cms: number;
+    peak_cms: number;
+    cumulative_m3: number;
+    rain_on_snow_mm: number;
     deficit_mm: number;
   }[];
 };
@@ -49,6 +57,8 @@ export function useStudy(
   rows?: Hour[],
 ) {
   const [options, change] = useState(initial);
+  const [soil, setSoil] = useState(50);
+  const [snow, setSnow] = useState(0);
   const timeline = rows?.slice(0, -1).slice(0, 12);
   const basinInputs = {
     latitude: lat,
@@ -57,7 +67,7 @@ export function useStudy(
     area_km2: 1,
     storage_mm: 100,
     travel_h: 3,
-    environment: { soil_saturation_pct: 50, snow_water_equivalent_mm: 0 },
+    environment: { soil_saturation_pct: soil, snow_water_equivalent_mm: snow },
   };
   const payload = {
     latitude: lat,
@@ -88,6 +98,10 @@ export function useStudy(
   });
   return {
     basinInputs,
+    soil,
+    snow,
+    setSoil,
+    setSnow,
     options,
     change,
     active,
@@ -145,6 +159,27 @@ export function FrontStudy({
           {label}
         </label>
       ))}
+      <label>
+        Initial soil saturation · {study.soil}%
+        <input
+          type="range"
+          min="0"
+          max="100"
+          value={study.soil}
+          onChange={(e) => study.setSoil(+e.target.value)}
+        />
+      </label>
+      <label>
+        Initial snow water · {study.snow} mm
+        <input
+          type="range"
+          min="0"
+          max="1000"
+          step="10"
+          value={study.snow}
+          onChange={(e) => study.setSnow(+e.target.value)}
+        />
+      </label>
       <button className="control" onClick={run}>
         {active ? "Hide scenario" : "Run scenario"}
       </button>
@@ -176,8 +211,26 @@ export function FrontStudy({
                 <b>Red</b> all runs · <em>Orange</em> some runs. Tap a terrain
                 cell for counts. Coverage hides the overlay.
               </p>
-              {trial.clipped && (
-                <p role="alert">At least one run reached the grid edge.</p>
+              {trial.members > 1 && (
+                <p>
+                  Median area{" "}
+                  {area((frame.median_cells * trial.cell ** 2) / 4046.8564, us)}{" "}
+                  · range{" "}
+                  {area((frame.min_cells * trial.cell ** 2) / 4046.8564, us)} to{" "}
+                  {area((frame.max_cells * trial.cell ** 2) / 4046.8564, us)}
+                </p>
+              )}
+              {frame.edge_members > 0 && (
+                <p role="alert">
+                  {frame.edge_members} of {trial.members} runs reached the grid
+                  edge by this hour.
+                </p>
+              )}
+              {frame.ensemble_off_grid_landings > 0 && (
+                <p role="alert">
+                  {frame.ensemble_off_grid_landings} potential ember landings
+                  fell outside the grid across all runs.
+                </p>
               )}
               {trial.missing_fuel > 0 && (
                 <p>
@@ -199,8 +252,17 @@ export function FrontStudy({
                 {basin.snow_mm.toFixed(1)} mm snow water
               </p>
               <p>
-                Illustrative 1 km² basin · 100 mm soil storage, half full · 3 h
-                routing · no initial snow or baseflow.
+                Peak so far {basin.peak_cms.toFixed(3)} m³/s ·{" "}
+                {basin.cumulative_m3.toFixed(0)} m³ routed since start.
+              </p>
+              {basin.rain_on_snow_mm > 0 && (
+                <p>
+                  Rain on snow · {basin.rain_on_snow_mm.toFixed(1)} mm this hour
+                </p>
+              )}
+              <p>
+                Illustrative 1 km² basin · 100 mm soil storage · 3 h routing ·
+                no baseflow.
               </p>
             </>
           )}

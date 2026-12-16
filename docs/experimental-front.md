@@ -37,3 +37,15 @@ Use `python -m scripts.vegetation_condition current.tif minimum.tif maximum.tif 
 POST `/api/v1/terrain/basin` with a hazard request, starting soil saturation and snow water equivalent in the environment, basin area in square kilometres, soil capacity in mm and travel time in hours. The hourly balance tracks snow, melt, evaporation, soil storage and routed flow. Rain is uniform, burn severity can reduce infiltration and the channel starts empty. Point hazard screens remain separate from discharge. Use only for scenario comparisons.
 
 Run `python -m scripts.benchmark_front` to compare fixed-rate transport batches with optional CUDA via CuPy. This includes host transfers and checks numerical agreement. The web service uses the Rust extension when available and falls back to NumPy. GPU support covers only the transport kernel. Neither the experimental models nor the independent evaluation check changes deployed defaults.
+
+## Comparing runs
+
+The hourly replay reports the minimum, median and maximum footprint across members alongside first-run diagnostics. These are sample summaries. The range depends on member count and does not measure forecast confidence. Per-hour edge counts and cumulative potential off-grid landings include all members through the selected hour. The top-level clipped flag covers the entire run. Off-grid landings are excluded before evaluating ignition.
+
+Use the soil saturation and starting snow water controls to compare runoff assumptions. The plot reports discharge, peak discharge through the current hour and cumulative routed volume. Rain on snow counts liquid precipitation when snow was present before that hour's melt. The fire simulation uses weather at the start of each interval. The basin uses the precipitation reported at its end. Basin initial conditions do not change the fire forcing.
+
+## Experimental Python interfaces
+
+- Use `fractional_growth(current, cells)` in `src.fire_risk.growth` to distribute a partial final ring equally across tied cells. Supply `before`, `elapsed` and `horizon` together to prioritize previously advancing edges. Times must use the same units. The allocated area is bounded by the current footprint and tile. Keep the floating-point output for area calculations. Casting to a binary mask discards the partial coverage.
+- The optional `retain_exceedances=True` in `correct_ensemble` preserves a raw wind or precipitation threshold crossing whenever the corrected estimate drops below that threshold. It can retain false alarms and allow additional crossings. This experiment has no effect on live alerts.
+- Rebuild the extension for `advance_ensemble(..., native=True)`. Rayon distributes independent square grids across workers. Set `RAYON_NUM_THREADS` before Python starts to limit concurrency. The benchmark compares Rust, NumPy and available CUDA timings on the same inputs, including conversion costs. It times fixed-rate propagation only.

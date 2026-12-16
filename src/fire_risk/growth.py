@@ -96,3 +96,35 @@ def local_extension(before, current, elapsed, horizon, *, cells=None):
     threshold = np.partition(cost.ravel(), target - 1)[target - 1]
     low, high = cost < threshold, cost <= threshold
     return low if target - low.sum() <= high.sum() - target else high
+
+
+def fractional_growth(current, cells, *, before=None, elapsed=None, horizon=None):
+    """Allocate a nonshrinking footprint in cell equivalents, sharing the last distance tie.
+
+    Supply an earlier footprint and both intervals to favor the moving edge.
+    Output describes area fractions, not ignition probabilities.
+    """
+    mask = np.asarray(current, dtype=bool)
+    if mask.ndim != 2 or not mask.any() or not np.isfinite(cells) or cells < 0:
+        raise ValueError("Expected a nonempty footprint and finite nonnegative area")
+    if before is None:
+        if elapsed is not None or horizon is not None:
+            raise ValueError("Directional allocation needs a previous footprint")
+        cost = distance_transform_edt(~mask)
+    else:
+        previous = np.asarray(before, dtype=bool)
+        if (
+            previous.shape != mask.shape
+            or not previous.any()
+            or any(t is None or not np.isfinite(t) or t <= 0 for t in (elapsed, horizon))
+        ):
+            raise ValueError("Expected registered masks and positive finite intervals")
+        distance, nearest = distance_transform_edt(~mask, return_indices=True)
+        displacement = distance_transform_edt(~previous)[tuple(nearest)]
+        cost = distance / (1 + displacement * min(2, horizon / elapsed))
+    target = np.clip(cells, mask.sum(), mask.size)
+    cutoff = np.partition(cost.ravel(), int(np.ceil(target)) - 1)[int(np.ceil(target)) - 1]
+    result = (cost < cutoff).astype(float)
+    tied = cost == cutoff
+    result[tied] = (target - result.sum()) / tied.sum()
+    return result

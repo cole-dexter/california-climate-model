@@ -104,6 +104,12 @@ test("terrain scenarios track replay hours and clear after changed inputs", asyn
   await expect(page.getByText(/first run/)).toBeVisible();
   await expect(page.getByText(/Burned in 5 of 5 runs/)).toBeVisible();
   await expect(page.getByText(/routed flow/)).toBeVisible();
+  await expect(page.getByText(/Median area/)).toBeVisible();
+  await expect(page.getByText(/Peak so far/)).toBeVisible();
+  await page.getByLabel(/Initial snow water/).fill("100");
+  await expect(page.getByText(/Peak so far/)).toHaveCount(0);
+  await button(page, "Run scenario").click();
+  await expect(page.getByText(/Peak so far/)).toBeVisible();
   const download = page.waitForEvent("download");
   await button(page, "Export scenario").click();
   expect((await download).suggestedFilename()).toBe("terrain-scenario.json");

@@ -136,7 +136,7 @@ def forecast_skill() -> dict:
         }
 
 
-def correct_ensemble(training, forecasts):
+def correct_ensemble(training, forecasts, *, retain_exceedances=False):
     """Blend earlier-cycle residual learners with a raw, lead-matched forecast.
 
     Rows are [wind, rain, temperature, previous wind, previous rain, UTC hour, lead].
@@ -168,4 +168,10 @@ def correct_ensemble(training, forecasts):
                 model.fit(x, y[:, i] - x[:, i])
                 offsets.append(model.predict(query))
             predictions.append(np.maximum(0.0, query[:, i] + np.mean(offsets, axis=0)))
-    return np.stack(predictions, axis=1)
+    corrected = np.stack(predictions, axis=1)
+    if retain_exceedances:
+        # Keep known raw threshold crossings while allowing additional ones.
+        bounds = np.array([INDICATORS[k][2] for k in ("wind", "rain")])
+        protected = (query[:, :2] >= bounds) & (corrected < bounds)
+        corrected[protected] = query[:, :2][protected]
+    return corrected

@@ -22,6 +22,8 @@ def route(request: HazardRequest, area_km2, storage_mm, travel_h):
         else (0.65 * env.burn_severity_pct / 100 * math.exp(-env.burn_age_months / 24))
     )
     series = []
+    cumulative = 0.0
+    peak = 0.0
     checks = outlook(request)
     for h, screen in zip(request.timeline, checks["hourly"]):
         t, p = h.temperature_c, h.precipitation_mm_hr
@@ -40,6 +42,9 @@ def route(request: HazardRequest, area_km2, storage_mm, travel_h):
         reservoir += water - infiltration
         discharge = reservoir * fraction
         reservoir -= discharge
+        cumulative += discharge
+        flow = discharge * area_km2 / 3.6
+        peak = max(peak, flow)
         series.append(
             dict(
                 time=h.timestamp.isoformat(),
@@ -50,7 +55,11 @@ def route(request: HazardRequest, area_km2, storage_mm, travel_h):
                 evaporation_mm=et,
                 stored_runoff_mm=reservoir,
                 routed_mm=discharge,
-                discharge_cms=discharge * area_km2 / 3.6,
+                discharge_cms=flow,
+                peak_cms=peak,
+                cumulative_m3=cumulative * area_km2 * 1000,
+                rain_on_snow_mm=p if snow + melt > 0 else 0.0,
+                infiltration_mm=infiltration,
                 point_screens={k: s["level"] for k, s in screen["hazards"].items()},
             )
         )

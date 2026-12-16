@@ -914,6 +914,7 @@ fn core_info(py: Python<'_>) -> PyResult<Bound<'_, PyDict>> {
 fn _ca_climate_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     history::register(m)?;
     m.add_function(wrap_pyfunction!(front::advance_front, m)?)?;
+    m.add_function(wrap_pyfunction!(front::advance_batch, m)?)?;
     raster::register(m)?;
     statewide::register(m)?;
     m.add("GRID_PHYSICS", true)?;

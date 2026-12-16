@@ -96,7 +96,7 @@ def experiment(req: FrontRequest):
         options = dict(dead=req.dead_pct, live=req.live_pct)
         options.update(layers)
         runs = []
-        outside = 0
+        outside = np.zeros(len(weather), dtype=int)
         for i in range(req.members):
             arr, rows = front.spread(
                 GeographicPoint(lat, lon),
@@ -110,9 +110,24 @@ def experiment(req: FrontRequest):
             )
             if not runs:
                 history = rows
-            outside += rows[-1]["off_grid_landings"]
+            outside += [r["off_grid_landings"] for r in rows]
             runs.append(arr)
-        counts = np.stack([(np.asarray(runs) <= 3600 * (i + 1)).sum(axis=0) for i in range(len(weather))])
+        counts = []
+        arrivals = np.stack(runs)
+        for hour, row in enumerate(history, 1):
+            reached = arrivals <= 3600 * hour
+            extent = reached.sum(axis=(1, 2))
+            count = reached.sum(axis=0)
+            counts.append(count.ravel().tolist())
+            row.update(
+                min_cells=int(extent.min()),
+                median_cells=float(np.median(extent)),
+                max_cells=int(extent.max()),
+                edge_members=int(
+                    (reached[:, [0, -1], :].any(axis=(1, 2)) | reached[:, :, [0, -1]].any(axis=(1, 2))).sum()
+                ),
+                ensemble_off_grid_landings=int(outside[hour - 1]),
+            )
         return dict(
             engine="rust" if front.advance_front is not None else "python",
             source=source,
@@ -121,9 +136,9 @@ def experiment(req: FrontRequest):
             dimension=65,
             history=history,
             layer_age_hours=ages,
-            counts=counts.reshape(len(weather), -1).tolist(),
-            off_grid_landings=outside,
-            clipped=bool(outside or counts[:, [0, -1], :].any() or counts[:, :, [0, -1]].any()),
+            counts=counts,
+            off_grid_landings=int(outside[-1]),
+            clipped=bool(outside[-1] or history[-1]["edge_members"]),
             missing_fuel=int((grid.vegetation == None).sum()),  # noqa: E711
             limitation="First member history. Counts are scenario frequencies. Unvalidated for safety decisions.",
         )
