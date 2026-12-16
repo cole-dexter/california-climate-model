@@ -26,11 +26,20 @@ type Observations = {
   environment: Record<string, number>;
   as_of: string;
   mode: string;
-  sources: { name: string; id: string; count: number; url: string; detail: string; status: string }[];
+  sources: {
+    name: string;
+    id: string;
+    count: number;
+    url: string;
+    detail: string;
+    status: string;
+  }[];
   observations: {
     source: string;
     site: string;
     observed_at: string;
+    available_at?: string;
+    time_basis?: string;
     distance_km: number;
     values: Record<string, number>;
   }[];
@@ -110,14 +119,43 @@ const example: Record<string, number> = {
   mixing_height_m: 650,
   background_pm25_ug_m3: 8,
 };
+function ObservationTimes({ item }: { item: Observations["observations"][number] }) {
+  const satellite = item.source === "goes" || item.source === "glm";
+  const posted = item.available_at;
+  const delay = posted ? (Date.parse(posted) - Date.parse(item.observed_at)) / 1000 : NaN;
+  const utc = (t: string) =>
+    Number.isFinite(Date.parse(t)) ? new Date(t).toISOString().replace("T", " ").replace(".000Z", "Z") : t;
+  return (
+    <div className="hz-clock">
+      <span>
+        {satellite ? "Scan ended" : "Observed"}{" "}
+        <time dateTime={item.observed_at}>{utc(item.observed_at)}</time>
+      </span>
+      {posted && (
+        <span>
+          {satellite ? "Cloud posting" : (item.time_basis ?? "Record updated")}{" "}
+          <time dateTime={posted}>{utc(posted)}</time>
+          {satellite && Number.isFinite(delay) && delay >= 0 && <strong> · +{round(delay, 1)} s</strong>}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function Evidence({
   data,
   loading,
   refresh,
+  live,
+  reserve,
+  setReserve,
 }: {
   data?: Observations;
   loading: boolean;
   refresh: () => void;
+  live: boolean;
+  reserve: number;
+  setReserve: (seconds: number) => void;
 }) {
   return (
     <details className="hz-panel hz-evidence">
@@ -132,6 +170,17 @@ function Evidence({
         </span>
         <ChevronDown size={16} />
       </summary>
+      {live && (
+        <label className="hz-reserve">
+          Processing time after GOES or GLM posting
+          <select value={reserve} onChange={(event) => setReserve(Number(event.target.value))}>
+            <option value="0">Use latest available scan</option>
+            <option value="60">Allow 1 minute</option>
+            <option value="300">Allow 5 minutes</option>
+            <option value="900">Allow 15 minutes</option>
+          </select>
+        </label>
+      )}
       {!data && !loading && (
         <button className="control" onClick={refresh}>
           Retry sources
@@ -164,8 +213,7 @@ function Evidence({
                       <b>
                         {o.site} · {round(o.distance_km)} km
                       </b>{" "}
-                      · {o.observed_at}
-                      <br />
+                      <ObservationTimes item={o} />
                       {Object.entries(o.values)
                         .map(
                           ([k, v]) =>
@@ -246,7 +294,15 @@ export default function HazardsView({ point, timeline, source, scene, us, initia
   const [draft, setDraft] = useState<Record<string, number>>({});
   const [showForm, setShowForm] = useState(false);
   const { q, extra, thunder, payload, coords } = useHazardOutlook(point, timeline, source, scene, overrides);
-  const nearby = useFeed<Observations>("environment/nearby?" + coords + "&radius_km=50&live=" + live, live);
+  const [reserve, setReserve] = useState(0);
+  const nearby = useFeed<Observations>(
+    "environment/nearby?" +
+      coords +
+      "&radius_km=50&live=" +
+      live +
+      (live && reserve ? "&satellite_processing_seconds=" + reserve : ""),
+    live,
+  );
   const result = q.data;
   const peak = result?.summary[active];
   const n =
@@ -293,7 +349,8 @@ export default function HazardsView({ point, timeline, source, scene, us, initia
         </div>
         <div className="hz-tools">
           <button className="control" aria-expanded={showForm} onClick={review}>
-            <SlidersHorizontal size={16} /> Site inputs{manual ? " · " + Object.keys(overrides).length : ""}
+            <SlidersHorizontal size={16} /> Site inputs
+            {manual ? " · " + Object.keys(overrides).length : ""}
           </button>
           <button
             aria-label="Download hazard outlook"
@@ -301,7 +358,12 @@ export default function HazardsView({ point, timeline, source, scene, us, initia
             disabled={!result}
             onClick={() =>
               downloadJson(
-                { request: payload, result, thunder: thunder.data, supplementary: extra.data },
+                {
+                  request: payload,
+                  result,
+                  thunder: thunder.data,
+                  supplementary: extra.data,
+                },
                 "hazard-outlook.json",
               )
             }
@@ -518,10 +580,16 @@ export default function HazardsView({ point, timeline, source, scene, us, initia
         </div>
       )}
       <Evidence
-        data={!nearby.error && Array.isArray(nearby.data?.observations) && Array.isArray(nearby.data?.sources)
-          ? nearby.data : undefined}
+        data={
+          !nearby.error && Array.isArray(nearby.data?.observations) && Array.isArray(nearby.data?.sources)
+            ? nearby.data
+            : undefined
+        }
         loading={nearby.isLoading}
         refresh={() => nearby.refetch()}
+        live={live}
+        reserve={reserve}
+        setReserve={setReserve}
       />
       {result && (
         <details className="hz-panel">

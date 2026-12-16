@@ -157,6 +157,9 @@ def test_abi_grid_projection_matches_palisades_scene():
         mask = f.create_dataset("Mask", (1500, 2500), "i2", chunks=(50, 50), fillvalue=100)
         mask[586, 2050] = 30
         mask[586, 2051] = 35
+        mask[586, 2052] = 10
+        quality = f.create_dataset("DQF", (1500, 2500), "i1", chunks=(50, 50), fillvalue=0)
+        quality[586, 2052] = 2
         power = f.create_dataset("Power", (1500, 2500), "f4", chunks=(50, 50), fillvalue=-9.0)
         power[586, 2050] = 504.927
     rows = env.satellite("goes", buf.getvalue())
@@ -175,12 +178,20 @@ def test_latest_granule_is_available_and_within_time_window(monkeypatch):
     def objects(url, **params):
         return (
             "<ListBucketResult>"
-            + "".join("<Key>" + params["prefix"] + k + "</Key>" for k in keys)
+            + "".join(
+                "<Contents><Key>"
+                + params["prefix"]
+                + k
+                + "</Key><ETag>"
+                + "a" * 32
+                + "</ETag><LastModified>2025-01-07T22:04:20Z</LastModified></Contents>"
+                for k in keys
+            )
             + "</ListBucketResult>"
         ).encode()
 
     monkeypatch.setattr(env, "_read", objects)
-    assert env._satellite_key("goes", cutoff).endswith(keys[0])
+    assert env.granule_at("goes", cutoff).filename == keys[0]
 
 
 def test_fems_site_and_observed_fuel_are_preserved(monkeypatch):
@@ -188,6 +199,7 @@ def test_fems_site_and_observed_fuel_are_preserved(monkeypatch):
         "geometry": {"x": -118.304, "y": 34.585},
         "attributes": {
             "Site_Name": "SCE-Lincoln Crest",
+            "Status": "Submitted",
             "Fuel_Type": "Chamise",
             "Sample": 1718712000000,
             "Sample_Average_Value": 116.9,
@@ -200,3 +212,98 @@ def test_fems_site_and_observed_fuel_are_preserved(monkeypatch):
     assert "Chamise" in rows[0]["site"]
     assert not env._select("nfmd", rows, 34.585, -118.304, 10, cutoff, True)
     assert not env._select("nfmd", rows, 34.585, -118.304, 10, env._instant("2024-06-20T00:00:00Z"), False)
+
+
+def test_cloud_version_can_arrive_after_product_creation(monkeypatch):
+    name = "OR_ABI-L2-FDCC-M6_G18_s20250072201172_e20250072203545_c20250072204146.nc"
+
+    def read(_, **params):
+        if "generation" in params:
+            return b"changed bytes"
+        return json.dumps(
+            dict(
+                items=[
+                    dict(
+                        name=params["prefix"] + name,
+                        timeCreated="2025-01-07T22:04:18Z",
+                        timeFinalized="2025-01-07T22:04:19.378Z",
+                        md5Hash="AAAAAAAAAAAAAAAAAAAAAA==",
+                        generation="2",
+                    )
+                ]
+            )
+        ).encode()
+
+    monkeypatch.setattr(env, "_read", read)
+    with pytest.raises(ValueError):
+        env.granule_at("goes", env._instant("2025-01-07T22:04:19Z"), bucket="gcs")
+    g = env.granule_at("goes", env._instant("2025-01-07T22:04:19.378Z"), bucket="gcs")
+    assert g.filename == name and g.generation == "2" and g.created < g.published
+    with pytest.raises(ValueError, match="checksum"):
+        g.observations("goes")
+
+
+def test_archived_glm_waits_until_its_object_was_finalized():
+    p = dict(latitude=38.52, longitude=-120.12)
+    before = env.nearby(**p, as_of=env._instant("2024-07-13T23:01:00Z"))
+    after = env.nearby(**p, as_of=env._instant("2024-07-13T23:01:04Z"))
+    assert not any(r["source"] == "glm" for r in before["observations"])
+    assert any(r["source"] == "glm" for r in after["observations"])
+
+
+def test_fuel_sample_state_modification_and_age_class(monkeypatch):
+    def row(kind, status="Submitted", lag=1):
+        sample = cutoff - timedelta(hours=48)
+        return dict(
+            geometry=dict(x=-118.304, y=34.585),
+            attributes=dict(
+                Site_Name="Sample",
+                Fuel_Type=kind,
+                Sample=sample.timestamp() * 1000,
+                Status=status,
+                Sample_Average_Value=8,
+                Modified_time=(sample + timedelta(hours=lag)).timestamp() * 1000,
+            ),
+        )
+
+    samples = [row("10-Hour"), row("100-Hour"), row("1000-Hour", "Draft"), row("Chamise", lag=-1)]
+    monkeypatch.setattr(env, "_read", lambda *a, **kw: json.dumps(dict(features=samples)))
+    rows = env._arc("nfmd", 34.585, -118.304, 10, cutoff)
+    assert len(rows) == 2
+    available = env._select("nfmd", rows, 34.585, -118.304, 10, cutoff, True)
+    assert len(available) == 1 and available[0]["fuel_type"] == "100-Hour"
+
+
+def test_processing_budget_selects_previous_object_across_utc_hour(monkeypatch):
+    old = "OR_ABI-L2-FDCC-M6_G18_s20250072156172_e20250072158545_c20250072159146.nc"
+    new = "OR_ABI-L2-FDCC-M6_G18_s20250072201172_e20250072203545_c20250072204146.nc"
+
+    def objects(prefix, bucket):
+        if prefix.endswith("/22/"):
+            yield prefix + new, "2025-01-07T22:04:20Z", "a" * 32, None
+        elif prefix.endswith("/21/"):
+            yield prefix + old, "2025-01-07T21:59:20Z", "b" * 32, None
+
+    monkeypatch.setattr(env, "_objects", objects)
+    assert env.granule_at("goes", cutoff, processing_seconds=40).filename == new
+    assert env.granule_at("goes", cutoff, processing_seconds=41).filename == old
+    with pytest.raises(ValueError, match="recent"):
+        env.granule_at("goes", cutoff + timedelta(minutes=30), processing_seconds=60)
+    for invalid in (-1, 1801, 0.5, True):
+        with pytest.raises(ValueError, match="seconds"):
+            env.granule_at("goes", cutoff, processing_seconds=invalid)
+
+
+def test_archive_processing_time_affects_only_abi_and_glm():
+    def request(seconds):
+        return client.get(
+            "/api/v1/environment/nearby",
+            params={**point, "as_of": cutoff.isoformat(), "satellite_processing_seconds": seconds},
+        )
+
+    before = request(40).json()
+    after = request(41).json()
+    assert before["satellite_processing_seconds"] == 40
+    assert any(r["source"] == "goes" for r in before["observations"])
+    assert [r for r in before["observations"] if r["source"] != "goes"] == after["observations"]
+    assert request(-1).status_code == request(1801).status_code == 422

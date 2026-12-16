@@ -206,6 +206,23 @@
   color: var(--soft);
   border-top: 1px solid var(--line);
 }
+.hz-clock {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+.hz-clock time,
+.hz-clock strong {
+  color: #d1e7ec;
+}
+.hz-reserve {
+  display: block;
+  margin: 18px 0;
+  max-width: 26rem;
+  font-size: 13px;
+  color: var(--soft);
+}
 .hz-inputs label {
   font-size: 13px;
   color: var(--soft);

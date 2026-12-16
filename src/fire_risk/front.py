@@ -6,7 +6,12 @@ import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 from ..climate.models import AtmosphericConditions
+from . import ellipse, embers
+from .growth import growth_step
 from .fire_indices import calculate_rothermel_spread
+from .transport import _upwind
+from .transport import advance_batch as advance_batch
+from .transport import advance_ensemble as advance_ensemble
 
 try:
     from _ca_climate_core import advance_front
@@ -16,24 +21,31 @@ except ImportError:
 
 def advance(phi, rate, x, y, seconds, native=True):
     """Upwind normal expansion plus positive projected drift, with a CFL bound."""
-    steps = max(1, math.ceil(seconds * np.max(2 * rate + abs(x) + abs(y)) / 0.8))
+    fields = [np.asarray(a, dtype=np.float64) for a in (phi, rate, x, y)]
+    phi, rate, x, y = fields
+    if (
+        phi.ndim != 2
+        or len(phi) != phi.shape[1]
+        or not 3 <= len(phi) <= 1025
+        or not math.isfinite(seconds)
+        or seconds <= 0
+        or not all(a.shape == phi.shape and np.isfinite(a).all() for a in fields)
+        or rate.min() < 0
+    ):
+        raise ValueError("Expected finite matching square fields and a positive time interval")
+    bound = seconds * np.max(2 * rate + abs(x) + abs(y)) / 0.8
+    if bound > 2048:
+        raise ValueError("Time step exceeds the integration limit")
+    steps = max(1, math.ceil(bound))
     dt = seconds / steps
+    if native and advance_batch is not None:
+        data = advance_batch(*(a.tobytes() for a in fields), len(phi), dt, steps)
+        return np.frombuffer(data, dtype=np.float64).reshape(phi.shape).copy()
     if native and advance_front is not None:
         return np.asarray(advance_front(*(a.ravel().tolist() for a in (phi, rate, x, y)), len(phi), dt, steps)).reshape(
             phi.shape
         )
     return _upwind(np, phi, rate, x, y, dt, steps)
-
-
-def _upwind(xp, phi, rate, x, y, dt, steps):
-    for _ in range(steps):
-        a = xp.pad(phi, [(0, 0)] * (phi.ndim - 2) + [(1, 1), (1, 1)], mode="edge")
-        left, right = phi - a[..., 1:-1, :-2], phi - a[..., 1:-1, 2:]
-        up, down = phi - a[..., :-2, 1:-1], phi - a[..., 2:, 1:-1]
-        grad = xp.sqrt(xp.maximum(0, xp.maximum(left, right)) ** 2 + xp.maximum(0, xp.maximum(up, down)) ** 2)
-        drift = xp.maximum(x, 0) * left - xp.minimum(x, 0) * right + xp.maximum(y, 0) * up - xp.minimum(y, 0) * down
-        phi = phi - dt * (rate * grad + xp.maximum(0, drift))
-    return phi
 
 
 def spread(
@@ -49,11 +61,15 @@ def spread(
     urban=None,
     stress=0.0,
     spotting=False,
+    wind_following=False,
+    elliptical=False,
     feedback=False,
     seed=42,
     native=True,
 ):
     """Each forcing dictionary covers one hour. Fields may be scalar or registered 2D arrays."""
+    if wind_following and not spotting:
+        raise ValueError("Wind-following transport requires spotting")
     z = grid.elevation_m
     n = len(z)
     if (
@@ -91,6 +107,8 @@ def spread(
     sy, sx = np.gradient(z, cell)
     rng = np.random.default_rng(seed)
     history = []
+    cloud = []
+    previous = starts
     ember_count = 0
     outside = 0
     speeds = np.array([0.0, 3.0, 6.0, 10.0, 15.0, 22.0, 32.0, 50.0])
@@ -109,7 +127,7 @@ def spread(
         norm = np.maximum(speed, 0.01)
         grade = np.clip((east * sx + south * sy) / norm, -0.4, 0.4)
         local = speed * (1 + 0.65 * grade)
-        head, base, intensity = [np.zeros_like(z, float) for _ in range(3)]
+        head, base, back, intensity = [np.zeros_like(z, float) for _ in range(4)]
         crown = np.zeros_like(burn)
         for kind, index in groups:
             table = []
@@ -139,11 +157,12 @@ def spread(
                     [
                         result["spread_rate_ms"],
                         result["flank_spread_rate_ms"],
+                        result["backing_spread_rate_ms"],
                         result["byram_intensity_kw_m"],
                         result["crown_fire_type"] in ("passive_crown", "active_crown"),
                     ]
                 )
-            for arr, values in zip((head, base, intensity, crown), zip(*table)):
+            for arr, values in zip((head, base, back, intensity, crown), zip(*table)):
                 val = np.interp(local[index], speeds, values)
                 arr[index] = val >= 0.5 if arr is crown else val
         factor = np.clip(np.exp(-0.035 * (dead - 6)) * (1 + 0.3 * stress), 0.1, 1.5)
@@ -152,10 +171,27 @@ def spread(
         drift = np.maximum(0.0, head - base) * factor / cell
         x = drift * east / norm + isotropic * np.clip(sx, -0.5, 0.5)
         y = drift * south / norm + isotropic * np.clip(sy, -0.5, 0.5)
+        if elliptical:
+            # Length and width are derived from the same rate table as the reference front.
+            ex = np.divide(east, speed, out=np.ones_like(speed), where=speed > 0)
+            ey = np.divide(south, speed, out=np.zeros_like(speed), where=speed > 0)
+            center = 0.5 * (head - back) * factor / cell
+            major = 0.5 * (head + back) * factor / cell
+            velocities = (
+                center * ex + isotropic * np.clip(sx, -0.5, 0.5),
+                center * ey + isotropic * np.clip(sy, -0.5, 0.5),
+                major * ex,
+                major * ey,
+                -isotropic * ey,
+                isotropic * ex,
+            )
         for q in range(4):
             now = hour * 3600 + 900 * q
             old = phi
-            phi = advance(phi, isotropic, x, y, 900, native)
+            if elliptical:
+                phi = ellipse.advance(phi, *velocities, 900, native=native)
+            else:
+                phi = advance(phi, isotropic, x, y, 900, native)
             crossed = (phi <= 0) & (old > 0)
             arrival[crossed] = now + 900 * old[crossed] / (old[crossed] - phi[crossed])
             if spotting:
@@ -163,6 +199,13 @@ def spread(
                 if len(candidates):
                     for i, j in candidates[rng.choice(len(candidates), min(32, len(candidates)), replace=False)]:
                         flight = min(480, rng.lognormal(4.4, 0.7))
+                        if wind_following:
+                            cloud.append(
+                                embers.Ember(
+                                    i, j, arrival[i, j], arrival[i, j] + flight, rng.normal(0, 0.17), rng.random()
+                                )
+                            )
+                            continue
                         if arrival[i, j] + flight + 180 > now + 900:
                             continue
                         angle = np.arctan2(south[i, j], east[i, j]) + rng.normal(0, 0.17)
@@ -171,22 +214,32 @@ def spread(
                         if not (0 <= a < n and 0 <= b < n):
                             outside += 1
                             continue
-                        if (
-                            burn[a, b]
-                            and phi[a, b] > 0
-                            and rng.random() < 0.4 * np.exp(-dead[a, b] / 15)
-                        ):
+                        if burn[a, b] and phi[a, b] > 0 and rng.random() < 0.4 * np.exp(-dead[a, b] / 15):
                             phi = np.minimum(
                                 phi, distance_transform_edt(~((np.arange(n)[:, None] == a) & (np.arange(n) == b))) - 0.5
                             )
                             arrival[a, b] = now + 900
                             ember_count += 1
+                if cloud:
+                    cloud, ignitions, exits = embers.propagate(
+                        cloud, now, now + 900, east, south, cell, burn, phi > 0, dead, native
+                    )
+                    outside += exits
+                    if ignitions.any():
+                        phi = np.minimum(phi, distance_transform_edt(~ignitions) - 0.5)
+                        arrival[ignitions] = now + 900
+                        ember_count += int(ignitions.sum())
+        current = np.isfinite(arrival)
+        change = growth_step(previous, current, cell)
+        previous = current
         age = np.maximum(0, (hour + 1) * 3600 - arrival)
         history.append(
             dict(
                 hour=hour + 1,
                 cells=int(np.isfinite(arrival).sum()),
                 spots=ember_count,
+                pending_embers=len(cloud),
+                **change,
                 off_grid_landings=outside,
                 crown_cells=int(((arrival >= hour * 3600) & np.isfinite(arrival) & crown).sum()),
                 consumed_equivalent_cells=float((1 - np.exp(-age / 1800)).sum()),
@@ -198,37 +251,3 @@ def spread(
     if not history:
         raise ValueError("No forcing")
     return arrival, history
-
-
-try:
-    from _ca_climate_core import advance_batch
-except ImportError:
-    advance_batch = None
-
-
-def advance_ensemble(phi, rate, x, y, seconds, *, cuda=False, native=False):
-    """Advance a batch of independent fronts under fixed rates. GPU is explicit."""
-    arrays = [np.asarray(a, dtype=np.float64) for a in (phi, rate, x, y)]
-    phi, rate, x, y = arrays
-    if (
-        phi.ndim != 3
-        or not phi.size
-        or not math.isfinite(seconds)
-        or seconds <= 0
-        or any(a.shape != phi.shape or not np.isfinite(a).all() for a in arrays)
-        or rate.min() < 0
-    ):
-        raise ValueError("Expected finite, matching member x row x column arrays")
-    steps = max(1, math.ceil(seconds * np.max(2 * rate + abs(x) + abs(y)) / 0.8))
-    if native:
-        if cuda or phi.shape[1] != phi.shape[2]:
-            raise ValueError("Rust requires square grids and CPU mode")
-        if advance_batch is None:
-            raise RuntimeError("Rebuild the Rust extension for ensemble support")
-        data = advance_batch(*(a.tobytes() for a in arrays), phi.shape[1], seconds / steps, steps)
-        return np.frombuffer(data, dtype=np.float64).reshape(phi.shape).copy()
-    if cuda:
-        import cupy as cp
-
-        return cp.asnumpy(_upwind(cp, *(cp.asarray(a) for a in arrays), seconds / steps, steps))
-    return _upwind(np, *arrays, seconds / steps, steps)

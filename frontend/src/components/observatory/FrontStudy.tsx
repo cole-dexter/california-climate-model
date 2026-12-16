@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { postJson } from "@/lib/api";
-import { area, type Hour } from "@/lib/observatory";
+import { area, cardinal, type Hour } from "@/lib/observatory";
 import { downloadJson } from "@/lib/utils";
 
 export type Trial = {
   counts: number[][];
   members: number;
   engine: string;
+  surface: "ellipse" | "drift";
+  ember_path: "advected" | "straight" | "off";
+  growth_threshold_ha_h: number | null;
   cell: number;
   clipped: boolean;
   history: {
@@ -18,6 +21,12 @@ export type Trial = {
     edge_members: number;
     ensemble_off_grid_landings: number;
     spots: number;
+    pending_embers: number;
+    growth_ha_h: number;
+    median_growth_ha_h: number;
+    threshold_members: number | null;
+    max_advance_m: number;
+    advance_bearing_deg: number | null;
     crown_cells: number;
     consumed_equivalent_cells: number;
   }[];
@@ -33,11 +42,17 @@ type Water = {
     peak_cms: number;
     cumulative_m3: number;
     rain_on_snow_mm: number;
+    rain_mm: number;
+    snowfall_mm: number;
+    melt_mm: number;
     deficit_mm: number;
   }[];
 };
 type Settings = {
   spotting: boolean;
+  wind_following: boolean;
+  elliptical: boolean;
+  growth_threshold_ha_h: number | null;
   feedback: boolean;
   spatial: boolean;
   mapped_inputs: boolean;
@@ -45,6 +60,9 @@ type Settings = {
 };
 const initial: Settings = {
   spotting: true,
+  wind_following: false,
+  elliptical: false,
+  growth_threshold_ha_h: null,
   feedback: false,
   spatial: false,
   mapped_inputs: false,
@@ -59,6 +77,8 @@ export function useStudy(
   const [options, change] = useState(initial);
   const [soil, setSoil] = useState(50);
   const [snow, setSnow] = useState(0);
+  const [mix, setMix] = useState(false);
+  const [travel, setTravel] = useState(3);
   const timeline = rows?.slice(0, -1).slice(0, 12);
   const basinInputs = {
     latitude: lat,
@@ -66,8 +86,12 @@ export function useStudy(
     timeline: rows?.slice(1, 13),
     area_km2: 1,
     storage_mm: 100,
-    travel_h: 3,
-    environment: { soil_saturation_pct: soil, snow_water_equivalent_mm: snow },
+    travel_h: travel,
+    environment: {
+      soil_saturation_pct: soil,
+      snow_water_equivalent_mm: snow,
+      mixed_precipitation: mix,
+    },
   };
   const payload = {
     latitude: lat,
@@ -102,6 +126,10 @@ export function useStudy(
     snow,
     setSoil,
     setSnow,
+    mix,
+    setMix,
+    travel,
+    setTravel,
     options,
     change,
     active,
@@ -111,6 +139,65 @@ export function useStudy(
     trial: active ? fire.data : undefined,
     payload,
   };
+}
+
+function GrowthProfile({
+  trial,
+  index,
+  us,
+}: {
+  trial: Trial;
+  index: number;
+  us: boolean;
+}) {
+  const frame = trial.history[index - 1];
+  const growth = trial.history.map((h) => h.median_growth_ha_h);
+  const scale = Math.max(1, ...growth);
+  const label = (ha: number) => area(ha / 0.404685642, us);
+  const reach = us
+    ? (frame.max_advance_m / 1609.344).toFixed(2) + " mi"
+    : Math.round(frame.max_advance_m) + " m";
+  const heading = frame.advance_bearing_deg;
+  return (
+    <div className="tr-growth">
+      <strong>New area · hour {index}</strong>
+      <p>
+        {label(frame.median_growth_ha_h)} this hour
+        {trial.members > 1 ? " · median" : ""}
+      </p>
+      <div
+        className="tr-growth-bars"
+        role="img"
+        aria-label={growth
+          .map((v, i) => `Hour ${i + 1}, ${label(v)}`)
+          .join(". ")}
+      >
+        {growth.map((v, i) => (
+          <span
+            key={i}
+            data-now={index === i + 1}
+            title={`Hour ${i + 1} · ${label(v)}`}
+            style={{ height: `${(100 * v) / scale}%` }}
+          />
+        ))}
+      </div>
+      <small>
+        Hour 1 <span>Peak {label(Math.max(...growth))}/h</span> {growth.length}{" "}
+        h
+      </small>
+      {frame.threshold_members !== null &&
+        trial.growth_threshold_ha_h !== null && (
+          <p>
+            {frame.threshold_members} of {trial.members} runs reached your{" "}
+            {label(trial.growth_threshold_ha_h)}/h marker.
+          </p>
+        )}
+      <p>
+        Farthest edge advance · {reach}
+        {heading === null ? "" : " " + cardinal(heading)} · run 1
+      </p>
+    </div>
+  );
 }
 
 export function FrontStudy({
@@ -144,7 +231,9 @@ export function FrontStudy({
       </label>
       {(
         [
+          ["elliptical", "Elliptical surface spread"],
           ["spotting", "Five ember runs"],
+          ["wind_following", "Track embers through changing winds"],
           ["feedback", "Heat-driven wind adjustment"],
           ["spatial", "Local HRRR archive"],
           ["mapped_inputs", "Local surface files"],
@@ -154,11 +243,39 @@ export function FrontStudy({
           <input
             type="checkbox"
             checked={options[k]}
-            onChange={(e) => change({ ...options, [k]: e.target.checked })}
+            disabled={k === "wind_following" && !options.spotting}
+            onChange={(e) =>
+              change({
+                ...options,
+                [k]: e.target.checked,
+                ...(k === "spotting" && !e.target.checked
+                  ? { wind_following: false }
+                  : {}),
+              })
+            }
           />
           {label}
         </label>
       ))}
+      <label>
+        Growth marker ·{" "}
+        {options.growth_threshold_ha_h === null
+          ? "off"
+          : area(options.growth_threshold_ha_h / 0.404685642, us) + "/h"}
+        <input
+          type="range"
+          min="0"
+          max="1000"
+          step="10"
+          value={options.growth_threshold_ha_h ?? 0}
+          onChange={(e) =>
+            change({
+              ...options,
+              growth_threshold_ha_h: +e.target.value || null,
+            })
+          }
+        />
+      </label>
       <label>
         Initial soil saturation · {study.soil}%
         <input
@@ -180,6 +297,24 @@ export function FrontStudy({
           onChange={(e) => study.setSnow(+e.target.value)}
         />
       </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={study.mix}
+          onChange={(e) => study.setMix(e.target.checked)}
+        />
+        Mix rain and snow from 0 to 2 °C
+      </label>
+      <label>
+        Routing time · {study.travel} h
+        <input
+          type="range"
+          min="1"
+          max="48"
+          value={study.travel}
+          onChange={(e) => study.setTravel(+e.target.value)}
+        />
+      </label>
       <button className="control" onClick={run}>
         {active ? "Hide scenario" : "Run scenario"}
       </button>
@@ -198,7 +333,19 @@ export function FrontStudy({
           {trial && frame && (
             <>
               <p>
-                {trial.engine} · {trial.source} · {trial.members} runs
+                {trial.engine} · {trial.source} · {trial.members}{" "}
+                {trial.members === 1 ? "run" : "runs"}
+              </p>
+              <p>
+                {trial.surface === "ellipse"
+                  ? "Elliptical spread"
+                  : "Drift spread"}{" "}
+                ·{" "}
+                {trial.ember_path === "advected"
+                  ? "wind-following embers"
+                  : trial.ember_path === "straight"
+                    ? "straight ember paths"
+                    : "no embers"}
               </p>
               <strong>
                 {area((frame.cells * trial.cell ** 2) / 4046.8564, us)} · first
@@ -207,6 +354,13 @@ export function FrontStudy({
               <p>
                 {frame.spots} ember starts · {frame.crown_cells} new crown cells
               </p>
+              {frame.pending_embers > 0 && (
+                <p>
+                  {frame.pending_embers} embers still in flight or awaiting
+                  ignition.
+                </p>
+              )}
+              <GrowthProfile trial={trial} index={index} us={us} />
               <p>
                 <b>Red</b> all runs · <em>Orange</em> some runs. Tap a terrain
                 cell for counts. Coverage hides the overlay.
@@ -255,14 +409,21 @@ export function FrontStudy({
                 Peak so far {basin.peak_cms.toFixed(3)} m³/s ·{" "}
                 {basin.cumulative_m3.toFixed(0)} m³ routed since start.
               </p>
+              {study.mix && (
+                <p>
+                  Rain {basin.rain_mm.toFixed(1)} mm · snowfall water{" "}
+                  {basin.snowfall_mm.toFixed(1)} mm · melt{" "}
+                  {basin.melt_mm.toFixed(1)} mm
+                </p>
+              )}
               {basin.rain_on_snow_mm > 0 && (
                 <p>
                   Rain on snow · {basin.rain_on_snow_mm.toFixed(1)} mm this hour
                 </p>
               )}
               <p>
-                Illustrative 1 km² basin · 100 mm soil storage · 3 h routing ·
-                no baseflow.
+                Illustrative 1 km² basin · 100 mm soil storage · {study.travel}{" "}
+                h routing · no baseflow.
               </p>
             </>
           )}

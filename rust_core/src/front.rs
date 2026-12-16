@@ -113,3 +113,70 @@ pub fn advance_batch<'py>(
     }
     Ok(pyo3::types::PyBytes::new(py, &out))
 }
+
+/// A convex polygon of 16 velocities on the local ellipse plus rest.
+/// Field order is phi, center x/y, major x/y, minor x/y.
+#[pyfunction]
+pub fn advance_ellipse<'py>(
+    py: Python<'py>,
+    data: &[u8],
+    n: usize,
+    dt: f64,
+    steps: usize,
+) -> PyResult<Bound<'py, pyo3::types::PyBytes>> {
+    if !(3..=201).contains(&n)
+        || !(1..=2048).contains(&steps)
+        || !dt.is_finite()
+        || dt <= 0.
+        || data.len() != 7 * n * n * 8
+    {
+        return Err(PyValueError::new_err("Invalid ellipse fields"));
+    }
+    let fields = data.chunks_exact(n * n * 8).collect::<Vec<_>>();
+    let out = py
+        .allow_threads(|| {
+            let mut phi = Vec::with_capacity(n * n);
+            let mut directions = Vec::with_capacity(n * n);
+            let angles: [(f64, f64); 16] =
+                std::array::from_fn(|k| (k as f64 * std::f64::consts::PI / 8.).sin_cos());
+            for i in 0..n * n {
+                let [p, cx, cy, ax, ay, bx, by] = std::array::from_fn(|k| {
+                    f64::from_ne_bytes(fields[k][8 * i..8 * i + 8].try_into().unwrap())
+                });
+                let bound = cx.abs() + cy.abs() + ax.hypot(bx) + ay.hypot(by);
+                if !p.is_finite() || !bound.is_finite() || dt * bound > 1. {
+                    return None;
+                }
+                phi.push(p);
+                directions.push(angles.map(|(v, u)| {
+                    let (x, y) = (cx + u * ax + v * bx, cy + u * ay + v * by);
+                    [x.max(0.), (-x).max(0.), y.max(0.), (-y).max(0.)]
+                }));
+            }
+            let mut next = phi.clone();
+            for _ in 0..steps {
+                for k in 0..n * n {
+                    let p = phi[k];
+                    let l = if k % n == 0 { 0. } else { p - phi[k - 1] };
+                    let r = if k % n == n - 1 { 0. } else { p - phi[k + 1] };
+                    let u = if k < n { 0. } else { p - phi[k - n] };
+                    let d = if k + n >= n * n { 0. } else { p - phi[k + n] };
+                    let mut best: f64 = 0.;
+                    if l > 0. || r > 0. || u > 0. || d > 0. {
+                        for [a, b, c, e] in directions[k] {
+                            best = best.max(a * l + b * r + c * u + e * d);
+                        }
+                    }
+                    next[k] = p - dt * best;
+                }
+                std::mem::swap(&mut phi, &mut next);
+            }
+            Some(
+                phi.into_iter()
+                    .flat_map(f64::to_ne_bytes)
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .ok_or_else(|| PyValueError::new_err("Unstable or nonfinite front step"))?;
+    Ok(pyo3::types::PyBytes::new(py, &out))
+}

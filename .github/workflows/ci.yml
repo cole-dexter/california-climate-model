@@ -112,7 +112,8 @@ jobs:
           python - <<'PY'
           import _ca_climate_core as core
           for name in ("spread_grid", "ensemble_grid", "spread_rates", "classify_fuels", "prepare_raster",
-                       "statewide_hazards", "history_spread"):
+                       "statewide_hazards", "history_spread", "advance_front", "advance_batch",
+                       "advance_ellipse", "trace_embers"):
               assert callable(getattr(core, name)), name
           assert core.MAX_IGNITIONS == 129 and core.MAX_ENSEMBLE_MEMBERS == 1024
           PY

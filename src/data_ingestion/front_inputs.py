@@ -3,12 +3,14 @@
 import json
 import math
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
 
 from .landscape import _bounds, _read_file
+from .wind_archive import BUCKETS, product_url
 
 
 def _time(text):
@@ -37,8 +39,44 @@ def weather_fields(rows, lat, lon, n, cell, spatial):
         if (float(archive["lat"]), float(archive["lon"]), float(archive["cell"])) != (lat, lon, cell):
             raise ValueError("Forecast is for another location or resolution")
         cycle = _time(archive["cycle"])
-        if cycle + timedelta(hours=3) > rows[0].timestamp:
+        start = rows[0].timestamp.astimezone(timezone.utc)
+        if cycle.minute or cycle.second or cycle.microsecond or cycle + timedelta(hours=3) > start:
             raise ValueError("Cycle too recent")
+        if "format" in archive:
+            if str(archive["format"]) != "hrrr-wind-v1":
+                raise ValueError("Unknown local wind archive")
+            valid = [_time(t) for t in archive["valid"]]
+            cutoff = _time(archive["cutoff"])
+            if (
+                not 1 <= len(valid) <= 12
+                or cutoff > start
+                or any(archive[k].shape != (len(valid),) for k in ("published", "source", "sha256"))
+            ):
+                raise ValueError("Invalid wind timeline")
+            east, north = archive["east"], archive["north"]
+            if not all(
+                a.shape == (len(valid), n, n) and np.isfinite(a).all() and (abs(a) <= 150).all() for a in (east, north)
+            ):
+                raise ValueError("Wind field mismatch")
+            first = cutoff.replace(minute=0, second=0, microsecond=0)
+            sources = archive["source"]
+            times = archive["published"]
+            digests = archive["sha256"]
+            for i, t in enumerate(valid):
+                lead = int((t - cycle).total_seconds() / 3600)
+                if (
+                    t != first + timedelta(hours=i)
+                    or not cycle <= _time(times[i]) <= cutoff
+                    or not cycle + timedelta(hours=1) <= t <= cycle + timedelta(hours=48)
+                    or not re.fullmatch(r"[0-9a-f]{64}", str(digests[i]))
+                    or str(sources[i]) not in {product_url(cycle, lead, b) for b in BUCKETS}
+                ):
+                    raise ValueError("Wind archive date or provenance mismatch")
+            for record, h in zip(data, rows):
+                stamp = h.timestamp.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+                i = valid.index(stamp)
+                record.update(east=east[i], north=north[i])
+            return data, "HRRR wind " + cycle.isoformat() + " with point temperature, humidity and precipitation"
         for key in ("east", "north", "temperature", "humidity"):
             a = archive[key]
             if a.ndim != 3 or a.shape[1:] != (n, n):

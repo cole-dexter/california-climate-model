@@ -464,3 +464,19 @@
 .tr-study b{color:#ff745e;}
 .tr-study em{color:#ffba55;font-style:normal;}
 .tr-study strong{color:var(--teal);}
+
+.tr-growth {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--teal) 30%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--teal) 5%, transparent);
+}
+.tr-growth-bars { display: flex; align-items: end; gap: 3px; height: 48px; }
+.tr-growth-bars span {
+  flex: 1; background: var(--teal); opacity: .45;
+  border-radius: 2px 2px 0 0; border-bottom: 1px solid var(--teal);
+}
+.tr-growth-bars span[data-now="true"] { background: #ffba55; border-bottom-color: #ffba55; opacity: 1; }
+.tr-growth small { color: var(--soft); display: flex; justify-content: space-between; gap: 4px; }

@@ -11,7 +11,7 @@ from pathlib import Path
 from src.data_ingestion import environment as env
 
 SITES = [(34.1408, -118.8062), (39.8103, -121.4358), (37.898045, -119.258808)]
-SATELLITES = {"goes": "2025-01-07T22:05:00+00:00", "glm": "2024-07-13T23:01:00+00:00"}
+SATELLITES = {"goes": "2025-01-07T22:05:00+00:00", "glm": "2024-07-13T23:01:04+00:00"}
 OUT = env.config.data_dir / "environment"
 
 
@@ -25,13 +25,9 @@ def main():
 
     def load(k):
         if k in SATELLITES:
-            url = env.S3 + env._satellite_key(k, datetime.fromisoformat(SATELLITES[k]))
-            urls[k] = url
-            # Use granule creation time as the earliest possible product availability.
-            stamp = datetime.strptime(url[-17:-3], "%Y%j%H%M%S%f").replace(tzinfo=env.UTC)
-            for obs in env.satellite(k, env._read(url)):
-                obs["available_at"] = stamp.isoformat()
-                rows[k].append(obs)
+            product = env.granule_at(k, datetime.fromisoformat(SATELLITES[k]), bucket="gcs")
+            urls[k] = product.url + "?generation=" + product.generation
+            rows[k] = product.observations(k)
         elif k == "treatment":
             rows[k] = env._arc(k, 34.230949, -118.791157, 50, now)
         elif k == "scar":

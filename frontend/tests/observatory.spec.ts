@@ -435,3 +435,67 @@ test("phone shows rejected starts and lets the user correct multi-ignition input
   await expect(result).toContainText("cells treated");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test("satellite observations distinguish acquisition, posting and processing time", async ({ page }) => {
+  const current = {
+    hour: 0,
+    timestamp: "2025-01-07T22:00:00Z",
+    temperature_c: 18,
+    humidity_pct: 32,
+    precipitation_mm_hr: 0,
+    wind_speed_ms: 3.2,
+    wind_direction_deg: 180,
+  };
+  await page.route("**/api/v1/live/point-weather/**", (route) =>
+    route.fulfill({
+      json: { status: "live", source: "Open-Meteo", observed_at: current.timestamp, timeline: [current] },
+    }),
+  );
+  await page.route("**/api/v1/environment/nearby?*", (route) => {
+    const q = new URL(route.request().url()).searchParams;
+    const held = ["60", "300", "900"].includes(q.get("satellite_processing_seconds") ?? "");
+    return route.fulfill({
+      json: {
+        as_of: "2025-01-07T22:05:00Z",
+        environment: {},
+        mode: "live",
+        sources: [
+          {
+            id: "goes",
+            name: "GOES-18 ABI",
+            count: held ? 0 : 1,
+            status: held ? "empty" : "available",
+            url: "https://noaa-goes18.s3.amazonaws.com/",
+            detail: held ? "No eligible scan" : "Single scan",
+          },
+        ],
+        observations: held
+          ? []
+          : [
+              {
+                site: "G18 ABI",
+                source: "goes",
+                distance_km: 4,
+                observed_at: "2025-01-07T22:03:54.500000+00:00",
+                available_at: "2025-01-07T22:04:19.378000+00:00",
+                values: { frp_mw: 48 },
+              },
+            ],
+      },
+    });
+  });
+  await page.goto("/dashboard/?view=hazards&live=1");
+  const card = page.locator(".hz-evidence");
+  await card.locator("summary").first().click();
+  await card.getByText("GOES-18 ABI", { exact: false }).click();
+  await expect(card.locator(".hz-clock")).toContainText("Scan ended 2025-01-07 22:03:54.500Z");
+  await expect(card.locator(".hz-clock")).toContainText("Cloud posting 2025-01-07 22:04:19.378Z · +24.9 s");
+  const reserve = card.getByLabel(/Processing time/);
+  for (const seconds of ["60", "300", "900"]) {
+    await reserve.selectOption(seconds);
+    await expect(card).toContainText("No eligible scan");
+    await expect(card.locator(".hz-clock")).toHaveCount(0);
+    await reserve.selectOption("0");
+    await expect(card.locator(".hz-clock")).toHaveCount(1);
+  }
+});

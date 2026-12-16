@@ -54,12 +54,19 @@ class BasinRequest(HazardRequest):
     area_km2: float = Field(gt=0, le=100000)
     storage_mm: float = Field(gt=0, le=5000)
     travel_h: float = Field(ge=0.1, le=720)
+    initial_discharge_cms: float = Field(default=0.0, ge=0, le=1e6)
 
 
 @router.post("/basin")
 def basin(request: BasinRequest):
     try:
-        return route(request, request.area_km2, request.storage_mm, request.travel_h)
+        return route(
+            request,
+            request.area_km2,
+            request.storage_mm,
+            request.travel_h,
+            initial_discharge_cms=request.initial_discharge_cms,
+        )
     except ValueError as ex:
         raise HTTPException(422, str(ex)) from ex
 
@@ -72,6 +79,9 @@ class FrontRequest(HazardRequest):
     spatial: bool = False
     mapped_inputs: bool = False
     spotting: bool = False
+    wind_following: bool = False
+    elliptical: bool = False
+    growth_threshold_ha_h: float | None = Field(None, gt=0, le=1e6)
     feedback: bool = False
     members: Literal[1, 5] = 1
     dead_pct: float = Field(default=6, ge=1, le=100)
@@ -81,6 +91,8 @@ class FrontRequest(HazardRequest):
 @router.post("/front")
 def experiment(req: FrontRequest):
     """Fixed tile, explicitly experimental, never used for notifications."""
+    if req.wind_following and not req.spotting:
+        raise HTTPException(422, "Wind-following transport requires spotting")
     if len(req.timeline) > 12 or any(
         None in (h.temperature_c, h.humidity_pct, h.wind_speed_ms, h.wind_direction_deg, h.precipitation_mm_hr)
         for h in req.timeline
@@ -97,6 +109,7 @@ def experiment(req: FrontRequest):
         options.update(layers)
         runs = []
         outside = np.zeros(len(weather), dtype=int)
+        increments = []
         for i in range(req.members):
             arr, rows = front.spread(
                 GeographicPoint(lat, lon),
@@ -105,6 +118,8 @@ def experiment(req: FrontRequest):
                 weather,
                 **options,
                 spotting=req.spotting,
+                wind_following=req.wind_following,
+                elliptical=req.elliptical,
                 feedback=req.feedback,
                 seed=42 + i,
             )
@@ -112,6 +127,7 @@ def experiment(req: FrontRequest):
                 history = rows
             outside += [r["off_grid_landings"] for r in rows]
             runs.append(arr)
+            increments.append([r["growth_ha_h"] for r in rows])
         counts = []
         arrivals = np.stack(runs)
         for hour, row in enumerate(history, 1):
@@ -119,7 +135,12 @@ def experiment(req: FrontRequest):
             extent = reached.sum(axis=(1, 2))
             count = reached.sum(axis=0)
             counts.append(count.ravel().tolist())
+            growth = np.asarray(increments)[:, hour - 1]
             row.update(
+                median_growth_ha_h=float(np.median(growth)),
+                threshold_members=None
+                if req.growth_threshold_ha_h is None
+                else int((growth >= req.growth_threshold_ha_h).sum()),
                 min_cells=int(extent.min()),
                 median_cells=float(np.median(extent)),
                 max_cells=int(extent.max()),
@@ -129,7 +150,15 @@ def experiment(req: FrontRequest):
                 ensemble_off_grid_landings=int(outside[hour - 1]),
             )
         return dict(
-            engine="rust" if front.advance_front is not None else "python",
+            engine="rust"
+            if (front.ellipse.advance_ellipse if req.elliptical else front.advance_front) is not None
+            else "python",
+            advection_engine=("rust" if front.embers.trace_embers is not None else "python")
+            if req.wind_following
+            else None,
+            growth_threshold_ha_h=req.growth_threshold_ha_h,
+            surface="ellipse" if req.elliptical else "drift",
+            ember_path=("advected" if req.wind_following else "straight") if req.spotting else "off",
             source=source,
             members=req.members,
             cell=req.cell,

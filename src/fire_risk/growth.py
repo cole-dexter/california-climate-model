@@ -128,3 +128,46 @@ def fractional_growth(current, cells, *, before=None, elapsed=None, horizon=None
     tied = cost == cutoff
     result[tied] = (target - result.sum()) / tied.sum()
     return result
+
+
+def growth_step(previous, current, cell):
+    """One hour of net scenario growth and outward support change on eight bearings.
+
+    Report the largest projection of the new envelope beyond the previous one.
+    This can include spotting. A bearing is omitted on ties or absent growth.
+    """
+    before, after = np.asarray(previous, bool), np.asarray(current, bool)
+    if (
+        before.ndim != 2
+        or before.shape != after.shape
+        or not before.any()
+        or (before & ~after).any()
+        or not np.isfinite(cell)
+        or cell <= 0
+    ):
+        raise ValueError("Need nested masks and a positive cell size")
+
+    def support(mask):
+        y, x = np.nonzero(mask)
+        return np.array(
+            [
+                -y.min(),
+                (x - y).max() / np.sqrt(2),
+                x.max(),
+                (x + y).max() / np.sqrt(2),
+                y.max(),
+                (y - x).max() / np.sqrt(2),
+                -x.min(),
+                -(x + y).min() / np.sqrt(2),
+            ]
+        )
+
+    shift = (support(after) - support(before)) * cell
+    best = np.flatnonzero(np.isclose(shift, shift.max(), rtol=1e-10, atol=1e-9))
+    added = int(np.count_nonzero(after & ~before))
+    return dict(
+        new_cells=added,
+        growth_ha_h=added * cell**2 / 1e4,
+        max_advance_m=float(shift.max()),
+        advance_bearing_deg=45 * int(best[0]) if len(best) == 1 else None,
+    )

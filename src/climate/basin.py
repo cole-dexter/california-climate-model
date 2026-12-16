@@ -3,9 +3,10 @@
 import math
 
 from .hazards import HazardRequest, outlook
+from .snow import snow_hour
 
 
-def route(request: HazardRequest, area_km2, storage_mm, travel_h):
+def route(request: HazardRequest, area_km2, storage_mm, travel_h, *, initial_discharge_cms=0.0):
     """Explicit uniform rainfall, soil bucket, degree-day melt and one linear reservoir."""
     env = request.environment
     if env.soil_saturation_pct is None or env.snow_water_equivalent_mm is None:
@@ -14,8 +15,15 @@ def route(request: HazardRequest, area_km2, storage_mm, travel_h):
         raise ValueError("Invalid basin geometry")
     soil = storage_mm * env.soil_saturation_pct / 100
     snow = env.snow_water_equivalent_mm
-    reservoir = 0.0
     fraction = -math.expm1(-1 / travel_h)
+    if not 0 <= initial_discharge_cms <= 1e6:
+        raise ValueError("Invalid outlet flow")
+    # Choose storage so that an otherwise dry first interval reproduces Q0.
+    reservoir = 3.6 * initial_discharge_cms / (area_km2 * fraction)
+    if not math.isfinite(reservoir) or reservoir > 1e5:
+        raise ValueError("Initial channel storage exceeds the model range")
+    initial_channel = reservoir
+    supplied = soil + snow + reservoir
     scar = (
         0
         if env.burn_age_months is None or env.burn_severity_pct is None
@@ -29,16 +37,16 @@ def route(request: HazardRequest, area_km2, storage_mm, travel_h):
         t, p = h.temperature_c, h.precipitation_mm_hr
         if t is None or p is None:
             raise ValueError("Missing temperature or precipitation")
-        if t <= 0:
-            snow += p
-            p = 0.0
-        melt = min(snow, 3 * max(t, 0) / 24)
-        snow -= melt
-        water = p + melt
+        supplied += p
+        step = snow_hour(snow, t, p, env.mixed_precipitation)
+        rain_on_snow = step.rain_mm if snow > 0 else 0.0
+        snow, melt = step.snow_mm, step.melt_mm
+        water = step.rain_mm + melt
         infiltration = min(storage_mm - soil, water * (1 - scar))
         soil += infiltration
         et = min(soil, 0.005 * max(t, 0))
         soil -= et
+        supplied -= et
         reservoir += water - infiltration
         discharge = reservoir * fraction
         reservoir -= discharge
@@ -52,18 +60,23 @@ def route(request: HazardRequest, area_km2, storage_mm, travel_h):
                 deficit_mm=storage_mm - soil,
                 snow_mm=snow,
                 melt_mm=melt,
+                snowfall_mm=step.snowfall_mm,
+                rain_mm=step.rain_mm,
+                balance_error_mm=supplied - (soil + snow + reservoir + cumulative),
                 evaporation_mm=et,
                 stored_runoff_mm=reservoir,
                 routed_mm=discharge,
                 discharge_cms=flow,
                 peak_cms=peak,
                 cumulative_m3=cumulative * area_km2 * 1000,
-                rain_on_snow_mm=p if snow + melt > 0 else 0.0,
+                rain_on_snow_mm=rain_on_snow,
                 infiltration_mm=infiltration,
                 point_screens={k: s["level"] for k, s in screen["hazards"].items()},
             )
         )
     return dict(
         series=series,
-        limitations="Uniform forcing, empty initial channel, no baseflow. Point screens remain separate. Scenario only.",
+        initial_channel_mm=initial_channel,
+        phase="linear_0_2_c" if env.mixed_precipitation else "threshold_0_c",
+        limitations="Uniform forcing and no ongoing baseflow. Point screens remain separate. Scenario only.",
     )

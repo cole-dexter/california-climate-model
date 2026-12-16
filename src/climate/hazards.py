@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from .models import AtmosphericConditions
+from .snow import rain_fraction, snow_hour
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 Percent = Annotated[float, Field(ge=0, le=100)]
@@ -44,6 +45,7 @@ class Environment(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
     soil_saturation_pct: Optional[Percent] = None
     snow_water_equivalent_mm: Optional[float] = Field(None, ge=0, le=15000)
+    mixed_precipitation: bool = False
     antecedent_rain_24h_mm: Optional[float] = Field(None, ge=0, le=5000)
     streamflow_cms: Optional[float] = Field(None, ge=0, le=1e6)
     bankfull_cms: Optional[float] = Field(None, ge=0.001, le=1e6)
@@ -121,12 +123,9 @@ def _water_balance(hours, env):
             if h.temperature_c is None or rain is None or snow is None:
                 snow = rain = None
             else:
-                if h.temperature_c <= 0:
-                    snow += rain
-                    rain = 0
-                melt = min(snow, 3 * max(0, h.temperature_c) / 24)
-                snow -= melt
-                rain += melt
+                step = snow_hour(snow, h.temperature_c, rain, env.mixed_precipitation)
+                snow, melt = step.snow_mm, step.melt_mm
+                rain = step.rain_mm + melt
         dry_hours = dry_hours + 1 if rain == 0 else 0
         if dry_hours >= 24:
             depth = 0
@@ -198,8 +197,8 @@ def _debris(hour, env):
     if env.snow_water_equivalent_mm is not None and rainfall is not None:
         if hour.temperature_c is None:
             rainfall = None
-        elif hour.temperature_c <= 0:
-            rainfall = 0
+        else:
+            rainfall *= rain_fraction(hour.temperature_c, env.mixed_precipitation)
     if assumed and rainfall is not None:
         peak = rainfall / 4
     metrics = {
@@ -310,7 +309,9 @@ def _dry_lightning(hour, env):
     if lightning is None and hour.thunder_period_pct is not None and rain is not None:
         dry = rain < 2.54
         return _indicator(
-            "Thunder potential in a dry hour", "%", hour.thunder_period_pct if dry else 0,
+            "Thunder potential in a dry hour",
+            "%",
+            hour.thunder_period_pct if dry else 0,
             (10, 30, 60),
             ("Dry hour. " if dry else "Wetting rain suppresses the dry-hour screen. ")
             + "Uses the NWS period probability of thunder as a proxy. Hourly lightning and ignition odds are unknown.",

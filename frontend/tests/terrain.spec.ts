@@ -106,10 +106,22 @@ test("terrain scenarios track replay hours and clear after changed inputs", asyn
   await expect(page.getByText(/routed flow/)).toBeVisible();
   await expect(page.getByText(/Median area/)).toBeVisible();
   await expect(page.getByText(/Peak so far/)).toBeVisible();
+  await expect(page.getByText("New area · hour 2")).toBeVisible();
+  await page.getByLabel("Elliptical surface spread").check();
+  await page.getByLabel("Track embers through changing winds").check();
+  await page.getByLabel(/Growth marker/).fill("100");
+  await page.getByLabel(/Mix rain and snow/).check();
+  await page.getByLabel(/Routing time/).fill("12");
   await page.getByLabel(/Initial snow water/).fill("100");
   await expect(page.getByText(/Peak so far/)).toHaveCount(0);
   await button(page, "Run scenario").click();
   await expect(page.getByText(/Peak so far/)).toBeVisible();
+  await expect(
+    page.getByText(/Elliptical spread · wind-following embers/),
+  ).toBeVisible();
+  await expect(page.getByText(/runs reached your/)).toBeVisible();
+  await expect(page.getByText(/12 h routing/)).toBeVisible();
+  await expect(page.getByText(/snowfall water/)).toBeVisible();
   const download = page.waitForEvent("download");
   await button(page, "Export scenario").click();
   expect((await download).suggestedFilename()).toBe("terrain-scenario.json");
@@ -118,6 +130,12 @@ test("terrain scenarios track replay hours and clear after changed inputs", asyn
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
   await page.getByLabel("Five ember runs").uncheck();
+  await expect(
+    page.getByLabel("Track embers through changing winds"),
+  ).not.toBeChecked();
+  await expect(
+    page.getByLabel("Track embers through changing winds"),
+  ).toBeDisabled();
   await expect(page.getByText(/first run/)).toHaveCount(0);
   await expect(button(page, "Run scenario")).toBeVisible();
 });
