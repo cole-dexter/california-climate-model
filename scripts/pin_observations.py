@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import re
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
@@ -102,18 +103,54 @@ def audit(pinned, used: Path) -> dict[str, int]:
     return counts
 
 
+def verify_files(pinned, directory: Path) -> int:
+    """Re-read the local archive files selected by pin, including the receipt-dependent key."""
+    from src.data_ingestion.receipts import Edition
+
+    if not directory.is_dir():
+        raise ValueError("Expected a local measurement directory")
+    checked = set()
+    for name, _, key, checksum, observed, available, *_ in pinned:
+        identity = (name, key, checksum, observed, available)
+        if not key or identity in checked:
+            continue
+        if not re.fullmatch(r"[a-f0-9]{64}", checksum):
+            raise ValueError("Invalid measurement digest")
+        path = directory / (checksum + ".json")
+        if not path.is_file() or path.is_symlink():
+            raise ValueError(f"Expected a measurement file for {name} key {key}")
+        raw = path.read_bytes()
+        edition = Edition(_clock(available), raw)
+        if edition.sha256 != checksum or str(edition.key) != key:
+            raise ValueError(f"Measurement bytes or receipt key differ for {name} key {key}")
+        obj = json.loads(raw)
+        if not isinstance(obj, dict) or obj.get("stream") != name or obj.get("observed") != observed:
+            raise ValueError(f"Measurement stream or observation time differs for {name} key {key}")
+        checked.add(identity)
+    return len(checked)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("history", type=Path, help="Version CSV with " + ",".join(HISTORY))
     parser.add_argument("schedule", type=Path, help="Issue CSV with " + ",".join(SCHEDULE))
     parser.add_argument("--max-age-seconds", type=int, required=True)
     parser.add_argument("--processing-seconds", type=int, default=0)
+    parser.add_argument(
+        "--verify-files",
+        type=Path,
+        metavar="DIRECTORY",
+        help="Verify the selected local wood or perimeter files before writing or auditing",
+    )
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--output", type=Path, help="Write a new input manifest")
     action.add_argument("--check", type=Path, help="Audit an input log with " + ",".join(SELECTION))
     args = parser.parse_args(argv)
     try:
         rows = pin(args.history, args.schedule, max_age=args.max_age_seconds, processing=args.processing_seconds)
+        if args.verify_files is not None:
+            n = verify_files(rows, args.verify_files)
+            print(f"Verified {n} selected local editions.")
         if args.output:
             with args.output.open("x", encoding="utf-8", newline="") as sink:
                 writer = csv.writer(sink, lineterminator="\n")

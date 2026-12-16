@@ -67,6 +67,44 @@ def test_cli_detects_changed_content_even_for_same_id(tmp_path):
     assert exc.value.code == 2
 
 
+def test_verify_selected_files_before_writing_and_auditing(tmp_path):
+    from datetime import datetime
+
+    from src.data_ingestion.receipts import Edition, encode
+
+    at = datetime.fromisoformat("2024-06-02T01:00:00+00:00")
+    stored = Edition(at, encode({"stream": "a", "observed": at.isoformat(), "wood_moisture_pct": 11.0}))
+    path = tmp_path / (stored.sha256 + ".json")
+    args = [
+        str(tmp_path / "versions"),
+        str(table(tmp_path / "times", SCHEDULE, ("a", T), ("b", T))),
+        "--max-age-seconds",
+        "86400",
+        "--verify-files",
+        str(tmp_path),
+    ]
+    output = tmp_path / "frozen"
+    used = table(tmp_path / "used", SELECTION, ("a", T, stored.key, stored.sha256), ("b", T, "", ""))
+    for observed, available, payload in [
+        (T, T, None),
+        (T, T, b"changed"),
+        (START, T, stored.payload),
+        (START, START, stored.payload),
+    ]:
+        if payload:
+            path.write_bytes(payload)
+        table(tmp_path / "versions", HISTORY, ("a", stored.key, observed, available, "", stored.sha256))
+        with pytest.raises(SystemExit):
+            main([*args, "--output", str(output)])
+        assert not output.exists()
+    table(tmp_path / "versions", HISTORY, ("a", stored.key, T, T, "", stored.sha256))
+    main([*args, "--output", str(output)])
+    main([*args, "--check", str(used)])
+    path.write_bytes(b"edited")
+    with pytest.raises(SystemExit):
+        main([*args, "--check", str(used)])
+
+
 @pytest.mark.parametrize(
     "i,value", [(0, ""), (1, "-2"), (1, "01"), (2, FUTURE), (3, ""), (3, "2024-06-02T01:00:00"), (4, T), (5, "abc")]
 )

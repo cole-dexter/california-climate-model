@@ -3,27 +3,18 @@
 from __future__ import annotations
 
 import csv
-import hashlib
 import io
-import json
 import re
-from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 import httpx
+
+from src.data_ingestion.receipts import Edition, digest, encode, fetch_bytes
 
 UTC = timezone.utc
 SOURCE = "https://mesonet.agron.iastate.edu/cgi-bin/request/hads.py"
 SENSOR = "MMIRGZZ"
 LIMIT = 2_000_000
-
-
-def _digest(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def _encode(data) -> bytes:
-    return json.dumps(data, allow_nan=False, sort_keys=True, separators=(",", ":")).encode()
 
 
 def _stations(codes):
@@ -50,14 +41,8 @@ def capture(client: httpx.Client, stations: list[str], hours: int = 6) -> dict:
     params = dict(
         stations=",".join(sites), sts=start.strftime("%Y-%m-%dT%H:%MZ"), ets=end.strftime("%Y-%m-%dT%H:%MZ"), what="txt"
     )
-    buf = bytearray()
-    with client.stream("GET", SOURCE, params=params) as r:
-        r.raise_for_status()
-        for chunk in r.iter_bytes(65536):
-            if len(buf) + len(chunk) > LIMIT:
-                raise ValueError("Oversized HADS response")
-            buf.extend(chunk)
-        received = _utc_now()
+    buf = fetch_bytes(client, SOURCE, params, LIMIT)
+    received = _utc_now()
     data = dict(
         source=SOURCE,
         stations=sites,
@@ -65,9 +50,9 @@ def capture(client: httpx.Client, stations: list[str], hours: int = 6) -> dict:
         end=end.isoformat(),
         received=received.isoformat(),
         response=buf.decode("utf-8"),
-        response_sha256=_digest(buf),
+        response_sha256=digest(buf),
     )
-    receipt = dict(data, receipt_sha256=_digest(_encode(data)))
+    receipt = dict(data, receipt_sha256=digest(encode(data)))
     readings(receipt)
     return receipt
 
@@ -89,8 +74,8 @@ def readings(receipt: dict) -> tuple[datetime, dict]:
     if (
         data["source"] != SOURCE
         or len(raw) > LIMIT
-        or _digest(raw) != data["response_sha256"]
-        or _digest(_encode(data)) != check
+        or digest(raw) != data["response_sha256"]
+        or digest(encode(data)) != check
     ):
         raise ValueError("Invalid receipt source, size or digest")
     begin, end, received = (_time(data[k]) for k in ("start", "end", "received"))
@@ -123,17 +108,6 @@ def readings(receipt: dict) -> tuple[datetime, dict]:
     return received, values
 
 
-@dataclass
-class Edition:
-    available: datetime
-    payload: bytes
-    expires: datetime | None = None
-
-    @property
-    def sha256(self):
-        return _digest(self.payload)
-
-
 def history(receipts):
     """Index the first local receipt of each edition, retaining later corrections."""
     versions = {}
@@ -147,7 +121,7 @@ def history(receipts):
         for (site, observed), value in sorted(values.items()):
             stream = f"{site}.{SENSOR}"
             slot = (stream, observed.isoformat())
-            payload = _encode(dict(stream=stream, observed=slot[1], wood_moisture_pct=value))
+            payload = encode(dict(stream=stream, observed=slot[1], wood_moisture_pct=value))
             previous = latest.get(slot)
             if previous:
                 if previous.payload == payload:
@@ -156,11 +130,9 @@ def history(receipts):
                 del latest[slot]
             if value is None:
                 continue
-            # Stable across overlapping files. Keep keys within exact spreadsheet integer range.
-            key = int(_digest(received.isoformat().encode() + payload)[:12], 16)
             edition = Edition(received, payload)
-            if (stream, key) in versions:
+            if (stream, edition.key) in versions:
                 raise ValueError("Duplicate edition key")
             latest[slot] = edition
-            versions[stream, key] = edition
+            versions[stream, edition.key] = edition
     return versions

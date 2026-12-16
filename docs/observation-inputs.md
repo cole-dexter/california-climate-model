@@ -50,6 +50,8 @@ python -m scripts.pin_observations versions.csv issues.csv --max-age-seconds 864
 
 Supply the same history, issue list and allowances. A mismatch in a key or digest, a duplicate request, an omitted issue or an unexpected issue fails the check. Deliberate use of an older edition will also fail under this newest-version contract. The tool compares recorded identifiers and digests. It cannot establish that a supplied history is complete, a timestamp is correct, a job logged inputs honestly or a model is accurate.
 
+For the local archives below, add `--verify-files DIRECTORY` to either command. It checks the bytes, stream, observation time and receipt-derived key of every selected JSON file before writing or auditing a manifest. It intentionally skips unselected files. This option is specific to the local measurement format. An external CSV with different edition IDs can still be pinned and audited without it.
+
 ## Record wood moisture as it arrives
 
 The [Iowa Environmental Mesonet HADS archive](https://mesonet.agron.iastate.edu/cgi-bin/request/hads.py?help) reports observation time. A new download of an older reading cannot establish its historical delivery time. For a prospective log, use a synchronized UTC clock and record when the full response arrives locally. This command makes one request for up to 20 DCP station identifiers over the last 1–24 hours. Check the [California DCP catalog](https://mesonet.agron.iastate.edu/geojson/network/CA_DCP.geojson) for names and locations. Availability varies by station.
@@ -63,6 +65,33 @@ Retain the original receipts, including any empty reports. Use a new filename pe
 
 The [wood fuel moisture channel](https://mesonet.agron.iastate.edu/DCP/map.php) is MMIRGZZ. Treat the sensor reading as separate context. The field alone does not establish a time-lag class, represent a live plant sample or determine the moisture of a fire perimeter. The capture tool leaves simulations unchanged.
 
-- The stream for Acton is `ATNC1.MMIRGZZ`. In an issue schedule use this name with an ISO 8601 issue time. Run the same pin and audit commands above with `wood/versions.csv` and your chosen age and processing allowances. A reading is ineligible before its first local receipt.
+- The stream for Acton is `ATNC1.MMIRGZZ`. In an issue schedule use this name with an ISO 8601 issue time. Run the same pin and audit commands above with `wood/versions.csv`, `--verify-files wood` and your chosen age and processing allowances. A reading is ineligible before its first local receipt.
 - The history builder accepts values above 0 through 100 percent as a conservative screen. It keeps the first receipt of an unchanged value at each observation time. A different value ends the old edition when the change arrives. An explicit invalid value ends the edition with no replacement. A blank field or absence from a later request says nothing about retraction. Conflicting values in the same response fail the import.
 - Read the exact `wood/<sha256>.json` named by the manifest. Check its SHA-256 before use. Each file holds a stream, UTC observation time and `wood_moisture_pct`. The original response has its own digest. If the manifest is blank, preserve the missing measurement.
+
+## Record a public perimeter as it arrives
+
+[WFIGS Daily Perimeters](https://www.arcgis.com/home/item.html?id=7fa2437e625d49f7af1017c8617b68c1) records geometry changes and may update attributes on an existing feature. The publisher describes this as an automated progression that can include mistakes. A perimeter's map time, its source edit time and the moment this computer received it can differ. The following optional commands preserve all three. They make no changes to the live fire model or warning thresholds.
+
+Set `IRWIN_ID` to one public incident UUID. Run the commands from the project root. Use a synchronized UTC clock, local storage outside the checkout and a new filename for each manual capture. The example assumes a new, private output directory.
+
+```sh
+mkdir ../perimeter-log
+python -m scripts.archive_perimeters capture "$IRWIN_ID" --output ../perimeter-log/map-001.json
+python -m scripts.archive_perimeters history ../perimeter-log/map-*.json --output ../perimeter-log/history
+```
+
+The first command makes a single request for approved, public, visible, undeleted NIFS daily wildfire perimeters for this incident. It records the query, request start, full-response receipt time, GeoJSON and SHA-256 digests. It requests longitude and latitude without geometry simplification. It rejects responses above 16 MiB, more than 500 features, reported truncation, inconsistent incident or access fields and malformed polygon rings. The structural checks cannot establish topological accuracy or completeness of the remote archive.
+
+The second command works offline. Keep the receipts, including empty results. On a later rebuild supply all receipts and choose a new output directory.
+
+1. Each response is evaluated independently. A map needs both timestamps, its nominal year must match the NIFS source year, and its edit must fall between nominal map time and local receipt. Midnight UTC stamps are excluded as a precaution against missing time-of-day information. This can remove genuine observations.
+2. Select the latest qualifying map, breaking ties by latest source edit and then highest WFIGS object ID. The selected version first becomes eligible at full local receipt. An unchanged response preserves the earlier receipt time. A changed input closes the old interval at the new receipt, even when the timestamps on the feature are unchanged.
+3. A complete response with no eligible feature clears the local selection. A failed request creates no receipt. In the absence of another successful response, the last local selection persists subject to the age limit. This rule describes this client's inputs. It cannot establish the time of withdrawal by the provider or a person's access.
+4. Use the stream printed by the capture command (`WFIGS.` followed by the uppercase UUID without braces) in the issue schedule. Select the maximum acceptable age for the application. The example below allows two days from map time and one minute of processing after receipt. Missing or stale maps produce blank selections.
+
+```sh
+python -m scripts.pin_observations ../perimeter-log/history/versions.csv issues.csv --max-age-seconds 172800 --processing-seconds 60 --verify-files ../perimeter-log/history --output ../perimeter-log/pinned.csv
+```
+
+Each nonblank digest identifies one `history/<sha256>.json` file containing the selected GeoJSON Feature. Verify the hash of the stored bytes before reading the geometry. Keep reprojection, repair and any rasterization parameters with the forecast run. The receipt and feature files have distinct hashes. Preserve a record of failed requests and offline periods separately. A later download cannot be used to backdate a receipt.

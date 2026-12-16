@@ -5,7 +5,7 @@ Explore California weather, county climate history, hourly hazards and wildfire 
 [![CI](https://github.com/cole-dexter/california-climate-model/actions/workflows/ci.yml/badge.svg)](https://github.com/cole-dexter/california-climate-model/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Development preview** · [Explore local fire fronts, mapped weather and basin scenarios](docs/experimental-front.md). Try directional spread, moving embers, hourly growth markers and mixed rain and snow. You can also [check satellite availability](docs/environment.md#time-and-confidence) or [benchmark native and CUDA kernels](docs/gpu.md). These options are experimental. The stable fire model and warning thresholds are unchanged.
+**Development preview** · [Explore local fire fronts, mapped weather and basin scenarios](docs/experimental-front.md). Try directional spread, moving embers, hourly growth markers and mixed rain and snow. You can also [record perimeter and fuel observations](docs/observation-inputs.md), [check satellite availability](docs/environment.md#time-and-confidence) or [benchmark native and CUDA kernels](docs/gpu.md). These options are experimental. The stable fire model and warning thresholds are unchanged.
 
 ## Observatory 3.5
 

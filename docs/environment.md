@@ -41,3 +41,5 @@ The complete sample metadata lives in `data/environment/snapshot.json` under `_s
 Run `python -m pytest tests/test_environment.py` offline. To replace the sample with new public records run `python -m scripts.environment_snapshot` and restart the API. To add original 2018 VIIRS rows, append `--viirs /path/to/observations.csv` using the v2.4 spatial validation export. The script samples up to 50 nearby VIIRS records around each 2018 replay. Snow station coordinates came from CDEC’s station metadata pages with the station ID shown in `cdec.json`.
 
 For a separate, optional record of wood moisture from DCP stations, see [capture local receipt times](observation-inputs.md#record-wood-moisture-as-it-arrives). The tool retains historical editions and keeps sensor readings separate from field samples.
+
+For perimeter replay, [capture a public WFIGS map](observation-inputs.md#record-a-public-perimeter-as-it-arrives) and pin its edition using the actual local download time. A map can carry an old observation time even when the source edit is recent.

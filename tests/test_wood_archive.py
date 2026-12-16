@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from scripts.archive_wood_moisture import main
-from scripts.pin_observations import pin
+from scripts.pin_observations import pin, verify_files
 from src.data_ingestion import wood_archive as wood
 
 AT = datetime(2025, 7, 1, 16, 5, tzinfo=timezone.utc)
@@ -53,6 +53,7 @@ def test_wood_clock_and_corrections(monkeypatch, tmp_path):
     stamps = [AT + timedelta(seconds=i) for i in [1, 2, 121, 122, 182, 242]]
     schedule.write_text("stream,issue\n" + "".join(f"ATNC1.MMIRGZZ,{t.isoformat()}\n" for t in stamps))
     rows = pin(out / "versions.csv", schedule, max_age=3600)
+    assert verify_files(rows, out) == 3
     assert [r[3] for r in rows] == [
         "",
         editions[0].sha256,
