@@ -244,7 +244,8 @@ def fetch_nifc_active_california_wildfires(
     WFIGS ArcGIS REST service (no API key required).
     """
     params = {
-        "where": "POOState='US-CA' AND IncidentTypeCategory='WF' AND ActiveFireCandidate=1 AND FireOutDateTime IS NULL",
+        "where": ("POOState='US-CA' AND IncidentTypeCategory='WF' AND ActiveFireCandidate=1 "
+                  "AND IsValid=1 AND IsQuarantined=0 AND FireOutDateTime IS NULL"),
         "outFields": (
             "IncidentName,IncidentSize,PercentContained,FireCause,POOCounty,"
             "InitialLatitude,InitialLongitude,FireDiscoveryDateTime,IrwinID,ModifiedOnDateTime_dt"
@@ -336,7 +337,7 @@ def fetch_usgs_elevation(
                 "source": "usgs_3dep_live",
             }
     except Exception as exc:
-        logger.logger.warning("USGS EPQS unavailable, using analytical DEM", error=str(exc))
+        logger.logger.warning("USGS EPQS unavailable, using analytical DEM", error=type(exc).__name__)
 
     fallback = round(CaliforniaGeography.estimate_elevation(latitude, longitude), 2)
     return {
@@ -592,7 +593,7 @@ def fetch_open_meteo_point_weather(
             latitude, longitude, timeout or min(config.live_data_timeout_seconds, 6.0), int(_now().timestamp() // 60),
         )
     except Exception as exc:
-        logger.logger.warning("Open-Meteo unavailable, using offline simulation", error=str(exc))
+        logger.logger.warning("Open-Meteo unavailable, using offline simulation", error=type(exc).__name__)
         stamp = _now().astimezone(PACIFIC).replace(minute=0, second=0, microsecond=0)
         midnight = stamp.replace(hour=0, fold=0)
         start = midnight - timedelta(days=10)
@@ -650,7 +651,7 @@ def fetch_open_meteo_air_quality(
             "aerosol_optical_depth": _optional(cur.get("aerosol_optical_depth"), 3),
         }
     except Exception as exc:
-        logger.logger.warning("Open-Meteo Air Quality unavailable", error=str(exc))
+        logger.logger.warning("Open-Meteo Air Quality unavailable", error=type(exc).__name__)
         return {
             "status": "unavailable",
             "source": "Open-Meteo Air Quality",

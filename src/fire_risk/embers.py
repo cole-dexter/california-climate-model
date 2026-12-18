@@ -109,7 +109,9 @@ def propagate(cloud, start, end, east, south, cell, burn, available, dead, nativ
     n = len(burn)
     if flights:
         results = trace(east, south, cell, flights, native=native)
-        for e, (row, col, remaining) in zip(cloud, results, strict=True):
+        if len(results) != len(cloud):
+            raise ValueError("Incomplete ember trajectories")
+        for e, (row, col, remaining) in zip(cloud, results):
             i, j = math.floor(row + 0.5), math.floor(col + 0.5)
             if not (0 <= i < n and 0 <= j < n):
                 outside += 1

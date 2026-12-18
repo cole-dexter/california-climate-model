@@ -161,6 +161,10 @@ _cached = None
 
 
 def read_cycle(day: date, stations: Collection[str]):
+    return read_bulletin(day, stations)[:2]
+
+
+def read_bulletin(day: date, stations: Collection[str]):
     """Share the same bulletin and original receipt across point requests."""
     global _cached
     roster = tuple(sorted(stations))
@@ -182,13 +186,13 @@ def read_cycle(day: date, stations: Collection[str]):
                     and cycle_at(day) <= posted <= receipt <= now
                     and digest(sub) == meta["selected_sha256"]
                 ):
-                    result = (meta, unpack(sub, day, roster))
+                    result = (meta, unpack(sub, day, roster), sub)
                     _cached = (key, now, result)
                     return result
             except (OSError, EOFError, ValueError, TypeError, KeyError):
                 pass
         meta, sub = download(day, roster)
-        result = (meta, unpack(sub, day, roster))
+        result = (meta, unpack(sub, day, roster), sub)
         product_cache.write(key, gzip.compress(json.dumps(meta).encode() + b"\n" + sub, mtime=0), 7200)
         _cached = (key, _utcnow(), result)
         return result

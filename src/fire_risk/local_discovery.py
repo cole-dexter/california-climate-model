@@ -170,31 +170,77 @@ def design(fixed, dates, dynamic=None):
     return result.reshape(len(fixed) * 8, -1)
 
 
-def tree_sum(x, model):
-    """Evaluate finite numeric <= splits only. No external runtime or pickle loading."""
-    if x.ndim != 2 or x.shape[1] != len(model["features"]) or not np.isfinite(x).all():
-        raise ValueError("Features do not match local model")
-    result = np.zeros(len(x), dtype=np.float64)
-    # Direct indexed traversal avoids per-tree array copies on a home CPU.
-    for tree in model["trees"]:
-        idx = np.zeros(len(x), dtype=np.int32)
-        for _ in range(len(tree)):
-            active = False
-            for n, node in enumerate(tree):
+try:
+    from _ca_climate_core import DiscoveryForest
+except ImportError:
+    DiscoveryForest = None
+
+
+class Forest:
+    """Checked pre-order splits. The Python and optional Rust paths both use float64 comparisons."""
+
+    def __init__(self, model):
+        columns = len(model["features"])
+        if not 1 <= columns <= 64 or not 1 <= len(model["trees"]) <= 512:
+            raise ValueError("Invalid forest dimensions")
+        self.columns = columns
+        self.trees = []
+        for tree in model["trees"]:
+            if not 1 <= len(tree) <= 255:
+                raise ValueError("Invalid tree depth")
+            result = []
+            for i, node in enumerate(tree):
                 if len(node) == 1:
-                    continue
-                selected = np.flatnonzero(idx == n)
-                if not len(selected):
-                    continue
-                active = True
-                feature, cut, left, right = node
-                idx[selected] = np.where(x[selected, feature].astype(np.float64) <= cut, left, right)
-            if not active:
-                break
-        if active:
-            raise ValueError("Invalid local tree layout")
-        result += np.asarray([t[0] for t in tree], dtype=np.float64)[idx]
-    return result
+                    result.append((-1, float(node[0]), 0, 0))
+                elif len(node) == 4:
+                    f, v, left, right = node
+                    if (
+                        any(type(k) is not int for k in (f, left, right))
+                        or not 0 <= f < columns
+                        or not i < left < len(tree)
+                        or not i < right < len(tree)
+                    ):
+                        raise ValueError("Invalid tree split")
+                    result.append((f, float(v), left, right))
+                else:
+                    raise ValueError("Invalid tree layout")
+                if not np.isfinite(result[-1][1]):
+                    raise ValueError("Non-finite tree value")
+            self.trees.append(result)
+        self.native = DiscoveryForest(self.trees, columns) if DiscoveryForest else None
+
+    def predict(self, x, *, native=True):
+        if x.ndim != 2 or x.shape[1] != self.columns or not np.isfinite(x).all():
+            raise ValueError("Features do not match local model")
+        x = np.ascontiguousarray(x, dtype=np.float64)
+        if native and self.native is not None and len(x):
+            return np.concatenate([self.native.predict(x[i : i + 262144].tobytes()) for i in range(0, len(x), 262144)])
+        result = np.zeros(len(x), dtype=np.float64)
+        if len(x) <= 32:
+            for i, row in enumerate(x.tolist()):
+                total = 0.0
+                for tree in self.trees:
+                    f, v, yes, no = tree[0]
+                    while f >= 0:
+                        f, v, yes, no = tree[yes if row[f] <= v else no]
+                    total += v
+                result[i] = total
+        else:
+            for tree in self.trees:
+                idx = np.zeros(len(x), dtype=np.int32)
+                for n, (feature, cut, left, right) in enumerate(tree):
+                    if feature < 0:
+                        continue
+                    selected = np.flatnonzero(idx == n)
+                    idx[selected] = np.where(x[selected, feature] <= cut, left, right)
+                result += np.asarray([t[1] for t in tree])[idx]
+        if not np.isfinite(result).all():
+            raise ValueError("Non-finite forecast")
+        return result
+
+
+def tree_sum(x, model, *, native=True):
+    return Forest(model).predict(x, native=native)
 
 
 def probabilities(log_rates, calibration):

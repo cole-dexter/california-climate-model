@@ -5,7 +5,7 @@ cumulative daily Canadian FWI tracking, simulation runs, and alert history.
 
 from datetime import datetime, date
 from typing import Optional
-from sqlalchemy import String, Float, Boolean, DateTime, Date, Integer, Text, Index
+from sqlalchemy import String, Float, Boolean, DateTime, Date, Integer, Text, Index, LargeBinary
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -156,3 +156,37 @@ class DiscoveryForecast(Base):
     reports: Mapped[Optional[int]] = mapped_column(Integer)
     verified_utc: Mapped[Optional[datetime]] = mapped_column(DateTime)
     outcome_sha256: Mapped[Optional[str]] = mapped_column(String(64))
+
+
+class LocalRecord(Base):
+    """One insert-only issue and one later outcome per 12 UTC target. No monitor identities."""
+
+    __tablename__ = "local_outlook_records"
+
+    target: Mapped[date] = mapped_column(Date, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), primary_key=True)
+    saved_utc: Mapped[datetime] = mapped_column(DateTime)
+    sha256: Mapped[str] = mapped_column(String(64))
+    payload: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class LocalAttempt(Base):
+    """Record missed or deferred captures so failures do not vanish from the denominator."""
+
+    __tablename__ = "local_outlook_attempts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    target: Mapped[date] = mapped_column(Date, index=True)
+    attempted_utc: Mapped[datetime] = mapped_column(DateTime)
+    operation: Mapped[str] = mapped_column(String(16))
+    reason: Mapped[str] = mapped_column(String(48))
+
+
+class MonitorHeartbeat(Base):
+    """Latest watch-process summary. No location, channel credentials or alert content."""
+
+    __tablename__ = "monitor_heartbeat"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    completed_utc: Mapped[datetime] = mapped_column(DateTime)
+    summary: Mapped[str] = mapped_column(Text)
