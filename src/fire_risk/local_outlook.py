@@ -167,8 +167,9 @@ def rolling(m, i, day, records, now):
     indices = [idx for idx, _, _ in neighbors]
     start = ld.intervals(day)[0]
     offset = max(0, math.ceil((now - start).total_seconds() / 3600))
-    if offset > 24 or m.grid["site"][i] not in records:
+    if offset >= 48 or m.grid["site"][i] not in records:
         return None
+    duration = min(24, 48 - offset)
     segments = [m.predict(day, records, indices=indices, later=later) for later in range(2 if offset else 1)]
     ix = segments[0]["indices"].tolist()
     focus = ix.index(i)
@@ -190,7 +191,7 @@ def rolling(m, i, day, records, now):
             )
         )
     hourly = []
-    for n in range(24):
+    for n in range(duration):
         h = offset + n
         values = segments[h // 24]["dynamic"][focus, (h % 24) // 3]
         features = dict(zip(ld.DYNAMIC, values.tolist()))
@@ -209,12 +210,12 @@ def rolling(m, i, day, records, now):
         )
     return dict(
         start=a.isoformat(),
-        end=(a + timedelta(hours=24)).isoformat(),
+        end=(a + timedelta(hours=duration)).isoformat(),
         hours=hourly,
         weather=days["weather"][focus],
         calendar=days["calendar"][focus],
-        window="12_utc" if not offset else "rolling",
-        second_day_hours=offset,
+        window="partial" if duration < 24 else ("12_utc" if not offset else "rolling"),
+        second_day_hours=min(offset, duration),
         nearby=nearby,
         timing="Hourly estimates split each 3-hour intensity using historical reporting patterns. "
         "A rolling window includes second-day guidance and is outside the fixed 12 UTC test.",
@@ -243,16 +244,21 @@ def outlook(latitude, longitude, *, fetch=True):
     if not fetch:
         return dict(common, status="map_only")
     now = utcnow()
-    # Try today's 06 UTC cycle after its start. Yesterday's second day can
-    # fill the early hours before 12 UTC, never hours beyond its 54 h lead.
+    # Yesterday's second day can provide guidance through +54 h. After 12 UTC,
+    # use only an existing local receipt for a shortened display. The forecast
+    # ledger never calls this fallback and records no retrospective issues.
     day = now.date()
     choices = [day] if now >= blend.cycle_at(day) else []
+    choices.append(day - timedelta(days=1))
+    # A product from two dates ago can still have valid hours before 12 UTC.
     if now < ld.intervals(day)[0]:
-        choices.append(day - timedelta(days=1))
+        choices.append(day - timedelta(days=2))
     status = "source_unavailable"
     for cycle_day in choices:
         try:
-            meta, records = blend.read_cycle(cycle_day, m.stations)
+            local_only = now >= ld.intervals(cycle_day)[0] + timedelta(days=1)
+            reader = blend.saved_cycle if local_only else blend.read_cycle
+            meta, records = reader(cycle_day, m.stations)
             now = utcnow()
             cycle_clocks(meta, cycle_day, now)
         except (httpx.HTTPError, OSError, ValueError, KeyError, TypeError, OverflowError):
@@ -261,6 +267,7 @@ def outlook(latitude, longitude, *, fetch=True):
         if view is None:
             status = "missing_station"
             continue
+        view["prior_cycle"] = cycle_day < day and now >= blend.cycle_at(day)
         common.update(forecast=view, generated_at=utcnow().isoformat(), source=meta)
         return dict(common, status="available")
     return dict(common, status=status)

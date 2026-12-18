@@ -7,6 +7,17 @@ Explore California weather, county climate history, hourly hazards and wildfire 
 
 **Development preview** · [Explore local fire fronts, mapped weather and basin scenarios](docs/experimental-front.md). Try directional spread, moving embers, hourly growth markers and mixed rain and snow. You can also [record perimeter and fuel observations](docs/observation-inputs.md), [check satellite availability](docs/environment.md#time-and-confidence) or [benchmark native and CUDA kernels](docs/gpu.md). These options are experimental. The stable fire model and warning thresholds are unchanged.
 
+### Local fire outlook for a home server
+
+On this preview branch, run `docker compose -f docker-compose.home.yml up -d --build outlook` with Docker Compose 2.24+ and BuildKit. Open [Local fire outlook](http://127.0.0.1:8000/dashboard/?view=local). The service listens on loopback, stores SQLite data in a named volume and needs no Redis or GPU. Use `docker compose -f docker-compose.home.yml down` to stop it while keeping the volume. Keep the server private.
+
+- **Outlook** shows experimental discovery estimates for 20 km squares and relative report concentration within each square. A forecast can cover fewer than 24 hours during a weather outage. Verify the time window and source age. [Inputs, limits and credits](data/local/README.md).
+- **Nearby activity** separates agency points and unconfirmed heat signals. Missing data cannot establish safety. The point weather check and enabled monitor checks share coordinates with weather providers. An address lookup also sends the address to a geocoder. To avoid geocoding, enter coordinates in Monitors.
+- **Optional monitoring** uses `docker compose -f docker-compose.home.yml --profile watch up -d --build`. It checks enabled monitors every five minutes after the previous pass. Stop both services with `docker compose -f docker-compose.home.yml --profile watch down`. Review [home.env.example](home.env.example) before enabling delivery. Keep secrets in an untracked `home.env`. Model estimates, hypothetical spread and satellite detections never trigger notifications.
+- **Optional verification** uses `HOME_LEDGER=true` in `home.env` with the watch profile. The server saves a fixed forecast before 12 UTC and checks reports at least seven days after the forecast window closes. Read its results with `docker compose -f docker-compose.home.yml exec outlook python -m src.cli local-ledger report`. Only paired records are scored. Monitor addresses are excluded from the ledger.
+
+Local prediction accuracy is unverified. Follow official emergency alerts and evacuation instructions.
+
 ## Observatory 3.5
 
 [Get started](#quick-start) · [What changed and how to upgrade](docs/upgrade-3.5.md) · [Reproduce the validation](docs/upgrade-3.5.md#reproduce-the-results) · [Performance](docs/grid-physics.md#reproduce-offline)

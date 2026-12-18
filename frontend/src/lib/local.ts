@@ -19,6 +19,8 @@ export type Hour = {
 export type Block = {
   start: string;
   end: string;
+  window: "12_utc" | "rolling" | "partial";
+  prior_cycle: boolean;
   weather: number;
   calendar: number;
   hours: Hour[];
@@ -150,7 +152,7 @@ export function useLocal<T>(point: Point, path: string, args: Record<string, unk
     retry: false,
     refetchOnWindowFocus: enabled,
     staleTime: 120_000,
-    refetchInterval: enabled && path !== "map" ? 300_000 : false,
+    refetchInterval: enabled && args.fetch !== false ? 300_000 : false,
     gcTime: 0,
   });
 }

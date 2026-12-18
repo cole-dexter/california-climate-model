@@ -53,12 +53,38 @@ const reason: Record<string, string> = {
 const body = (p: Point) => ({ latitude: p.lat, longitude: p.lon });
 const noData = "No verified result is available. Check the local service.";
 
-function PointConditions({ point, imperial }: { point: Point; imperial: boolean }) {
+function useDisplayTime() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    const timer = window.setInterval(update, 15_000);
+    document.addEventListener("visibilitychange", update);
+    window.addEventListener("focus", update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("focus", update);
+    };
+  }, []);
+  return now;
+}
+
+// Two polling periods plus a short grace interval. A laptop may have been asleep.
+function recent(iso: string, now: number) {
+  const age = now - Date.parse(iso);
+  return age >= -120_000 && age <= 720_000;
+}
+
+function PointConditions({ point, imperial, now }: { point: Point; imperial: boolean; now: number }) {
   const check = useMutation({
     mutationFn: () => postJson<Conditions>("/api/v1/local/conditions", body(point)),
   });
   const details = check.data;
-  const forecast = details?.current_weather;
+  const current = details && recent(details.evaluated_at, now);
+  const remaining = details
+    ? [...details.nws_current, ...details.nws_upcoming].filter((b) => Date.parse(b.expires) > now)
+    : [];
+  const forecast = current && details.current_weather;
   return (
     <section className="lc-panel lc-official">
       <div className="lc-line">
@@ -82,34 +108,41 @@ function PointConditions({ point, imperial }: { point: Point; imperial: boolean 
             Checked {stamp(details.evaluated_at)} ·{" "}
             {details.feeds.nws?.supplemental ? "NOAA backup map" : "NWS"}
           </p>
+          {!current && (
+            <p className="lc-warn">
+              This check is out of date. Check this point again for current bulletins and conditions.
+            </p>
+          )}
           {!details.coverage_complete && (
             <p className="lc-warn">Partial feed coverage. Verify current bulletins directly.</p>
           )}
           {details.feeds.nws?.status !== "live" ? (
             <p>NWS point check unavailable.</p>
           ) : (
-            !details.nws_current.length &&
-            !details.nws_upcoming.length && <p>No current or upcoming bulletins returned.</p>
+            current && !remaining.length && <p>No unexpired bulletins in the last check.</p>
           )}
-          {[...details.nws_current, ...details.nws_upcoming].map((b, i) => (
+          {remaining.map((b, i) => (
             <div key={i}>
               <b>
-                {i >= details.nws_current.length ? "Upcoming · " : ""}
+                {!current ? "At last check · " : Date.parse(b.onset) > now ? "Upcoming · " : ""}
                 {b.event}
               </b>
               <p>
-                {stamp(b.onset)} – {stamp(b.expires)}
+                {b.onset ? stamp(b.onset) + " – " : "Through "}
+                {stamp(b.expires)}
               </p>
               <a target="_blank" rel="noreferrer" href={b.url}>
                 {b.issuer} <ExternalLink />
               </a>
             </div>
           ))}
-          <p>
-            Temperature {forecast?.temperature != null ? temp(forecast.temperature, imperial) : "—"} ·
-            Humidity {forecast?.humidity != null ? forecast.humidity + "%" : "—"} · Fire weather index{" "}
-            {forecast?.fwi ?? "—"} · US AQI {details.air_quality?.us_aqi ?? "—"}
-          </p>
+          {forecast && (
+            <p>
+              Temperature {forecast?.temperature != null ? temp(forecast.temperature, imperial) : "—"} ·
+              Humidity {forecast?.humidity != null ? forecast.humidity + "%" : "—"} · Fire weather index{" "}
+              {forecast?.fwi ?? "—"} · US AQI {details.air_quality?.us_aqi ?? "—"}
+            </p>
+          )}
         </div>
       )}
       <div className="lc-links">
@@ -356,13 +389,21 @@ function WhatIf({
 }
 
 function Dashboard({ point, imperial, radius }: { point: Point; imperial: boolean; radius: number }) {
+  const now = useDisplayTime();
   const [chosen, choose] = useState<{ name: string; origin: Origin } | null>(null);
   const scenario = useRef<HTMLDivElement>(null);
   const grid = useLocal<Outlook>(point, "outlook", { fetch: false });
   const outlook = useLocal<Outlook>(point, "outlook");
   const signals = useLocal<Evidence>(point, "signals", { radius_km: radius });
-  const d = outlook.isError ? undefined : outlook.data;
-  const context = d?.context ?? grid.data?.context;
+  const tooOld =
+    outlook.data?.forecast &&
+    (!recent(outlook.data.generated_at, now) || Date.parse(outlook.data.forecast.end) <= now);
+  const d = outlook.isError || tooOld ? undefined : outlook.data;
+  const context = outlook.data?.context ?? grid.data?.context;
+  const observations =
+    signals.data && !signals.isError && recent(signals.data.checked_at, now) ? signals.data : null;
+  const activity = useRef<HTMLElement>(null);
+  const official = useRef<HTMLDivElement>(null);
   const pending = outlook.isFetching || signals.isFetching;
   const pick: Pick = (name, origin) => {
     choose({ name, origin });
@@ -391,10 +432,29 @@ function Dashboard({ point, imperial, radius }: { point: Point; imperial: boolea
           {pending ? "Checking sources…" : "Refresh sources"}
         </button>
       </div>
+      <div className="lc-jumps">
+        <button onClick={() => activity.current?.focus()}>
+          <Radar />
+          <span>Nearby activity</span>
+          {observations && observations.status !== "unavailable" ? (
+            <span>
+              {observations.reports.length} agency {observations.reports.length === 1 ? "point" : "points"} ·{" "}
+              {observations.signals.length} heat {observations.signals.length === 1 ? "signal" : "signals"}
+              {observations.status === "partial" ? " · partial data" : ""}
+            </span>
+          ) : (
+            <span>{signals.isPending ? "Checking…" : "No current data"}</span>
+          )}
+          <ChevronRight />
+        </button>
+        <button onClick={() => official.current?.focus()}>
+          <ShieldAlert /> Official weather alerts <ChevronRight />
+        </button>
+      </div>
       <div className="lc-layout">
         {d?.forecast && context ? (
           <Forecast
-            key={d.forecast.start}
+            key={d.forecast.start + d.forecast.end}
             data={d}
             forecast={d.forecast}
             context={context}
@@ -407,7 +467,9 @@ function Dashboard({ point, imperial, radius }: { point: Point; imperial: boolea
             <p role="status">
               {outlook.isPending
                 ? "Looking for a complete, time-stamped bulletin."
-                : (reason[d?.status ?? ""] ?? noData)}
+                : tooOld
+                  ? "The saved display has expired. Refresh sources and check your server clock."
+                  : (reason[d?.status ?? ""] ?? noData)}
             </p>
             {!outlook.isPending && <p>Missing data is never counted as low risk.</p>}
             {context && (
@@ -428,9 +490,9 @@ function Dashboard({ point, imperial, radius }: { point: Point; imperial: boolea
         )}
       </div>
       <div className="lc-layout lc-bottom">
-        <section className="lc-panel">
-          {signals.data && !signals.isError ? (
-            <Signals data={signals.data} pick={pick} imperial={imperial} />
+        <section className="lc-panel" ref={activity} tabIndex={-1} aria-label="Nearby observations">
+          {observations ? (
+            <Signals data={observations} pick={pick} imperial={imperial} />
           ) : (
             <p role="status">
               {signals.isPending
@@ -440,7 +502,9 @@ function Dashboard({ point, imperial, radius }: { point: Point; imperial: boolea
           )}
         </section>
         <div className="lc-stack">
-          <PointConditions point={point} imperial={imperial} />
+          <div tabIndex={-1} ref={official} aria-label="Point weather and official sources">
+            <PointConditions point={point} imperial={imperial} now={now} />
+          </div>
           <div tabIndex={-1} ref={scenario} aria-label="Scenario setup">
             <WhatIf key={JSON.stringify(chosen)} chosen={chosen} point={point} imperial={imperial} />
           </div>

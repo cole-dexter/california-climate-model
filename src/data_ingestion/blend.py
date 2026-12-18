@@ -164,14 +164,23 @@ def read_cycle(day: date, stations: Collection[str]):
     return read_bulletin(day, stations)[:2]
 
 
-def read_bulletin(day: date, stations: Collection[str]):
-    """Share the same bulletin and original receipt across point requests."""
+def saved_cycle(day: date, stations: Collection[str]):
+    """Look only on this server. Never start a new download for a partial window."""
+    return read_bulletin(day, stations, cached_only=True)[:2]
+
+
+def read_bulletin(day: date, stations: Collection[str], *, cached_only=False):
+    """Share a verified bulletin and its original clocks through the last valid endpoint."""
     global _cached
     roster = tuple(sorted(stations))
     key = ("nbm-nbs-v1", day.isoformat(), roster)
     with _LOCK:
         now = _utcnow()
-        if _cached and _cached[0] == key and _cached[1] <= now < _cached[1] + timedelta(hours=2):
+        cycle = cycle_at(day)
+        end = cycle + timedelta(hours=54)
+        if not cycle <= now < end:
+            raise ValueError("NBS cycle is outside its validity period")
+        if _cached and _cached[0] == key and _cached[1] <= now < end:
             return _cached[2]
         doc = product_cache.read(key)
         if doc:
@@ -179,11 +188,14 @@ def read_bulletin(day: date, stations: Collection[str]):
                 header, sub = gzip.decompress(doc).split(b"\n", 1)
                 meta = json.loads(header)
                 receipt = datetime.fromisoformat(meta["received"])
+                requested = datetime.fromisoformat(meta["requested"])
                 posted = datetime.fromisoformat(meta["published"])
                 if (
                     meta["cycle"] == cycle_at(day).isoformat()
                     and meta["source"] == url(day)
-                    and cycle_at(day) <= posted <= receipt <= now
+                    and cycle <= posted <= cycle + timedelta(hours=6)
+                    and posted <= receipt <= now
+                    and cycle <= requested <= receipt
                     and digest(sub) == meta["selected_sha256"]
                 ):
                     result = (meta, unpack(sub, day, roster), sub)
@@ -191,8 +203,14 @@ def read_bulletin(day: date, stations: Collection[str]):
                     return result
             except (OSError, EOFError, ValueError, TypeError, KeyError):
                 pass
+        if cached_only:
+            raise ValueError("No saved NBS bulletin")
         meta, sub = download(day, roster)
+        now = _utcnow()
+        if now >= end or datetime.fromisoformat(meta["published"]) > cycle + timedelta(hours=6):
+            raise ValueError("Late or expired NBS bulletin")
         result = (meta, unpack(sub, day, roster), sub)
-        product_cache.write(key, gzip.compress(json.dumps(meta).encode() + b"\n" + sub, mtime=0), 7200)
-        _cached = (key, _utcnow(), result)
+        ttl = (end - now).total_seconds()
+        product_cache.write(key, gzip.compress(json.dumps(meta).encode() + b"\n" + sub, mtime=0), ttl)
+        _cached = (key, now, result)
         return result

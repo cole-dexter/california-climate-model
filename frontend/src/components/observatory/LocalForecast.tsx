@@ -16,7 +16,9 @@ export function Forecast({
 }) {
   const peak = f.hours.reduce((a, h, i) => (h.weather > f.hours[a].weather ? i : a), 0);
   const [focus, setFocus] = useState(peak);
-  const current = f.hours[focus];
+  const count = f.hours.length;
+  const active = focus < count ? focus : peak;
+  const current = f.hours[active];
   const maximum = Math.max(...f.hours.flatMap((h) => [h.weather, h.calendar]), 0.00001) * 1.1;
   const ratio = (p: number) => (100 * p) / maximum + "%";
   const station = context.station;
@@ -31,8 +33,16 @@ export function Forecast({
         <h2>
           <ChartNoAxesColumn /> Wildfire discovery
         </h2>
-        <span className="lc-tag">Experimental · 24 h</span>
+        <span className="lc-tag">Experimental · {count} h</span>
       </div>
+      {(f.prior_cycle || count < 24) && (
+        <p role="status" className="lc-warn">
+          Earlier NOAA bulletin.{" "}
+          {count < 24
+            ? `Only ${count} future ${count === 1 ? "hour remains" : "hours remain"}. The estimate covers this shorter period.`
+            : "The new cycle is unavailable for this location."}
+        </p>
+      )}
       <div className="lc-risk">
         <strong>{short(f.weather)}</strong>
         <div>
@@ -59,8 +69,8 @@ export function Forecast({
         {f.hours.map((h, i) => (
           <button
             key={h.start}
-            aria-pressed={i === focus}
-            tabIndex={i === focus ? 0 : -1}
+            aria-pressed={i === active}
+            tabIndex={i === active ? 0 : -1}
             aria-label={`${stamp(h.start)}, forecast ${short(h.weather)}, without weather ${short(h.calendar)}`}
             onFocus={() => setFocus(i)}
             onClick={() => setFocus(i)}
@@ -68,7 +78,9 @@ export function Forecast({
               const direction = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
               if (direction) {
                 e.preventDefault();
-                e.currentTarget.parentElement?.querySelectorAll("button")[(i + direction + 24) % 24]?.focus();
+                e.currentTarget.parentElement
+                  ?.querySelectorAll("button")
+                  [(i + direction + count) % count]?.focus();
               }
             }}
           >
@@ -130,10 +142,10 @@ export function Forecast({
         </p>
       </div>
       <p className="lc-caption">
-        A fire can start hours or days before discovery. Hourly estimates split a three-hour forecast using
-        historical reporting patterns.{" "}
+        Local accuracy is unverified. A fire can start hours or days before discovery. Hourly estimates split
+        a three-hour forecast using historical reporting patterns.{" "}
         {f.second_day_hours > 0 &&
-          `This rolling period uses ${f.second_day_hours} h of second-day guidance beyond the fixed daily test.`}
+          `This period uses ${f.second_day_hours} h of second-day guidance beyond the fixed daily test.`}
       </p>
       <details>
         <summary>Weather source and neighboring squares</summary>

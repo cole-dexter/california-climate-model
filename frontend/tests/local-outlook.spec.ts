@@ -59,7 +59,8 @@ const feeds = {
   },
 };
 
-async function setup(page: Page, baseURL: string, outage = false) {
+async function setup(page: Page, baseURL: string, outage = false, shorter = false) {
+  await page.clock.setFixedTime(new Date(at(-1)));
   const starts: object[] = [];
   let checks = 0;
   await page.route(/^https?:\/\//, async (route) => {
@@ -136,7 +137,17 @@ async function setup(page: Page, baseURL: string, outage = false) {
     await route.fulfill({
       json: {
         ...map,
-        forecast,
+        generated_at: at(-1),
+        forecast: shorter
+          ? {
+              ...forecast,
+              hours: hours.slice(0, 7),
+              end: at(7),
+              prior_cycle: true,
+              window: "partial",
+              second_day_hours: 7,
+            }
+          : forecast,
         status: "available",
         source: { cycle: at(-6), received: at(-2), published: at(-5) },
       },
@@ -170,7 +181,9 @@ test("the outlook separates forecast, report, detection, optional point check an
   await expect(bars.nth(2)).toHaveAttribute("aria-pressed", "true");
   await page.getByLabel("Map layer").selectOption("Terrain");
   const grid = page.getByRole("group", { name: "Explore 1 km cells with arrow keys" });
+  await expect(page.getByRole("button", { name: "Test a start" })).toBeDisabled();
   await grid.focus();
+  await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await page.getByRole("button", { name: "Test a start" }).click();
   expect(state.starts).toHaveLength(0);
@@ -193,6 +206,41 @@ test("the offline map survives a forecast outage", async ({ page, baseURL }) => 
   await expect(page.locator(".lc-raster svg")).toBeVisible();
   await expect(page.locator(".lc-risk")).toHaveCount(0);
   await grab(page, "local-offline");
+});
+
+test("short guidance is labeled and keyboard exploration wraps at the last valid hour", async ({
+  page,
+  baseURL,
+}) => {
+  await setup(page, baseURL!, false, true);
+  await expect(page.getByText(/Only 7 future hours remain/)).toBeVisible();
+  await expect(page.locator(".lc-tag").first()).toContainText("7 h");
+  const bars = page.getByRole("group", { name: "Hourly discovery estimates" }).getByRole("button");
+  await expect(bars).toHaveCount(7);
+  await bars.last().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(bars.first()).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(bars.last()).toBeFocused();
+});
+
+test("a laptop waking late hides stale values without sending another point request", async ({
+  page,
+  baseURL,
+}) => {
+  const state = await setup(page, baseURL!);
+  await page.getByRole("button", { name: /Nearby activity/ }).click();
+  await expect(page.getByRole("region", { name: "Nearby observations" })).toBeFocused();
+  await page.getByRole("button", { name: "Official weather alerts" }).click();
+  await page.getByRole("button", { name: "Check this point" }).click();
+  await expect(page.getByText("Upcoming · Fire Weather Watch")).toBeVisible();
+  await page.clock.setFixedTime(new Date(at(8)));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByText(/saved display has expired/)).toBeVisible();
+  await expect(page.getByText("Example report")).toHaveCount(0);
+  await expect(page.getByText(/This check is out of date/)).toBeVisible();
+  await expect(page.getByText(/Fire Weather Watch/)).toHaveCount(0);
+  expect(state.checks()).toBe(1);
 });
 
 test("mobile and tablet stay within the viewport and expose all destinations", async ({ page, baseURL }) => {

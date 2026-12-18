@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Crosshair, Layers, MoveUpRight, Plus } from "lucide-react";
-import { Context, Origin } from "@/lib/local";
+import { Context, distance, Origin } from "@/lib/local";
 
 const shades = [
   "#163345",
@@ -47,6 +47,9 @@ export function LocalMap({
   const [x, y] = selected;
   const pct = g.percentile[y][x];
   const missing = pct === 255;
+  const range = Math.hypot(x + 0.5 - x0, y + 0.5 - y0);
+  const tooClose = range <= 1 + 0.25 / Math.SQRT2;
+  const outside = range > 10;
   const elevation = g.height_20m[y][x] * 20;
   const rank = missing
     ? "Outside mask"
@@ -207,11 +210,20 @@ export function LocalMap({
           </div>
           <button
             className="lc-plain"
-            disabled={missing}
+            disabled={missing || tooClose || outside}
             onClick={() => onPick("Cell " + cellName(x, y), { row: y, column: x })}
           >
             <Plus /> Test a start
           </button>
+          {!missing && (
+            <span className="lc-range">
+              {tooClose
+                ? "Choose a cell beyond the neighborhood."
+                : outside
+                  ? `Choose a cell within ${distance(10, imperial)}.`
+                  : `${distance(range, imperial)} from pin`}
+            </span>
+          )}
           <button className="lc-link" onClick={() => select([cell(x0), cell(y0)])}>
             <MoveUpRight /> Return to pin
           </button>

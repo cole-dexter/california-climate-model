@@ -280,3 +280,54 @@ def test_only_one_successful_issue_across_workers(monkeypatch):
 
     with ThreadPoolExecutor(max_workers=3) as pool:
         assert sorted(pool.map(compete, range(3))) == ["existing", "existing", "saved"]
+
+
+def test_prior_cache_outage_and_clock_boundaries(monkeypatch, tmp_path):
+    """A saved 54 h product survives restart. A new locked issue can never use it."""
+    monkeypatch.setenv("CLIMATE_CACHE_DIR", str(tmp_path / "weather"))
+    meta, _, raw = sample()
+    blend.download.side_effect = None
+    blend.download.return_value = meta, raw
+    assert local.outlook(*POINT)["status"] == "available"
+    monkeypatch.setattr(blend, "_cached", None)
+    blend.download.side_effect = httpx.ReadTimeout("offline")
+    now = START + timedelta(hours=21, minutes=4)
+    monkeypatch.setattr(blend, "_utcnow", lambda: now)
+    monkeypatch.setattr(local, "utcnow", lambda: now)
+    result = local.outlook(*POINT)
+    assert result["source"]["received"] == meta["received"]
+    assert result["forecast"]["prior_cycle"]
+    assert len(result["forecast"]["hours"]) == 24
+    assert result["forecast"]["second_day_hours"] == 22
+    with db.get_session() as session:
+        assert ledger.issue(session)["status"] == "source_or_model_unavailable"
+        assert ledger.report(session)["issues"] == 0
+    now = START + timedelta(hours=27, seconds=1)
+    short = local.outlook(*POINT)["forecast"]
+    assert short["window"] == "partial"
+    assert len(short["hours"]) == short["second_day_hours"] == 20
+    assert short["end"] == (START + timedelta(hours=48)).isoformat()
+    assert short["weather"] == pytest.approx(1 - np.prod([1 - h["weather"] for h in short["hours"]]))
+    assert all(h["guidance_day"] == 2 and datetime.fromisoformat(h["start"]) > now for h in short["hours"])
+    now = START + timedelta(hours=47)
+    assert len(local.outlook(*POINT)["forecast"]["hours"]) == 1
+    now += timedelta(seconds=1)
+    assert local.outlook(*POINT)["forecast"] is None
+    now = START + timedelta(hours=48)
+    with pytest.raises(ValueError, match="validity period"):
+        blend.saved_cycle(DAY, local.model().stations)
+    assert sum(call.args[0] == DAY for call in blend.download.call_args_list) == 1
+
+
+def test_saved_lookup_never_fetches_or_uses_a_late_product(monkeypatch):
+    with pytest.raises(ValueError, match="No saved"):
+        blend.saved_cycle(DAY, ["KOVE"])
+    blend.download.assert_not_called()
+    src, _, raw = sample()
+    late = START + timedelta(seconds=1)
+    monkeypatch.setattr(blend, "_utcnow", lambda: late + timedelta(minutes=2))
+    blend.download.side_effect = None
+    blend.download.return_value = dict(src, published=late.isoformat(), received=late.isoformat()), raw
+    with pytest.raises(ValueError, match="Late"):
+        blend.read_cycle(DAY, ["KOVE"])
+    assert blend._cached is None

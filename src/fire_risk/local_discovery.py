@@ -216,7 +216,9 @@ class Forest:
         if native and self.native is not None and len(x):
             return np.concatenate([self.native.predict(x[i : i + 262144].tobytes()) for i in range(0, len(x), 262144)])
         result = np.zeros(len(x), dtype=np.float64)
-        if len(x) <= 32:
+        # A 3 × 3 neighborhood has 72 rows. Walking small batches directly
+        # avoids thousands of tiny allocations in the array implementation.
+        if len(x) <= 144:
             for i, row in enumerate(x.tolist()):
                 total = 0.0
                 for tree in self.trees:
