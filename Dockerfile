@@ -8,7 +8,7 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
-# Stage 2: Build Python virtualenv + Rust PyO3/Rayon physics kernel
+# Stage 2: Build the Rust PyO3/Rayon physics kernel
 FROM python:3.12-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -17,7 +17,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     CARGO_HOME=/root/.cargo \
     RUSTUP_HOME=/root/.rustup \
-    PATH="/root/.cargo/bin:/opt/venv/bin:$PATH"
+    PATH="/root/.cargo/bin:$PATH"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
@@ -27,20 +27,23 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && sh /tmp/rustup-init.sh -y --profile minimal \
     && rm -rf /var/lib/apt/lists/*
 
-RUN python -m venv /opt/venv
+# Keep Python requirements cached when only native code changes. BuildKit
+# read-only mounts avoid copying the toolchain into extra layers on VFS hosts.
+RUN --mount=type=bind,source=rust_core,target=/build/rust_core \
+    pip install "maturin>=1.7,<2.0" && \
+    CARGO_TARGET_DIR=/tmp/target maturin build --locked --release --out /wheels \
+        --manifest-path /build/rust_core/Cargo.toml -i /usr/local/bin/python && \
+    rm -rf /tmp/target
 
-COPY requirements.txt .
-RUN pip install --upgrade pip && \
-    pip install -r requirements.txt && \
-    pip install "maturin>=1.7,<2.0"
+# Stage 3: Python requirements can build independently of Rust.
+FROM python:3.12-slim AS dependencies
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN --mount=type=bind,source=requirements.txt,target=/build/requirements.txt \
+    python -m venv /opt/venv && \
+    /opt/venv/bin/pip install --upgrade pip && \
+    /opt/venv/bin/pip install -r /build/requirements.txt
 
-COPY rust_core/ ./rust_core/
-RUN maturin build --locked --release --manifest-path rust_core/Cargo.toml -i /opt/venv/bin/python && \
-    pip install --force-reinstall rust_core/target/wheels/ca_climate_core-*.whl && \
-    pip uninstall -y maturin && \
-    rm -rf rust_core/target
-
-# Stage 3: Production image
+# Stage 4: Production image
 FROM python:3.12-slim AS production
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -52,8 +55,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libexpat1 \
     netcat-openbsd \
     && rm -rf /var/lib/apt/lists/*
-
-COPY --from=builder /opt/venv /opt/venv
 
 RUN groupadd -r climate && useradd -r -g climate climate
 
@@ -67,6 +68,10 @@ COPY docker/entrypoint.sh ./
 RUN mkdir -p /app/state && chmod 700 /app/state && \
     chown -R climate:climate /app && \
     chmod +x entrypoint.sh
+
+COPY --from=dependencies /opt/venv /opt/venv
+RUN --mount=type=bind,from=builder,source=/wheels,target=/wheels \
+    pip install --no-index --no-cache-dir /wheels/ca_climate_core-*.whl
 
 USER climate
 
