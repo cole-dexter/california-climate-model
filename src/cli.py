@@ -203,5 +203,53 @@ def prospective(operation: str) -> None:
         raise click.ClickException("Some days are still pending. Retry verification later.")
 
 
+@cli.command("home-watch")
+@click.option("--interval", type=click.IntRange(300, 86400), help="Repeat after this many seconds. Omit for one pass.")
+@click.option(
+    "--notify", is_flag=True, envvar="HOME_NOTIFY", help="Send eligible monitor alerts to configured channels."
+)
+@click.option("--ledger", is_flag=True, envvar="HOME_LEDGER", help="Also keep separate experimental forecasts.")
+def home_watch(interval, notify, ledger):
+    """Check enabled monitors, with no notifications unless explicitly requested."""
+    import httpx
+    from sqlalchemy.exc import SQLAlchemyError
+    from .utils.home_watch import run
+
+    try:
+        run(interval=interval or 0, notify=notify, ledger=ledger, emit=click.echo)
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+    except (SQLAlchemyError, OSError, httpx.HTTPError) as exc:
+        raise click.ClickException("A home watch check failed") from exc
+
+
+@cli.command("local-ledger")
+@click.argument("operation", type=click.Choice(["issue", "verify", "report"]))
+def local_ledger(operation):
+    """Archive fixed 12 UTC discovery outlooks or verify them seven days after the window ends."""
+    import httpx
+    from sqlalchemy.exc import SQLAlchemyError
+    from .db.database import get_session, init_db
+    from .fire_risk import local_archive
+
+    try:
+        init_db()
+        with get_session() as session:
+            if operation == "issue":
+                result = local_archive.issue(session)
+            elif operation == "report":
+                result = local_archive.report(session)
+            else:
+                with httpx.Client(timeout=25) as client:
+                    result = local_archive.verify(session, client)
+    except SQLAlchemyError as exc:
+        raise click.ClickException("Local outlook database unavailable") from exc
+    click.echo(json.dumps(result, indent=2, allow_nan=False))
+    if (operation == "issue" and result["status"] not in ("saved", "existing")) or any(
+        row["status"] == "pending_review" for row in result.get("results", [])
+    ):
+        raise click.ClickException("Outlook not recorded or verification pending. Check the status above.")
+
+
 if __name__ == "__main__":
     cli()

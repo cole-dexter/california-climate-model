@@ -23,6 +23,8 @@ class ClimateModelConfig(BaseSettings):
     api_port: int = Field(default=8000)
     api_workers: int = Field(default=4)
     cors_origins: List[str] = Field(default_factory=lambda: ["*"])
+    home_server_mode: bool = False
+    home_allowed_hosts: List[str] = Field(default_factory=lambda: ["127.0.0.1", "localhost"])
 
     # Database Configuration (supports PostgreSQL in Docker/k8s or SQLite locally)
     database_url: str = Field(default="sqlite:///./california_climate.db")

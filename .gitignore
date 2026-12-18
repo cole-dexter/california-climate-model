@@ -1,4 +1,6 @@
 # Python
+home.env
+/state/
 __pycache__/
 *.py[cod]
 *$py.class

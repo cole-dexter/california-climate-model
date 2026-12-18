@@ -11,6 +11,10 @@ from .config import config
 
 def configure_logging() -> None:
     """Configure structured logging for the application."""
+    if config.home_server_mode:
+        # HTTP client info logs include request URLs, sometimes coordinates or webhook topics.
+        for name in ("httpx", "httpcore", "urllib3"):
+            logging.getLogger(name).setLevel(logging.WARNING)
 
     # Configure standard library logging
     logging.basicConfig(

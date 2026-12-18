@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bell, CheckCircle2, Cpu, MapPin, Plus, Radio, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
-import { api, MonitoredAddress } from "@/lib/api";
+import { api, getJson, MonitoredAddress } from "@/lib/api";
+import { useQuery } from "@tanstack/react-query";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Select } from "@/components/ui/primitives";
 
 const riskOptions = ["low", "moderate", "high", "very_high", "extreme"].map((tier) => (
@@ -30,9 +31,28 @@ function formatTime(iso: string) {
 interface ClusterViewProps {
   onMonitorsChanged?: (monitors: MonitoredAddress[]) => void;
   onJumpToMonitor?: (m: MonitoredAddress) => void;
+  onOutlook?: (m: MonitoredAddress) => void;
+  point?: { lat: number; lon: number };
 }
 
-export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewProps) {
+export function ClusterView({ onMonitorsChanged, onJumpToMonitor, onOutlook, point }: ClusterViewProps) {
+  const heartbeat = useQuery({
+    queryKey: ["home-watch"],
+    queryFn: ({ signal }) =>
+      getJson<{
+        status: string;
+        last_check: string | null;
+        evaluated: number;
+        incomplete: number;
+        suppressed: number;
+        delivered: number;
+        failed: number;
+        notifications: boolean;
+      }>("/api/v1/monitors/watch", signal),
+    refetchInterval: 60000,
+    staleTime: 15000,
+  });
+  const watch = heartbeat.isError ? undefined : heartbeat.data;
   const [modelInfo, setModelInfo] = useState<any>(null);
   const [alerts, setAlerts] = useState<any>(null);
   const [wildfires, setWildfires] = useState<any>(null);
@@ -47,6 +67,9 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
   // New monitored address form (defaults match incident-specific recommendations)
   const [label, setLabel] = useState("");
   const [address, setAddress] = useState("");
+  const [manual, setManual] = useState(false);
+  const [latitude, setLatitude] = useState(String(point?.lat ?? ""));
+  const [longitude, setLongitude] = useState(String(point?.lon ?? ""));
   const [wfRadius, setWfRadius] = useState(25);
   const [minRisk, setMinRisk] = useState("very_high");
   const [aqiThresh, setAqiThresh] = useState(100);
@@ -54,6 +77,7 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
   const [saving, setSaving] = useState(false);
 
   async function refresh() {
+    void heartbeat.refetch();
     setLoading(true);
     setError("");
     try {
@@ -96,15 +120,17 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
   async function handleAddMonitor(e: React.FormEvent) {
     e.preventDefault();
     setFormErr("");
-    if (!label.trim() || !address.trim()) {
-      setFormErr("Please enter both a label (e.g. Home) and a California address or city.");
+    if (!label.trim() || (manual ? !latitude || !longitude : !address.trim())) {
+      setFormErr("Enter a location label and either both coordinates or an address.");
       return;
     }
     setSaving(true);
     try {
       await api.createMonitor({
         label: label.trim(),
-        address: address.trim(),
+        ...(manual
+          ? { latitude: Number(latitude), longitude: Number(longitude) }
+          : { address: address.trim() }),
         wildfire_radius_miles: wfRadius,
         min_fire_risk: minRisk,
         aqi_threshold: aqiThresh,
@@ -113,7 +139,7 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
       setAddress("");
       await refresh();
     } catch (err: any) {
-      setFormErr(err?.message || "Failed to geocode or save address.");
+      setFormErr("Could not save the location. Check its range or enter California coordinates directly.");
     } finally {
       setSaving(false);
     }
@@ -187,6 +213,41 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
         </div>
       )}
 
+      <div
+        className="rounded-md border border-border bg-card p-3 text-xs text-muted-foreground"
+        role="status"
+      >
+        <strong className="text-foreground">Home watch · </strong>
+        {!watch ? (
+          heartbeat.isPending ? (
+            "Checking…"
+          ) : (
+            "Status unavailable"
+          )
+        ) : !watch.last_check ? (
+          "No polling checks recorded. Use Check Threats for a manual check or start the optional watch service."
+        ) : (
+          <>
+            <span className={watch.status === "stale" ? "text-amber-300" : "text-foreground"}>
+              {watch.status === "stale"
+                ? "Last check overdue"
+                : watch.status === "recent"
+                  ? "Recent polling check"
+                  : "One-time check"}
+            </span>{" "}
+            · {formatTime(watch.last_check)} · {watch.evaluated} locations · {watch.incomplete} incomplete
+            {watch.notifications
+              ? " · " +
+                watch.delivered +
+                " delivered · " +
+                watch.suppressed +
+                " withheld · " +
+                watch.failed +
+                " failed"
+              : " · delivery off"}
+          </>
+        )}
+      </div>
       {/* Notification Channels & Smart-Home Integrations */}
       <Card>
         <CardHeader className="flex-wrap gap-2">
@@ -227,7 +288,9 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
             Monitored Alert Addresses ({monitors.length})
           </CardTitle>
           <span className="text-xs text-muted-foreground">
-            Addresses are sent to OpenStreetMap for geocoding.
+            {manual
+              ? "No geocoder is used. Point checks send coordinates to weather providers."
+              : "Addresses are sent to OpenStreetMap for geocoding."}
           </span>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -239,6 +302,16 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
             onSubmit={handleAddMonitor}
             className="grid grid-cols-1 gap-3 rounded-md border border-border/70 bg-background/60 p-3 md:grid-cols-12"
           >
+            <div className="md:col-span-12 flex flex-wrap gap-3 text-xs">
+              <label className="flex items-center gap-2">
+                <input type="radio" name="entry" checked={!manual} onChange={() => setManual(false)} />{" "}
+                Address or city
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="radio" name="entry" checked={manual} onChange={() => setManual(true)} />{" "}
+                Coordinates
+              </label>
+            </div>
             <div className="md:col-span-3">
               <label
                 htmlFor="monitor-label"
@@ -254,24 +327,56 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
                 className="w-full rounded-md border border-border bg-card px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-sky-500"
               />
             </div>
-            <div className="md:col-span-5">
-              <label
-                htmlFor="monitor-address"
-                className="block text-xs font-semibold uppercase text-muted-foreground mb-1"
-              >
-                California Street Address, City, or ZIP
-              </label>
-              <input
-                id="monitor-address"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="e.g. Malibu, CA or 123 Main St, Paradise, CA"
-                className="w-full rounded-md border border-border bg-card px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-sky-500"
-              />
-            </div>
+            {manual ? (
+              <div className="md:col-span-5 grid grid-cols-2 gap-2 text-xs">
+                <label>
+                  Latitude
+                  <input
+                    className="block w-full mt-1 rounded border border-border bg-card p-2"
+                    type="number"
+                    step="any"
+                    min={32}
+                    max={42.5}
+                    value={latitude}
+                    required
+                    onChange={(e) => setLatitude(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Longitude
+                  <input
+                    className="block w-full mt-1 rounded border border-border bg-card p-2"
+                    type="number"
+                    step="any"
+                    min={-125}
+                    max={-113.5}
+                    value={longitude}
+                    required
+                    onChange={(e) => setLongitude(e.target.value)}
+                  />
+                </label>
+              </div>
+            ) : (
+              <div className="md:col-span-5">
+                <label
+                  htmlFor="monitor-address"
+                  className="block text-xs font-semibold uppercase text-muted-foreground mb-1"
+                >
+                  California Street Address, City, or ZIP
+                </label>
+                <input
+                  id="monitor-address"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="e.g. Malibu, CA or 123 Main St, Paradise, CA"
+                  className="w-full rounded-md border border-border bg-card px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-sky-500"
+                />
+              </div>
+            )}
             <div className="md:col-span-4 flex items-end">
               <Button type="submit" disabled={saving} className="w-full">
-                <Plus className="h-3.5 w-3.5" /> {saving ? "Geocoding..." : "Add Monitored Address"}
+                <Plus className="h-3.5 w-3.5" />{" "}
+                {saving ? "Saving…" : manual ? "Save Coordinates" : "Add Monitored Address"}
               </Button>
             </div>
 
@@ -378,6 +483,11 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {onOutlook && (
+                          <Button size="sm" variant="outline" onClick={() => onOutlook(m)}>
+                            Local Outlook
+                          </Button>
+                        )}
                         {onJumpToMonitor && (
                           <Button size="sm" variant="outline" onClick={() => onJumpToMonitor(m)}>
                             View on Map
@@ -517,16 +627,34 @@ export function ClusterView({ onMonitorsChanged, onJumpToMonitor }: ClusterViewP
                                         {feed?.status === "live"
                                           ? feed.observed_at
                                             ? "valid"
-                                            : "checked"
+                                            : feed.supplemental
+                                              ? "backup feed"
+                                              : "checked"
                                           : "unavailable"}
                                         {time && <time dateTime={time}> {formatTime(time)}</time>}
                                       </li>
                                     );
                                   })}
                                 </ul>
+                                {!!ev.older_candidates?.length && (
+                                  <p className="text-amber-300">
+                                    {ev.older_candidates.length} older or undated candidate reports are
+                                    excluded from nearby fire counts.
+                                  </p>
+                                )}
+                                {!!ev.notifications_suppressed?.length && (
+                                  <p>
+                                    {ev.notifications_suppressed.length} duplicate deliveries were withheld.
+                                  </p>
+                                )}
+                                {ev.notifications_dispatched?.map((s: any, i: number) => (
+                                  <p key={i} className={s.delivered ? "" : "text-amber-300"}>
+                                    {s.channel} · {s.delivered ? "Delivered" : "Delivery failed"}
+                                  </p>
+                                ))}
                                 {!ev.coverage_complete && (
                                   <p className="text-amber-300">
-                                    Some feeds are unavailable. This check cannot rule out other hazards.
+                                    Coverage is incomplete. This check cannot rule out other hazards.
                                   </p>
                                 )}
                               </>

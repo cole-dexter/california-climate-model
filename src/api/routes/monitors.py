@@ -76,6 +76,13 @@ def get_incident_default_radii() -> Dict[str, Any]:
     }
 
 
+@router.get("/watch")
+def watch_health() -> Dict[str, Any]:
+    """Last home watch pass. A recent pass may still have incomplete feeds or failed deliveries."""
+    from ...utils.home_watch import status
+    return status()
+
+
 @router.get("")
 def list_monitors() -> Dict[str, Any]:
     """List all user-configured monitored addresses and their alert range preferences."""

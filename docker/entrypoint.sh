@@ -49,13 +49,17 @@ fi
 case $SERVICE_TYPE in
     "api")
         echo "Starting API server..."
+        access=--access-log
+        if [[ ${HOME_SERVER_MODE:-false} == true ]]; then
+            access=--no-access-log
+        fi
         
         # Start API server
         exec uvicorn src.api.main:app \
             --host 0.0.0.0 \
             --port 8000 \
             --workers ${API_WORKERS:-4} \
-            --access-log \
+            "$access" \
             --log-level info
         ;;
     

@@ -1,4 +1,9 @@
 .git
+home.env
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/*.log
 .venv
 **/.env
 **/.env.*

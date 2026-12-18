@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   PanelsTopLeft,
+  Radar,
   Mountain,
   BookOpenCheck,
   ChartNoAxesCombined,
@@ -55,6 +56,7 @@ import { Inspector } from "@/components/observatory/Inspector";
 import { WeatherTimeline } from "@/components/observatory/WeatherTimeline";
 
 const TerrainScene = lazy(() => import("@/components/observatory/TerrainScene"));
+const LocalOutlook = lazy(() => import("@/components/observatory/LocalOutlook"));
 const Evidence = lazy(() => import("@/components/observatory/Evidence"));
 const Workstation = lazy(() => import("@/components/observatory/Workstation"));
 const HazardsView = lazy(() => import("@/components/observatory/HazardsView"));
@@ -69,6 +71,7 @@ const ClusterView = lazy(() =>
 );
 const navigation = [
   ["map", "Map", Map],
+  ["local", "Outlook", Radar],
   ["workstation", "Workstation", PanelsTopLeft],
   ["terrain", "Terrain", Mountain],
   ["hazards", "Hazards", Activity],
@@ -112,6 +115,7 @@ export default function App() {
   const [month, setMonth] = useState(initial.month);
   const [event, setEvent] = useState<EventId>(initial.event);
   const [point, setPoint] = useState(initial.point);
+  const [watchId, setWatchId] = useState<number | null>(null);
   const [metric, setMetric] = useState<HeatmapMetric>("temperature_c");
   const [settings, setSettings] = useState(initial.settings);
   const [imperial, setImperial] = useState(initial.imperial);
@@ -221,6 +225,8 @@ export default function App() {
     max = Math.max(...heights);
 
   const sceneQuery = useMemo(() => {
+    // Local outlook locations are kept out of share links and the browser history.
+    if (tab === "local") return new URLSearchParams({ view: tab, units: imperial ? "us" : "metric" }).toString();
     const p = new URLSearchParams({
       lat: point.lat.toFixed(4),
       lon: point.lon.toFixed(4),
@@ -297,9 +303,10 @@ export default function App() {
     if (mode !== scene) changeScene(mode);
     setOutside(false);
     setPoint(next);
+    setWatchId(null);
     setFocus((n) => n + 1);
     play(false);
-    if (!working && tab !== "terrain" && tab !== "evidence") go("map");
+    if (!working && tab !== "terrain" && tab !== "evidence" && tab !== "local") go("map");
   }
   function inspect(fire: BacktestFire) {
     if (Object.hasOwn(events, fire.id)) return chooseEvent(fire.id as EventId);
@@ -409,7 +416,12 @@ export default function App() {
         </button>
         <nav aria-label="Primary">
           {navigation.map(([id, title, Icon]) => (
-            <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}>
+            <button
+              key={id}
+              aria-label={id === "local" ? "Local fire outlook" : undefined}
+              aria-current={tab === id ? "page" : undefined}
+              onClick={() => go(id)}
+            >
               <Icon />
               {title}
             </button>
@@ -911,8 +923,21 @@ export default function App() {
                 imperial={imperial}
               />
             ))}
+          {tab === "local" && (
+            <LocalOutlook
+              point={point}
+              monitors={monitors.data?.monitors ?? empty}
+              watchId={watchId}
+              onSelect={setWatchId}
+              onManage={() => go("monitors")}
+              onFind={() => showPalette(true)}
+              imperial={imperial}
+            />
+          )}
           {tab === "monitors" && (
             <ClusterView
+              onOutlook={(m) => { setWatchId(m.id); go("local"); }}
+              point={point}
               onMonitorsChanged={(list) => client.setQueryData(["monitors"], { monitors: list })}
               onJumpToMonitor={(m) => locate({ lat: m.latitude, lon: m.longitude, name: m.label }, "live")}
             />

@@ -1,0 +1,47 @@
+# Local-only, single-host installation. Docker Compose 2.24 or newer.
+x-home: &home
+  image: ca-observatory:home
+  env_file:
+    - path: ./home.env
+      required: false
+  environment:
+    HOME_SERVER_MODE: "true"
+    DATABASE_URL: sqlite:////app/state/observatory.db
+    CLIMATE_CACHE_DIR: /app/state/cache
+    API_WORKERS: "1"
+    OPENBLAS_NUM_THREADS: "1"
+    OMP_NUM_THREADS: "1"
+    RAYON_NUM_THREADS: "2"
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  volumes:
+    - home-data:/app/state
+  restart: unless-stopped
+
+services:
+  outlook:
+    <<: *home
+    build: .
+    ports:
+      - "127.0.0.1:${HOME_PORT:-8000}:8000"
+  watch:
+    <<: *home
+    pull_policy: never
+    profiles: ["watch"]
+    depends_on:
+      outlook:
+        condition: service_healthy
+    command: ["python", "-m", "src.cli", "home-watch", "--interval", "300"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from src.utils.home_watch import status; raise SystemExit(status()['status']!='recent')"]
+      interval: 2m
+      start_period: 3m
+      timeout: 20s
+      retries: 2
+
+volumes:
+  home-data:

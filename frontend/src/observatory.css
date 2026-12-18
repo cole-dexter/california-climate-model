@@ -1056,7 +1056,7 @@ body {
 .physics-options legend { font-size: 13px; color: var(--teal); padding: 0 5px; }
 .physics-options .check { margin-top: 9px; font-size: 13px; }
 .physics-options label:has(:disabled) { opacity: .6; }
-@media (min-width: 801px) and (max-width: 1480px) {
+@media (min-width: 801px) and (max-width: 1560px) {
   .mast nav { gap: clamp(8px,1vw,14px); }
   .mast nav button { font-size: 13px; padding-inline: 2px; }
   .search span,.search kbd { display: none; }
@@ -1075,3 +1075,15 @@ body {
   .mast nav button { height:32px; justify-content:center; font-size:12px; }
 }
 @media (max-width:360px) { .mast nav button { font-size:11px; } }
+
+/* Nine primary destinations, including the local outlook. */
+@media (min-width:1131px) and (max-width:1360px) {
+  .mast nav button svg { display:none; }
+}
+@media (min-width:801px) and (max-width:985px) {
+  .brand > span { display:none; }
+}
+@media (max-width:660px) {
+  .mast nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); height:auto; gap:0; }
+  .mast nav button { height:33px; justify-content:center; font-size:12px; }
+}

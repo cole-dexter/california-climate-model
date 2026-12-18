@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .. import __version__
 from ..utils.config import config
@@ -18,8 +19,9 @@ from ..utils.logging import configure_logging, ClimateModelLogger
 from ..db.database import init_db
 from .routes import climate, fire_risk, health, history, landscape, live, metrics, monitors, tasks
 from .routes import environment, hazards, validation, terrain, field_observations, hazard_evidence
+from .routes import local
 from ..fire_risk import occurrence, severity
-from .middleware import LoggingMiddleware, MetricsMiddleware
+from .middleware import HomeOriginMiddleware, LoggingMiddleware, MetricsMiddleware
 
 
 @asynccontextmanager
@@ -46,13 +48,16 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=config.cors_origins,
+    allow_origins=[] if config.home_server_mode else config.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 app.add_middleware(LoggingMiddleware)
 app.add_middleware(MetricsMiddleware)
+if config.home_server_mode:
+    app.add_middleware(HomeOriginMiddleware)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.home_allowed_hosts, www_redirect=False)
 
 # Mount routers
 app.include_router(hazard_evidence.router, prefix="/api/v1", tags=["hazard-evidence"])
@@ -70,6 +75,7 @@ app.include_router(climate.router, prefix="/api/v1/climate", tags=["climate"])
 app.include_router(fire_risk.router, prefix="/api/v1/fire-risk", tags=["fire-risk"])
 app.include_router(live.router, prefix="/api/v1/live", tags=["live-feeds"])
 app.include_router(monitors.router, prefix="/api/v1/monitors", tags=["monitored-addresses"])
+app.include_router(local.router, prefix="/api/v1/local", tags=["local-outlook"])
 app.include_router(history.router, prefix="/api/v1/history", tags=["climate-history"])
 app.include_router(landscape.router, prefix="/api/v1/landscape", tags=["landscape"])
 app.include_router(tasks.router, prefix="/api/v1/tasks", tags=["tasks"])

@@ -64,7 +64,8 @@ COPY data/ ./data/
 COPY --from=frontend-builder /frontend/dist ./frontend/dist
 COPY docker/entrypoint.sh ./
 
-RUN chown -R climate:climate /app && \
+RUN mkdir -p /app/state && chmod 700 /app/state && \
+    chown -R climate:climate /app && \
     chmod +x entrypoint.sh
 
 USER climate
