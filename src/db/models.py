@@ -128,6 +128,17 @@ class MonitoredAddress(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
+class MonitorDelivery(Base):
+    """Atomic reservation shared by HTTP workers and the optional local collector."""
+
+    __tablename__ = "monitor_deliveries"
+
+    fingerprint: Mapped[str] = mapped_column(String(64), primary_key=True)
+    monitor_id: Mapped[int] = mapped_column(Integer, index=True)
+    token: Mapped[str] = mapped_column(String(32))
+    until_utc: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
 class DiscoveryForecast(Base):
     """First forecast for a Pacific station-day, paired once with delayed WFIGS reports."""
 

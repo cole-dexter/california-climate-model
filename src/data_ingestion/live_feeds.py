@@ -23,6 +23,7 @@ from ..climate.models import AtmosphericConditions
 from ..climate.geography import CaliforniaGeography
 from ..utils.config import config
 from . import product_cache
+from .warning_map import bulletin_url, check_http_age, point_warnings
 from ..utils.logging import ClimateModelLogger
 
 logger = ClimateModelLogger("live_feeds")
@@ -171,10 +172,13 @@ def fetch_nws_california_alerts(
         resp.raise_for_status()
         payload = resp.json()
         features = payload["features"]
-
+        if not isinstance(features, list) or (payload.get("pagination") or {}).get("next"):
+            raise ValueError("Incomplete NWS warnings")
         alerts: List[Dict[str, Any]] = []
+        upcoming = []
         red_flag_count = 0
         now = _now()
+        check_http_age(resp.headers, now)
         for feat in features:
             props = feat["properties"]
             event = props["event"]
@@ -184,15 +188,17 @@ def fetch_nws_california_alerts(
             end = _timestamp(props["expires"])
             if props.get("ends"):
                 end = min(end, _timestamp(props["ends"]))
-            if not start <= now < end:
+            issued = _timestamp(props.get("effective") or props.get("sent") or start.isoformat())
+            if not issued <= now < end:
                 continue
-            if event == "Red Flag Warning":
+            if event == "Red Flag Warning" and start <= now:
                 red_flag_count += 1
-            alerts.append({
+            (alerts if start <= now else upcoming).append({
                 "id": props.get("id"),
                 "event": event,
                 "issuer": props.get("senderName") or "National Weather Service",
-                "url": f"https://api.weather.gov/alerts/{props['id']}" if props.get("id") else url,
+                "url": bulletin_url(props["id"]) if props.get("id") else url,
+                "issued_at": issued.isoformat(),
                 "severity": props.get("severity"),
                 "certainty": props.get("certainty"),
                 "urgency": props.get("urgency"),
@@ -210,9 +216,15 @@ def fetch_nws_california_alerts(
             "red_flag_warnings": red_flag_count,
             "fetched_at": _now().isoformat(),
             "alerts": alerts,
+            "upcoming": upcoming,
         }
     except Exception as exc:
-        logger.logger.warning("Failed to fetch live NWS alerts", error=str(exc))
+        logger.logger.warning("Failed to fetch live NWS alerts", error=type(exc).__name__)
+        if latitude is not None:
+            try:
+                return point_warnings(latitude, longitude, timeout or config.live_data_timeout_seconds, _now())
+            except Exception as backup_error:
+                logger.logger.warning("NOAA warning map unavailable", error=type(backup_error).__name__)
         return {
             "status": "unavailable",
             "source": "NOAA National Weather Service (api.weather.gov)",
@@ -235,7 +247,7 @@ def fetch_nifc_active_california_wildfires(
         "where": "POOState='US-CA' AND IncidentTypeCategory='WF' AND ActiveFireCandidate=1 AND FireOutDateTime IS NULL",
         "outFields": (
             "IncidentName,IncidentSize,PercentContained,FireCause,POOCounty,"
-            "InitialLatitude,InitialLongitude,FireDiscoveryDateTime"
+            "InitialLatitude,InitialLongitude,FireDiscoveryDateTime,IrwinID,ModifiedOnDateTime_dt"
         ),
         "returnGeometry": "true",
         "f": "json",
@@ -252,6 +264,9 @@ def fetch_nifc_active_california_wildfires(
         payload = resp.json()
         if payload.get("error") or payload.get("exceededTransferLimit"):
             raise ValueError("NIFC returned an error or an incomplete result")
+        if not isinstance(payload.get("features"), list):
+            raise ValueError("Missing incident list")
+        check_http_age(resp.headers, _now())
         features = payload["features"]
         incidents: List[Dict[str, Any]] = []
         for feat in features:
@@ -263,12 +278,15 @@ def fetch_nifc_active_california_wildfires(
                 raise ValueError("Missing NIFC incident coordinates")
             incidents.append({
                 "name": attrs.get("IncidentName") or "Unnamed Incident",
+                "incident_id": attrs.get("IrwinID"),
+                "updated_timestamp_ms": attrs.get("ModifiedOnDateTime_dt"),
+                "provider": "nifc",
                 "county": attrs.get("POOCounty"),
                 "acres": _optional(attrs.get("IncidentSize")),
                 "percent_contained": attrs.get("PercentContained"),
                 "cause": attrs.get("FireCause"),
-                "latitude": round(float(lat), 5),
-                "longitude": round(float(lon), 5),
+                "latitude": round(_number(lat, 31.0, 43.0), 5),
+                "longitude": round(_number(lon, -126.0, -113.0), 5),
                 "discovery_timestamp_ms": attrs.get("FireDiscoveryDateTime"),
             })
 
@@ -666,6 +684,9 @@ def fetch_calfire_active_incidents(
         resp.raise_for_status()
         payload = resp.json()
         features = payload["features"]
+        check_http_age(resp.headers, _now())
+        if not isinstance(features, list):
+            raise ValueError("Missing CAL FIRE incident list")
         incidents: List[Dict[str, Any]] = []
         for feat in features:
             props = feat.get("properties") or {}
@@ -680,6 +701,8 @@ def fetch_calfire_active_incidents(
                 continue
             incidents.append({
                 "name": props.get("Name") or "Unnamed CAL FIRE Incident",
+                "incident_id": props.get("UniqueId") or props.get("UniqueID") or props.get("Id"),
+                "provider": "calfire",
                 "county": props.get("County") or "California",
                 "acres": _optional(props.get("AcresBurned")),
                 "percent_contained": _optional(props.get("PercentContained")),

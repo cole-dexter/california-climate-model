@@ -5,7 +5,7 @@ default alert radii, preference updates, and on-demand threat sweeps.
 
 from typing import Any, Dict, Literal, Optional
 from fastapi import APIRouter, HTTPException, Path, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ...db.database import (
     create_monitored_address,
@@ -14,11 +14,11 @@ from ...db.database import (
     get_session,
     init_db,
     list_monitored_addresses,
-    record_alert_event,
     update_monitored_address,
 )
 from ...utils.address_monitor import (
     INCIDENT_DEFAULT_RADII_MILES,
+    evaluate_enabled_monitors,
     evaluate_monitored_address,
     geocode_california_address,
 )
@@ -31,8 +31,9 @@ RiskTier = Literal["low", "moderate", "high", "very_high", "extreme"]
 class CreateMonitorRequest(BaseModel):
     """Create a monitored address with a wildfire radius and point-based alert thresholds."""
 
+    model_config = ConfigDict(str_strip_whitespace=True)
     label: str = Field(..., min_length=1, max_length=80, description="Friendly name (e.g. Home, Tahoe Cabin)")
-    address: str = Field(..., min_length=2, max_length=256, description="Street address, city, or ZIP in California")
+    address: Optional[str] = Field(None, min_length=2, max_length=256, description="Optional with manual coordinates")
     latitude: Optional[float] = Field(default=None, ge=32.0, le=42.5)
     longitude: Optional[float] = Field(default=None, ge=-125.0, le=-113.5)
     wildfire_radius_miles: float = Field(default=25.0, ge=1.0, le=200.0)
@@ -43,10 +44,19 @@ class CreateMonitorRequest(BaseModel):
     min_fire_risk: RiskTier = Field(default="very_high")
     enabled: bool = Field(default=True)
 
+    @model_validator(mode="after")
+    def location(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Supply both coordinates or neither")
+        if self.latitude is None and not self.address:
+            raise ValueError("Supply a California address or both coordinates")
+        return self
+
 
 class UpdateMonitorRequest(BaseModel):
     """Update alert radii, thresholds, or enabled state for a monitored address."""
 
+    model_config = ConfigDict(str_strip_whitespace=True)
     label: Optional[str] = Field(default=None, min_length=1, max_length=80)
     wildfire_radius_miles: Optional[float] = Field(default=None, ge=1.0, le=200.0)
     red_flag_radius_miles: Optional[float] = Field(description=LEGACY_RADIUS, default=None, ge=5.0, le=200.0)
@@ -83,7 +93,7 @@ def add_monitor(request: CreateMonitorRequest) -> Dict[str, Any]:
     """
     init_db()
     lat, lon = request.latitude, request.longitude
-    resolved_address = request.address.strip()
+    resolved_address = request.address or "Map coordinates"
     geocode_source = "manual_coordinates"
 
     if lat is None or lon is None:
@@ -91,6 +101,8 @@ def add_monitor(request: CreateMonitorRequest) -> Dict[str, Any]:
             geo = geocode_california_address(resolved_address)
             lat = geo["latitude"]
             lon = geo["longitude"]
+            if not (32 <= lat <= 42.5 and -125 <= lon <= -113.5):
+                raise ValueError("The geocoder returned a point outside the California region")
             resolved_address = geo["display_name"]
             geocode_source = geo["source"]
         except ValueError as exc:
@@ -154,23 +166,7 @@ def evaluate_single_monitor(
     if mon is None:
         raise HTTPException(status_code=404, detail="Monitored address not found")
 
-    result = evaluate_monitored_address(mon, send_notifications=send_notifications)
-
-    if send_notifications and result["triggered_alerts"]:
-        with get_session() as session:
-            for al in result["triggered_alerts"]:
-                record_alert_event(
-                    session,
-                    station_id=f"ADDR:{mon['label'][:24]}",
-                    alert_type=al["type"],
-                    severity=al["severity"],
-                    message=al["message"],
-                    fwi=result["current_weather"].get("fwi"),
-                    delivered=any(d.get("delivered") for d in result["notifications_dispatched"]),
-                    channel=",".join({d["channel"] for d in result["notifications_dispatched"]}) or "none",
-                )
-
-    return result
+    return evaluate_monitored_address(mon, send_notifications=send_notifications)
 
 
 @router.post("/evaluate-all")
@@ -178,14 +174,7 @@ def evaluate_all_monitors(
     send_notifications: bool = Query(default=False, description="Dispatch webhooks for triggered alerts"),
 ) -> Dict[str, Any]:
     """Evaluate all enabled monitored addresses in one sweep (ideal for Celery Beat / Home Assistant cron)."""
-    init_db()
-    with get_session() as session:
-        monitors = [m for m in list_monitored_addresses(session) if m["enabled"]]
-
-    results = [
-        evaluate_monitored_address(m, send_notifications=send_notifications)
-        for m in monitors
-    ]
+    results = evaluate_enabled_monitors(send_notifications=send_notifications)
     alerts_triggered = sum(r["triggered_count"] for r in results)
     return {
         "evaluated": len(results),

@@ -130,7 +130,7 @@ class CaliforniaClimatePlatform {
     // requires both wildfire feeds, AQI and the evaluated list of alerts.
     const proximity = (live("calfire") || live("nifc")) && alerts?.some((a) => a.type === "wildfire_proximity");
     const smoke = aqiValid && alerts?.some((a) => a.type === "smoke_aqi");
-    const complete = live("calfire") && live("nifc") && aqiValid && alerts !== null;
+    const complete = live("calfire") && live("nifc") && !mon.older_candidates?.length && aqiValid && alerts !== null;
     const smokeState = proximity || smoke ? C.SmokeDetected.SMOKE_DETECTED
       : complete ? C.SmokeDetected.SMOKE_NOT_DETECTED : null;
     publish(Service.SmokeSensor, "Wildfire & Smoke", [[C.SmokeDetected, smokeState]], !complete);
@@ -154,7 +154,7 @@ class CaliforniaClimatePlatform {
     if (live("nws") && warnings) {
       if (warnings.some((a) => a.issuer && Date.parse(a.expires) > Date.now())) {
         contact = C.ContactSensorState.CONTACT_NOT_DETECTED;
-      } else if (warnings.length === 0) {
+      } else if (warnings.length === 0 && !feeds.nws.supplemental) {
         contact = C.ContactSensorState.CONTACT_DETECTED;
       }
     }

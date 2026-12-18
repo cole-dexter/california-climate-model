@@ -6,12 +6,13 @@ live threat evaluation for monitored California addresses.
 
 import math
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 import httpx
 
 from .. import __version__
 from .alerts import RISK_ORDER, dispatch_homelab_alert
+from .monitor_delivery import notify
 from .logging import ClimateModelLogger
 
 logger = ClimateModelLogger("address_monitor")
@@ -26,10 +27,7 @@ INCIDENT_DEFAULT_RADII_MILES: Dict[str, Dict[str, Any]] = {
         "uses_radius": True,
         "min_miles": 1.0,
         "max_miles": 200.0,
-        "rationale": (
-            "Wind-driven California wildfires (Santa Ana / Diablo) can travel 10-15 miles "
-            "in 2-4 hours; 25 miles gives early evacuation prep without distant noise."
-        ),
+        "rationale": "Search radius around a reported incident point. It cannot establish a safe distance or arrival time.",
     },
     "red_flag": {
         "default_miles": 35.0,
@@ -139,11 +137,11 @@ def geocode_california_address(address: str, timeout: float = 5.0) -> Dict[str, 
                 "source": "osm_nominatim",
             }
     except Exception as exc:
-        logger.logger.warning("Nominatim geocoder unavailable, checking fallback", error=str(exc))
+        logger.logger.warning("Nominatim geocoder unavailable, checking fallback", error=type(exc).__name__)
 
     low = query.lower()
     for key, (lat, lon, name) in _CA_FALLBACK_PLACES.items():
-        if key in low:
+        if low.split(",")[0].strip() == key and all(part.strip() in {"ca", "california", "usa"} for part in low.split(",")[1:]):
             return {
                 "latitude": lat,
                 "longitude": lon,
@@ -157,11 +155,90 @@ def geocode_california_address(address: str, timeout: float = 5.0) -> Dict[str, 
     )
 
 
+def _collect(futures):
+    """Preserve other feeds if one provider raises outside its HTTP wrapper."""
+    results = {}
+    for source, job in futures.items():
+        try:
+            result = job.result()
+            if not isinstance(result, dict) or not result.get("status"):
+                raise ValueError("No provider state")
+            if result["status"] == "live":
+                required = {"nws": "alerts", "calfire": "incidents", "nifc": "incidents"}.get(source)
+                if required and not isinstance(result.get(required), list):
+                    raise ValueError("Incomplete inventory")
+            results[source] = result
+        except Exception as exc:
+            logger.logger.warning("Monitor provider unavailable", provider=source, error=type(exc).__name__)
+            results[source] = {"status": "unavailable", "source": source}
+    return results
+
+
+def _nearby(incidents, lat, lon, radius, now):
+    """Separate recent candidate reports from old or undated WFIGS entries."""
+    nearby, older = [], []
+    for inc in incidents:
+        if inc.get("is_active") is False or inc.get("latitude") is None or inc.get("longitude") is None:
+            continue
+        ilat, ilon = float(inc["latitude"]), float(inc["longitude"])
+        if not (-90 <= ilat <= 90 and -180 <= ilon <= 180):
+            continue
+        distance = haversine_miles(lat, lon, ilat, ilon)
+        if distance > radius:
+            continue
+        provider = inc.get("provider") or "supplied"
+        when = None
+        if provider == "nifc":
+            try:
+                when = datetime.fromtimestamp(float(inc["discovery_timestamp_ms"])/1000, timezone.utc)
+            except (KeyError, TypeError, ValueError, OverflowError, OSError):
+                pass
+        # Recent edits can be administrative. Do not roll discovery forward.
+        dated = provider != "nifc" or (when is not None and timedelta() <= now - when <= timedelta(hours=72))
+        identity = inc.get("incident_id") or f"{inc['name'].casefold()}@{ilat:.4f},{ilon:.4f}"
+        fire = dict(name=inc["name"], county=inc.get("county"), acres=inc.get("acres"),
+                    percent_contained=inc.get("percent_contained"), distance_miles=round(distance, 1),
+                    latitude=ilat, longitude=ilon, provider=provider, event_id=f"{provider}:{identity}",
+                    reported_at=when.isoformat() if when else inc.get("started") or None,
+                    updated_timestamp_ms=inc.get("updated_timestamp_ms"), providers=[provider])
+        for previous in nearby:
+            if previous["event_id"] == fire["event_id"] or (
+                provider != previous["provider"] and previous["name"].casefold() == inc["name"].casefold()
+                and haversine_miles(ilat, ilon, previous["latitude"], previous["longitude"]) < 1
+            ):
+                if provider not in previous["providers"]:
+                    previous["providers"].append(provider)
+                break
+        else:
+            (nearby if dated else older).append(fire)
+    for rows in (nearby, older):
+        rows.sort(key=lambda x: (x["distance_miles"], x["event_id"]))
+    return nearby, older
+
+
+def evaluate_enabled_monitors(*, send_notifications=False):
+    """Read each statewide inventory once per sweep. Point feeds stay local to each check."""
+    from ..data_ingestion.live_feeds import fetch_calfire_active_incidents, fetch_nifc_active_california_wildfires
+    from ..db.database import get_session, init_db, list_monitored_addresses
+
+    init_db()
+    with get_session() as session:
+        monitors = [row for row in list_monitored_addresses(session) if row["enabled"]]
+    if not monitors:
+        return []
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        shared = _collect({"calfire": pool.submit(fetch_calfire_active_incidents),
+                           "nifc": pool.submit(fetch_nifc_active_california_wildfires)})
+    return [evaluate_monitored_address(row, incident_feeds=shared, send_notifications=send_notifications)
+            for row in monitors]
+
+
 def evaluate_monitored_address(
     monitor: Dict[str, Any],
     *,
     wildfires: Optional[List[Dict[str, Any]]] = None,
     send_notifications: bool = False,
+    incident_feeds: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Evaluate all active wildfire, Red Flag / fire-weather, and smoke/AQI threats
@@ -169,6 +246,7 @@ def evaluate_monitored_address(
     """
     from ..data_ingestion.live_feeds import (
         PACIFIC,
+        _now,
         fetch_calfire_active_incidents,
         fetch_nifc_active_california_wildfires,
         fetch_nws_california_alerts,
@@ -189,10 +267,10 @@ def evaluate_monitored_address(
             "air_quality": pool.submit(fetch_open_meteo_air_quality, lat, lon),
             "nws": pool.submit(fetch_nws_california_alerts, latitude=lat, longitude=lon),
         }
-        if wildfires is None:
+        if wildfires is None and incident_feeds is None:
             futures["calfire"] = pool.submit(fetch_calfire_active_incidents)
             futures["nifc"] = pool.submit(fetch_nifc_active_california_wildfires)
-        data = {key: job.result() for key, job in futures.items()}
+        data = {**(incident_feeds or {}), **_collect(futures)}
 
     # A malformed response may have succeeded at the HTTP layer.
     if data["weather"].get("status") == "live" and (
@@ -202,40 +280,15 @@ def evaluate_monitored_address(
     if data["air_quality"].get("us_aqi") is None:
         data["air_quality"] = {**data["air_quality"], "status": "unavailable"}
     feeds = {
-        key: {field: result.get(field) for field in ("status", "source", "observed_at", "fetched_at")}
+        key: {field: result.get(field) for field in ("status", "source", "observed_at", "fetched_at", "supplemental")}
         for key, result in data.items()
     }
     if wildfires is None:
         wildfires = [
-            incident for key in ("calfire", "nifc") if feeds[key]["status"] == "live"
+            {**incident, "provider": key} for key in ("calfire", "nifc") if feeds[key]["status"] == "live"
             for incident in data[key]["incidents"]
         ]
-
-    nearby_fires = []
-    for inc in wildfires:
-        if inc.get("is_active") is False or inc.get("latitude") is None or inc.get("longitude") is None:
-            continue
-        ilat, ilon = float(inc["latitude"]), float(inc["longitude"])
-        dist_mi = haversine_miles(lat, lon, ilat, ilon)
-        if dist_mi > wf_radius:
-            continue
-        # Never suppress a local incident solely because a distant fire shares a name.
-        if any(
-            fire["name"].casefold() == inc["name"].casefold()
-            and haversine_miles(ilat, ilon, fire["latitude"], fire["longitude"]) < 1
-            for fire in nearby_fires
-        ):
-            continue
-        nearby_fires.append({
-            "name": inc["name"],
-            "county": inc.get("county"),
-            "acres": inc.get("acres"),
-            "percent_contained": inc.get("percent_contained"),
-            "distance_miles": round(dist_mi, 1),
-            "latitude": ilat,
-            "longitude": ilon,
-        })
-    nearby_fires.sort(key=lambda x: x["distance_miles"])
+    nearby_fires, older_fires = _nearby(wildfires, lat, lon, wf_radius, _now())
 
     weather = data["weather"]
     cur = weather["current"] if weather["status"] == "live" else {}
@@ -243,22 +296,37 @@ def evaluate_monitored_address(
     aq = data["air_quality"] if feeds["air_quality"]["status"] == "live" else {}
     us_aqi = aq.get("us_aqi")
     triggered: List[Dict[str, Any]] = []
-    if nearby_fires:
-        closest = nearby_fires[0]
+    for fire in nearby_fires:
+        agency = {"nifc": "NIFC candidate", "calfire": "CAL FIRE incident"}.get(fire["provider"], "Reported fire")
         triggered.append({
             "type": "wildfire_proximity",
-            "severity": "extreme" if closest["distance_miles"] <= 10.0 else "very_high",
+            "severity": "extreme" if fire["distance_miles"] <= 10.0 else "very_high",
+            "event_id": fire["event_id"],
+            "source": agency,
             "message": (
-                f"{len(nearby_fires)} reported wildfire(s) within {wf_radius:g} mi of "
-                f"{monitor['label']}. Closest is {closest['name']} ({closest['distance_miles']} mi away)."
+                f"{agency} {fire['name']} has a reported point {fire['distance_miles']} mi from {monitor['label']}. "
+                "Check official incident updates. Distance to the fire edge is unknown."
             ),
         })
 
     if feeds["nws"]["status"] == "live":
+        for alert in data["nws"].get("upcoming", []):
+            if alert["event"] not in ("Fire Weather Watch", "Red Flag Warning"):
+                continue
+            onset = datetime.fromisoformat(alert["onset"]).astimezone(PACIFIC).strftime("%b %d, %I:%M %p %Z")
+            triggered.append({
+                "type": "upcoming_fire_weather", "severity": "high",
+                "message": f"{alert['issuer']} issued a {alert['event']} for {monitor['label']} starting {onset}.",
+                "issuer": alert["issuer"], "source": alert["issuer"],
+                "event_id": alert.get("id") or f"{alert['event']}-{alert['issuer']}-{alert['onset']}",
+                "onset": alert["onset"], "expires": alert["expires"], "url": alert["url"],
+            })
         for alert in data["nws"]["alerts"]:
             event = alert["event"]
             if event == "Red Flag Warning":
                 alert_type = "red_flag_warning"
+            elif event == "Fire Weather Watch":
+                alert_type = "fire_weather_watch"
             elif ("Heat" in event or "Flood" in event) and event.endswith(("Warning", "Advisory", "Watch")):
                 alert_type = "heat_flood"
             else:
@@ -269,6 +337,8 @@ def evaluate_monitored_address(
                 "severity": "extreme" if event.endswith("Warning") else "high",
                 "message": f"{alert['issuer']} issued a {event} for {monitor['label']} until {expiry}.",
                 "issuer": alert["issuer"],
+                "source": alert["issuer"],
+                "event_id": alert.get("id") or f"{event}-{alert['issuer']}-{alert['expires']}",
                 "expires": alert["expires"],
                 "url": alert["url"],
             })
@@ -299,23 +369,12 @@ def evaluate_monitored_address(
         })
 
     successes = sum(feed["status"] == "live" for feed in feeds.values())
-    complete = successes == len(feeds)
+    complete = successes == len(feeds) and not feeds["nws"]["supplemental"] and not older_fires
     status = "clear" if complete else "partial" if successes else "unavailable"
     deliveries: List[Dict[str, Any]] = []
-    if send_notifications and triggered:
-        for alert in triggered:
-            res = dispatch_homelab_alert(
-                title=f"[{monitor['label']}] {alert['type'].replace('_', ' ').title()}",
-                message=alert["message"],
-                severity=alert["severity"],
-                metadata={
-                    "Address": monitor["address"],
-                    "Wildfire Radius": f"{wf_radius} mi",
-                    "FWI": fwi_val,
-                    "US AQI": us_aqi,
-                },
-            )
-            deliveries.extend(res)
+    suppressed = []
+    if send_notifications and triggered and "calfire" in feeds and "nifc" in feeds:
+        deliveries, suppressed = notify(monitor, triggered, fwi_val, us_aqi, dispatch_homelab_alert)
 
     return {
         "monitor_id": monitor["id"],
@@ -323,13 +382,17 @@ def evaluate_monitored_address(
         "address": monitor["address"],
         "latitude": lat,
         "longitude": lon,
-        "evaluated_at": datetime.now(timezone.utc).isoformat(),
+        "evaluated_at": _now().isoformat(),
         "status": "alert" if triggered else status,
         "feeds": feeds,
         "coverage_complete": complete,
         "triggered_count": len(triggered),
         "triggered_alerts": triggered,
         "nearby_wildfires": nearby_fires,
+        "older_candidates": older_fires,
+        "nws_upcoming": data["nws"].get("upcoming", []),
+        "nws_current": data["nws"].get("alerts", []),
+        "weather_hours": weather.get("timeline", [])[:25] if weather["status"] == "live" else [],
         "current_weather": cur,
         "air_quality": {
             "us_aqi": us_aqi,
@@ -337,4 +400,5 @@ def evaluate_monitored_address(
             "pm2_5_ug_m3": aq.get("pm2_5_ug_m3"),
         },
         "notifications_dispatched": deliveries,
+        "notifications_suppressed": suppressed,
     }

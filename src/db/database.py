@@ -6,7 +6,7 @@ Supports PostgreSQL (Docker/k8s/Proxmox) and automatic SQLite fallback locally.
 from contextlib import contextmanager
 from datetime import date, datetime
 from typing import Dict, Any, Generator, List, Optional
-from sqlalchemy import create_engine, select, desc
+from sqlalchemy import create_engine, delete, select, desc
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker, Session
 
@@ -22,7 +22,7 @@ from ..fire_risk.fire_indices import (
     calculate_fosberg_ffwi,
     calculate_hdw_index,
 )
-from .models import Base, StationObservation, DailyFWIState, SimulationRun, AlertEvent, MonitoredAddress
+from .models import Base, StationObservation, DailyFWIState, SimulationRun, AlertEvent, MonitoredAddress, MonitorDelivery
 
 
 def _build_engine(db_url: Optional[str] = None):
@@ -374,6 +374,7 @@ def delete_monitored_address(session: Session, monitor_id: int) -> bool:
     rec = session.get(MonitoredAddress, monitor_id)
     if rec is None:
         return False
+    session.execute(delete(MonitorDelivery).where(MonitorDelivery.monitor_id == monitor_id))
     session.delete(rec)
     session.flush()
     return True

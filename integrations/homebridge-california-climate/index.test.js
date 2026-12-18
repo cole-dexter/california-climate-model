@@ -110,3 +110,15 @@ test("poll failures fault cached accessories without unregistering them", async 
   await platform.pollAndSync();
   assert.equal(platform.accessories.size, 0);
 });
+
+test("old candidates and backup-only warnings cannot clear a sensor", () => {
+  const { services, mon, sync } = fixture();
+  mon.older_candidates = [{ name: "Historical" }];
+  mon.feeds.nws.supplemental = true;
+  sync();
+  assert.ok(services.smoke.get(C.SmokeDetected) instanceof Error);
+  assert.ok(services.contact.get(C.ContactSensorState) instanceof Error);
+  mon.triggered_alerts = [{ type: "red_flag_warning", issuer: "NWS", expires: new Date(Date.now() + 60000).toISOString() }];
+  sync();
+  assert.equal(services.contact.get(C.ContactSensorState), 1);
+});

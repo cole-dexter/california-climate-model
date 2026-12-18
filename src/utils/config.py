@@ -72,7 +72,7 @@ class ClimateModelConfig(BaseSettings):
         description="Comma-separated Apprise universal notification URLs (tgram://, pover://, gotify://, mailto://, etc.)",
     )
     alert_min_risk_level: str = Field(default="very_high")
-    alert_cooldown_minutes: int = Field(default=60)
+    alert_cooldown_minutes: int = Field(default=60, ge=0, le=1440)
 
     # Logging & Monitoring
     log_level: str = Field(default="INFO")

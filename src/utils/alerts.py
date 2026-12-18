@@ -87,6 +87,9 @@ def dispatch_homelab_alert(
     message: str,
     severity: str = "high",
     metadata: Optional[Dict[str, Any]] = None,
+    *,
+    only_channel: Optional[str] = None,
+    notification_tag: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """
     Send alert notifications to all configured homelab channels
@@ -104,7 +107,7 @@ def dispatch_homelab_alert(
     }
 
     # 1. Home Assistant native REST API (notify service + event bus for automations)
-    if config.home_assistant_url and config.home_assistant_token:
+    if only_channel in (None, "home_assistant") and config.home_assistant_url and config.home_assistant_token:
         base_url = config.home_assistant_url.rstrip("/")
         headers = {
             "Authorization": f"Bearer {config.home_assistant_token}",
@@ -120,7 +123,7 @@ def dispatch_homelab_alert(
             "title": f"🔥 {title}",
             "message": message,
             "data": {
-                "tag": "california-climate-alert",
+                "tag": notification_tag or "california-climate-alert",
                 "channel": "wildfire_alerts",
                 "importance": "high" if is_critical else "default",
                 "ttl": 0 if is_critical else 3600,
@@ -143,33 +146,34 @@ def dispatch_homelab_alert(
                 timeout=6.0,
             )
             # Also fire a custom HA event so automations (lights/speakers) can trigger
-            try:
-                httpx.post(
-                    f"{base_url}/api/events/california_climate_alert",
-                    json=payload,
-                    headers=headers,
-                    timeout=3.0,
-                )
-            except Exception:
-                pass
+            if resp.is_success:
+                try:
+                    httpx.post(
+                        f"{base_url}/api/events/california_climate_alert",
+                        json=payload,
+                        headers=headers,
+                        timeout=3.0,
+                    )
+                except httpx.HTTPError:
+                    logger.logger.warning("Home Assistant event failed after successful notification")
             results.append({
                 "channel": "home_assistant",
                 "delivered": resp.is_success,
                 "status_code": resp.status_code,
             })
         except Exception as exc:
-            logger.log_error(exc, {"channel": "home_assistant"})
-            results.append({"channel": "home_assistant", "delivered": False, "error": str(exc)})
+            logger.logger.warning("Channel request failed", error=type(exc).__name__, channel="home_assistant")
+            results.append({"channel": "home_assistant", "delivered": False, "error": type(exc).__name__})
 
     # 2. ntfy (https://ntfy.sh or self-hosted homelab ntfy)
-    if config.ntfy_url:
+    if only_channel in (None, "ntfy") and config.ntfy_url:
         priority = "5" if is_critical else "4"
         try:
             resp = httpx.post(
                 config.ntfy_url,
                 content=message.encode("utf-8"),
                 headers={
-                    "Title": title,
+                    "Title": title.replace("\r", " ").replace("\n", " ").encode("ascii", "replace").decode(),
                     "Priority": priority,
                     "Tags": "fire,warning" if severity in ("very_high", "extreme") else "thermometer",
                 },
@@ -177,13 +181,14 @@ def dispatch_homelab_alert(
             )
             results.append({"channel": "ntfy", "delivered": resp.is_success, "status_code": resp.status_code})
         except Exception as exc:
-            logger.log_error(exc, {"channel": "ntfy"})
-            results.append({"channel": "ntfy", "delivered": False, "error": str(exc)})
+            logger.logger.warning("Channel request failed", error=type(exc).__name__, channel="ntfy")
+            results.append({"channel": "ntfy", "delivered": False, "error": type(exc).__name__})
 
     # 3. Discord webhook (rich embed)
-    if config.discord_webhook_url:
+    if only_channel in (None, "discord") and config.discord_webhook_url:
         color = 0xDC2626 if is_critical else 0xF97316
         discord_body = {
+            "allowed_mentions": {"parse": []},
             "embeds": [
                 {
                     "title": f"🔥 {title}",
@@ -200,11 +205,11 @@ def dispatch_homelab_alert(
             resp = httpx.post(config.discord_webhook_url, json=discord_body, timeout=5.0)
             results.append({"channel": "discord", "delivered": resp.is_success, "status_code": resp.status_code})
         except Exception as exc:
-            logger.log_error(exc, {"channel": "discord"})
-            results.append({"channel": "discord", "delivered": False, "error": str(exc)})
+            logger.logger.warning("Channel request failed", error=type(exc).__name__, channel="discord")
+            results.append({"channel": "discord", "delivered": False, "error": type(exc).__name__})
 
     # 4. Slack Incoming Webhook (Block Kit)
-    if config.slack_webhook_url:
+    if only_channel in (None, "slack") and config.slack_webhook_url:
         fields = [
             {"type": "mrkdwn", "text": f"*{k}:*\n{v}"}
             for k, v in list(meta.items())[:8]
@@ -220,11 +225,11 @@ def dispatch_homelab_alert(
             resp = httpx.post(config.slack_webhook_url, json=slack_body, timeout=5.0)
             results.append({"channel": "slack", "delivered": resp.is_success, "status_code": resp.status_code})
         except Exception as exc:
-            logger.log_error(exc, {"channel": "slack"})
-            results.append({"channel": "slack", "delivered": False, "error": str(exc)})
+            logger.logger.warning("Channel request failed", error=type(exc).__name__, channel="slack")
+            results.append({"channel": "slack", "delivered": False, "error": type(exc).__name__})
 
     # 5. Apprise Universal Notification Router (Telegram, Pushover, Gotify, Email/SMTP, 80+ services)
-    if config.apprise_urls:
+    if only_channel in (None, "apprise") and config.apprise_urls:
         urls = [u.strip() for u in config.apprise_urls.split(",") if u.strip()]
         if urls:
             try:
@@ -253,16 +258,16 @@ def dispatch_homelab_alert(
                     "error": "apprise package not installed (pip install apprise)",
                 })
             except Exception as exc:
-                logger.log_error(exc, {"channel": "apprise"})
-                results.append({"channel": "apprise", "delivered": False, "error": str(exc)})
+                logger.logger.warning("Channel request failed", error=type(exc).__name__, channel="apprise")
+                results.append({"channel": "apprise", "delivered": False, "error": type(exc).__name__})
 
     # 6. Generic JSON webhook (n8n, Node-RED, custom endpoints)
-    if config.alert_webhook_url:
+    if only_channel in (None, "webhook") and config.alert_webhook_url:
         try:
             resp = httpx.post(config.alert_webhook_url, json=payload, timeout=5.0)
             results.append({"channel": "webhook", "delivered": resp.is_success, "status_code": resp.status_code})
         except Exception as exc:
-            logger.log_error(exc, {"channel": "webhook"})
-            results.append({"channel": "webhook", "delivered": False, "error": str(exc)})
+            logger.logger.warning("Channel request failed", error=type(exc).__name__, channel="webhook")
+            results.append({"channel": "webhook", "delivered": False, "error": type(exc).__name__})
 
     return results
